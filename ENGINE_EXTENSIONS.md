@@ -139,3 +139,58 @@ Estos identificadores corresponden a la instalación examinada; no establecen co
 | — | Prueba del ID 8, extensión nativa, implementación de transmutación y API reutilizable. | Pendiente |
 
 No existen todavía parches del motor, una API pública, una implementación de EXT-001 ni resultados de pruebas que acrediten su funcionamiento.
+
+
+## 8. Laboratorio de pruebas — Engine Lab
+
+Fecha: 2026-11-27. Entorno aislado del contenido de SpellCraft, sin modificaciones al ejecutable.
+
+### EXT-001 / prueba de control (ID 0)
+
+Crear `mods/engine_lab/files` en la raíz de Noita. Crear los siguientes tres archivos:
+
+**mod.xml**
+
+```xml
+<Mod name="Engine Lab" description="Noita engine extension laboratory" request_no_api_restrictions="0" />
+```
+
+**init.lua**
+
+```lua
+ModLuaFileAppend("data/scripts/gun/gun_actions.lua", "mods/engine_lab/files/actions.lua")
+
+function OnPlayerSpawned(player)
+    if GameHasFlagRun("engine_lab_spawned") then return end
+    GameAddFlagRun("engine_lab_spawned")
+    local x, y = EntityGetTransform(player)
+    CreateItemActionEntity("ENGINE_LAB_CONTROL", x + 20, y)
+end
+```
+
+**files/actions.lua**
+
+```lua
+table.insert(actions, {
+    id = "ENGINE_LAB_CONTROL",
+    name = "Engine Lab - Control",
+    description = "Experimental control spell",
+    sprite = "data/ui_gfx/gun_actions/light_bullet.png",
+    type = ACTION_TYPE_PROJECTILE,
+    spawn_level = "0",
+    spawn_probability = "0",
+    price = 0,
+    mana = 0,
+    action = function()
+        add_projectile("data/entities/projectiles/deck/light_bullet.xml")
+    end,
+})
+```
+
+Antes de probar, cerrar Noita y copiar los directorios de partidas `save*` de `%USERPROFILE%/AppData/LocalLow/Nolla_Games_Noita` a una ubicación externa fechada. El usuario indicó que realizó el paso de respaldo; su integridad no fue comprobada independientemente. Durante la edición de init.lua ocurrió un error de PowerShell al concatenar el comando anterior con el inicio de un here-string; se resolvió cancelando el comando y ejecutando el bloque por separado.
+
+Activar exclusivamente Engine Lab, reiniciar el juego y comenzar una partida nueva. Recoger la carta generada al lado del jugador, colocarla en una varita y disparar. Resultado: el usuario confirmó que funciona. No se recibieron capturas ni registros detallados de los cuatro criterios por separado.
+
+### EXT-001 / prueba de categoría 8 (pendiente)
+
+Con el juego cerrado, cambiar exclusivamente `type = ACTION_TYPE_PROJECTILE,` por `type = 8,` en `mods/engine_lab/files/actions.lua`. Mantener las restantes propiedades e ID de carta. Reiniciar e iniciar una partida nueva. Registrar arranque, generación de carta, apariencia y categoría, equipamiento y disparo. Si falla, restaurar la línea original con ID 0 y comprobar la recuperación. La prueba no implementa aún la transmutación ni demuestra por sí sola soporte nativo completo. No se ha recibido su resultado.

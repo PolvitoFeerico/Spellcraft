@@ -1,0 +1,135 @@
+# Extensiones del motor de Noita
+
+Última actualización: 2026-11-27. Estado: investigación inicial; ninguna extensión implementada.
+
+## 1. Propósito y alcance
+
+Documento técnico vivo para reproducir las ampliaciones del motor y del sistema de hechizos de Noita. Está dirigido tanto a desarrolladores de otros mods como a agentes de IA que deban continuar el trabajo sin depender del historial de conversaciones.
+
+SpellCraft es un consumidor de estas extensiones, no un requisito para que existan. El desarrollo de hechizos concretos del mod queda separado de la investigación y ampliación del motor. Se pretende ofrecer capacidades reutilizables mediante una interfaz documentada cuando estén verificadas.
+
+No presentar propuestas como funcionalidades disponibles. Antes de modificar código, comprobar la versión del juego, las dependencias y el estado registrado aquí. No alterar partes ajenas al objetivo. No redistribuir ejecutables ni archivos originales del juego como parte de este registro.
+
+## 2. Método de trabajo
+
+1. Extraer los recursos y estudiar la implementación original.
+2. Identificar las funciones, estructuras y dependencias entre Lua y C++.
+3. Registrar la versión exacta del ejecutable y determinar sus restricciones.
+4. Probar cambios mínimos y reversibles en un entorno experimental separado de SpellCraft, con copia de seguridad de las partidas.
+5. Verificar el comportamiento, registrar resultados y fallos, y preservar la compatibilidad con las categorías originales.
+6. Documentar la implementación efectiva, los requisitos, la instalación, la reversión y la API pública cuando existan.
+
+Para cada ampliación registrar identificador, objetivo, versión compatible, archivos y funciones afectados, procedimiento reproducible, cambios exactos o referencias a commits, pruebas realizadas, resultado, limitaciones y siguiente paso. Conservar los intentos fallidos como evidencia; distinguir lo confirmado, lo propuesto y lo pendiente.
+
+## 3. Extracción de recursos originales — confirmada
+
+Entorno utilizado: Windows, instalación de Steam. Cerrar Noita antes de la extracción. Abrir PowerShell en la carpeta principal de Noita; ajustar la ruta si Steam se instaló en otra ubicación.
+
+```powershell
+cd "C:\Program Files (x86)\Steam\steamapps\common\Noita"
+.\noita.exe -wizard_unpak
+```
+
+La herramienta oficial `tools_modding/data_wak_unpack.bat` invoca el ejecutable con ese argumento. Al ejecutarla desde `tools_modding` en el entorno probado, no encontró `noita.exe`. Ejecutar directamente desde la raíz resolvió el problema. PowerShell requiere el prefijo `.\` para invocar un ejecutable de la carpeta actual.
+
+La extracción se verificó en:
+
+```text
+%USERPROFILE%\AppData\LocalLow\Nolla_Games_Noita\data
+```
+
+Se observaron, entre otros, los directorios `scripts`, `entities`, `ui_gfx` y `projectiles_gfx`. La instalación también contiene `noita_dev.exe`, cuya utilidad para las pruebas está pendiente de verificar. No se ha modificado el código ni el ejecutable originales.
+
+## 4. Arquitectura del sistema de hechizos — análisis confirmado
+
+Rutas relativas al directorio de recursos extraídos:
+
+| Archivo | Función |
+|---|---|
+| `scripts/gun/gun_enums.lua` | Enumeración de categorías. |
+| `scripts/gun/gun_actions.lua` | Definiciones de hechizos y sus funciones Lua. |
+| `scripts/gun/gun.lua` | Procesamiento de cartas, lanzamiento, estado y recarga. |
+| `scripts/gun/gunaction_generated.lua` | Inicialización, copia y transferencia de propiedades de acciones entre Lua y C++. |
+| `scripts/gun/gun_generated.lua` | Configuración de varitas. |
+| `scripts/gun/gunshoteffects_generated.lua` | Transferencia de efectos de disparo, concretamente retroceso. |
+
+### Categorías originales
+
+| ID | Constante |
+|---:|---|
+| 0 | ACTION_TYPE_PROJECTILE |
+| 1 | ACTION_TYPE_STATIC_PROJECTILE |
+| 2 | ACTION_TYPE_MODIFIER |
+| 3 | ACTION_TYPE_DRAW_MANY |
+| 4 | ACTION_TYPE_MATERIAL |
+| 5 | ACTION_TYPE_OTHER |
+| 6 | ACTION_TYPE_UTILITY |
+| 7 | ACTION_TYPE_PASSIVE |
+
+El comentario inicial de `gun_enums.lua` indica que esta enumeración debe mantenerse sincronizada con `GunActionType` de `gun_component.h`. Esto confirma la existencia de una enumeración correspondiente en el código C++ según la documentación interna, no el acceso a dicho código fuente ni sus límites efectivos en el binario.
+
+### Puntos de integración
+
+Referencias de línea de la copia local analizada; pueden variar entre versiones.
+
+- `gun.lua:65-68`: `register_action()` transmite el estado mediante `ConfigGunActionInfo_PassToGame()`.
+- `gun.lua:76-106`: `set_current_action()` asigna `action.type` a `c.action_type`.
+- `gun.lua:109-120`: `clone_action()` copia la categoría y otras propiedades de la carta.
+- `gun.lua:154-165`: `draw_shot()` procesa las acciones, registra el estado y llama a `SetProjectileConfigs()`.
+- `gun.lua:202-234`: `play_action()` ejecuta la acción y distingue proyectiles, proyectiles estáticos y materiales para aplicar modificadores adicionales.
+- `gun.lua:325-371`: `add_projectile()` y sus variantes con temporizador, impacto o muerte llaman a funciones como `BeginProjectile()` y `EndProjectile()`. La rama de reflexión registra el proyectil sin ejecutarlo.
+- `gun.lua:389-431`: `move_hand_to_discarded()` contiene condiciones por categoría y gestiona usos e identificación.
+- `gun.lua:449-484`: funciones exportadas hacia C++; `_start_shot()` inicializa el disparo.
+- `gunaction_generated.lua:69-137`: `ConfigGunActionInfo_PassToGame()` llama a `RegisterGunAction()`; la categoría es su sexto argumento (línea 76).
+- `gunaction_generated.lua:138-205`: `ConfigGunActionInfo_ReadToLua()` recibe el estado desde el motor.
+- `gunaction_generated.lua:206-273`: `ConfigGunActionInfo_Copy()` copia las propiedades conocidas, incluida la categoría.
+- `gun_actions.lua`: contiene comprobaciones explícitas de categorías en ciertos hechizos que manipulan otras cartas; por ejemplo, la lógica observada de `I_SHOT` y otras acciones que recorren el mazo. No se ha completado una auditoría de todas estas comprobaciones.
+
+La función Lua que llama a `RegisterGunAction()` no restringe explícitamente `action_type` al intervalo 0–7. La aceptación, rechazo, conversión o posible fallo del valor 8 dentro de C++ sigue sin comprobarse.
+
+## 5. EXT-001 — Novena categoría: transmutador
+
+Estado: propuesta; sin código ni pruebas de funcionamiento.
+
+Objetivo: una categoría independiente que transforme exclusivamente la modalidad de manifestación de un hechizo proyectil, sin alterar sus propiedades intrínsecas. Se busca el reconocimiento nativo por el juego y no simplemente una etiqueta que oculte una categoría existente.
+
+Identificador provisional:
+
+```lua
+ACTION_TYPE_TRANSMUTER = 8
+```
+
+Reglas de diseño:
+
+- Preservar daño, tipos de daño, efectos y demás propiedades originales que no sean inherentes a la modalidad de manifestación.
+- Cambiar únicamente la manera en que se manifiesta o se entrega el hechizo. Ejemplo: convertir una bola de fuego en una trampa rúnica con las propiedades del hechizo original.
+- Mantener la compatibilidad con los modificadores convencionales.
+- Permitir como máximo un transmutador efectivo por hechizo. Si coinciden varios, debe prevalecer el de mayor prioridad, sin provocar acumulación de modalidades ni errores. El criterio exacto de prioridad y el coste de los transmutadores desplazados todavía no están definidos.
+- No modificar los identificadores de las ocho categorías existentes.
+
+La distinción entre las propiedades intrínsecas y las de manifestación deberá definirse con precisión. No se presupone que todos los proyectiles originales sean transformables de forma genérica: algunos efectos dependen del XML, scripts y comportamiento físico de la entidad.
+
+## 6. Siguiente paso — identificación de la compilación
+
+Pendiente de ejecutar:
+
+```powershell
+cd "C:\Program Files (x86)\Steam\steamapps\common\Noita"
+Get-Content .\_version_hash.txt
+Get-Content .\_branch.txt
+Get-FileHash .\noita.exe -Algorithm SHA256
+```
+
+Registrar aquí los resultados antes de cualquier intervención nativa. Investigar luego el tratamiento del ID 8 mediante una prueba aislada y verificar registro, inventario, interfaz, generación de cartas, guardado/carga y lanzamiento. Comprobar asimismo la interacción con modificadores, multilanzamientos, activadores y hechizos que consultan categorías. Si el motor impone restricciones, estudiar puntos concretos de ampliación sin asumir que una herramienta existente los resuelve. NoitaPatcher es un candidato de investigación, no una dependencia adoptada ni una solución comprobada.
+
+## 7. Registro de avances
+
+| Fecha | Trabajo | Estado |
+|---|---|---|
+| 2026-11-27 | Extracción de data.wak; resolución del error de directorio de trabajo. | Confirmado |
+| 2026-11-27 | Inspección de los seis scripts Lua; identificación de la enumeración y del puente hacia C++. | Confirmado |
+| 2026-11-27 | Diseño conceptual de EXT-001. | Propuesto |
+| 2026-11-27 | Identificación exacta de la compilación. | Pendiente |
+| — | Prueba del ID 8, extensión nativa, implementación de transmutación y API reutilizable. | Pendiente |
+
+No existen todavía parches del motor, una API pública, una implementación de EXT-001 ni resultados de pruebas que acrediten su funcionamiento.

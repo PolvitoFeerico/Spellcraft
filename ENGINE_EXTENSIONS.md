@@ -111,7 +111,7 @@ La distinción entre las propiedades intrínsecas y las de manifestación deber�
 
 ## 6. Siguiente paso — identificación de la compilación
 
-Pendiente de ejecutar:
+Procedimiento ejecutado y confirmado:
 
 ```powershell
 cd "C:\Program Files (x86)\Steam\steamapps\common\Noita"
@@ -120,7 +120,13 @@ Get-Content .\_branch.txt
 Get-FileHash .\noita.exe -Algorithm SHA256
 ```
 
-Registrar aquí los resultados antes de cualquier intervención nativa. Investigar luego el tratamiento del ID 8 mediante una prueba aislada y verificar registro, inventario, interfaz, generación de cartas, guardado/carga y lanzamiento. Comprobar asimismo la interacción con modificadores, multilanzamientos, activadores y hechizos que consultan categorías. Si el motor impone restricciones, estudiar puntos concretos de ampliación sin asumir que una herramienta existente los resuelve. NoitaPatcher es un candidato de investigación, no una dependencia adoptada ni una solución comprobada.
+Resultados proporcionados por el usuario el 2026-11-27:
+
+- `_version_hash.txt`: `9dbd52ced019a643169a2db02f46c77f8766c6e5`
+- `_branch.txt`: `master`
+- SHA-256 de `noita.exe`: `808D2A0AB51EA0B46E9AD2AEB3327A4B0CE3FEAE04F32BA26326BF585B5779BD`
+
+Estos identificadores corresponden a la instalación examinada; no establecen compatibilidad con otras compilaciones. Investigar luego el tratamiento del ID 8 mediante una prueba aislada y verificar registro, inventario, interfaz, generación de cartas, guardado/carga y lanzamiento. Comprobar asimismo la interacción con modificadores, multilanzamientos, activadores y hechizos que consultan categorías. Si el motor impone restricciones, estudiar puntos concretos de ampliación sin asumir que una herramienta existente los resuelve. NoitaPatcher es un candidato de investigación, no una dependencia adoptada ni una solución comprobada.
 
 ## 7. Registro de avances
 
@@ -129,7 +135,7 @@ Registrar aquí los resultados antes de cualquier intervención nativa. Investig
 | 2026-11-27 | Extracción de data.wak; resolución del error de directorio de trabajo. | Confirmado |
 | 2026-11-27 | Inspección de los seis scripts Lua; identificación de la enumeración y del puente hacia C++. | Confirmado |
 | 2026-11-27 | Diseño conceptual de EXT-001. | Propuesto |
-| 2026-11-27 | Identificación exacta de la compilación. | Pendiente |
+| 2026-11-27 | Identificación exacta de la compilación (hash de versión, rama y SHA-256 del ejecutable). | Confirmado |
 | — | Prueba del ID 8, extensión nativa, implementación de transmutación y API reutilizable. | Pendiente |
 
 No existen todavía parches del motor, una API pública, una implementación de EXT-001 ni resultados de pruebas que acrediten su funcionamiento.

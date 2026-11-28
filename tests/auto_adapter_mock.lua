@@ -147,3 +147,47 @@ assert(api.register_auto_manifest(next_manifest,actions).registered==2)
 assert(api.declare_card({id="FLOAT",name="float",description="float",sprite="float",spawn_level="",spawn_probability="",price=0},"third.float"))
 _start_shot(); play_action(actions[#actions]); play_action(actions[2]); assert(current==next_manifest[heavy]["third.float"]); _draw_actions_for_shot()
 print("PASS independent rule generation, field validation, per-mode rejection, write and callback isolation, cast")
+
+-- Compatibility declarations describe semantics, not just XML availability.
+local automatic = assert(api.compatibility("engine_lab.fuse", "AUTO"))
+assert(automatic.status=="unknown" and automatic.source=="automatic" and automatic.can_attempt)
+assert(automatic.automatic_status=="registered")
+local missing = assert(api.compatibility("engine_lab.fuse", "MIXED"))
+assert(missing.status=="unknown" and missing.source=="none" and not missing.can_attempt)
+assert(missing.automatic_status=="missing_variant")
+assert(api.compatibility("engine_lab.fuse", "STATIC").automatic_status=="not_ordinary_projectile")
+assert(api.compatibility("foreign.invalid", "AUTO").automatic_status=="invalid_variant")
+assert(api.compatibility("unknown", "AUTO")==nil)
+assert(not api.declare_compatibility("engine_lab.fuse","MIXED","compatible","no adapter"))
+assert(not api.declare_compatibility("engine_lab.fuse","AUTO","partial","requires specific"))
+assert(not api.declare_compatibility("engine_lab.fuse","AUTO","invalid","unknown status"))
+assert(api.declare_compatibility("engine_lab.fuse","AUTO","compatible","reviewed test fixture"))
+assert(api.compatibility("engine_lab.fuse","AUTO").status=="compatible")
+assert(not api.declare_compatibility("engine_lab.fuse","AUTO","incompatible","duplicate"))
+assert(api.declare_compatibility("foreign.delivery","AUTO","incompatible","intrinsic movement"))
+local blocked = api.compatibility("foreign.delivery","AUTO")
+assert(blocked.status=="incompatible" and blocked.source=="automatic" and not blocked.can_attempt)
+assert(blocked.reason=="intrinsic movement" and blocked.automatic_status=="declared_incompatible")
+blocked.status="compatible"
+assert(api.compatibility("foreign.delivery","AUTO").status=="incompatible")
+_start_shot(); play_action(actions[8]); play_action(actions[2]); assert(current==heavy); _draw_actions_for_shot()
+_start_shot(); play_action(actions[8]); play_action(actions[6]); play_action(actions[2]); assert(current==manifest[heavy]["engine_lab.fuse"]); _draw_actions_for_shot()
+
+assert(api.register_mode("third.partial",60))
+assert(api.register_adapter("third.partial","MIXED",{[heavy]=specific},function(p) return p.state.allow==true end))
+assert(api.declare_compatibility("third.partial","MIXED","partial","preserves secondary emission"))
+local partial=api.compatibility("third.partial","MIXED")
+assert(partial.status=="partial" and partial.conditional and partial.can_attempt)
+assert(api.declare_card({id="PARTIAL",name="partial",description="partial",sprite="partial",spawn_level="",spawn_probability="",price=0},"third.partial"))
+local emitted={}
+actions[4].action=function()
+    add_projectile(heavy); emitted[1]=current
+    add_projectile(path.."complex.xml"); emitted[2]=current
+end
+c.allow=true
+_start_shot(); play_action(actions[#actions]); play_action(actions[4]); _draw_actions_for_shot()
+assert(emitted[1]==specific and emitted[2]==path.."complex.xml")
+c.allow=false
+_start_shot(); play_action(actions[#actions]); play_action(actions[4]); _draw_actions_for_shot()
+assert(emitted[1]==heavy and emitted[2]==path.."complex.xml")
+print("PASS declared compatibility, unknown coverage, explicit veto, lower priority, partial and conditional fallback")

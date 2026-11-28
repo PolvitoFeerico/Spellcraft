@@ -1,0 +1,10 @@
+<Entity name="Estatua de reaparición" tags="prop,spellcraft_checkpoint_statue,teleportable_NOT,polymorphable_NOT">
+    <PhysicsBody2Component angular_damping="0.1" init_offset_x="11" init_offset_y="29"
+        root_offset_x="8" root_offset_y="8" />
+    <PhysicsImageShapeComponent image_file="data/props_gfx/temple_statue_01.png"
+        is_root="1" centered="0" material="spellcraft_checkpoint_stone" offset_x="0" offset_y="0" />
+    <VariableStorageComponent _tags="spellcraft_checkpoint_id" name="spellcraft_checkpoint_id" value_string="" />
+    <InteractableComponent radius="34" ui_text="Activar checkpoint" name="spellcraft_checkpoint" />
+    <LuaComponent script_interacting="mods/spellcraft/mechanics/checkpoint/interact.lua" execute_every_n_frame="-1" />
+    <LuaComponent script_source_file="mods/spellcraft/mechanics/checkpoint/track.lua" execute_every_n_frame="1" />
+</Entity>

@@ -1,0 +1,8 @@
+<Materials>
+    <!-- Rigid, gravity-driven stone. No inherited chemical reactions. -->
+    <CellDataChild _parent="rock_box2d_hard" _inherit_reactions="0"
+        name="spellcraft_checkpoint_stone" ui_name="Piedra de reaparición"
+        tags="[box2d],[solid],[indestructible],[sunbaby_ignore_list],[matter_eater_ignore_list]"
+        hp="1000000" durability="16" crackability="0" solid_gravity_scale="1"
+        show_in_creative_mode="0" />
+</Materials>

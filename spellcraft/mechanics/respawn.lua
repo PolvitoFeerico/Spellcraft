@@ -47,10 +47,7 @@ function R.update_player(player)
         owned[player]=model
     end
     -- Use the native lethal threshold; do not trigger on positive low HP.
-    if hp>0 then
-        checkpoint.observe(player)
-        return
-    end
+    if hp>0 then return end
     local next_state
     x,y,next_state=checkpoint.destination(x,y)
     -- Retain the entity and its existing state. Full HP is provisional.

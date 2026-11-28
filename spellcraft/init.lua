@@ -112,7 +112,12 @@ end
 lab.wrap_spawn()
 
 -- Respawn, stage 1. Compose existing callbacks instead of replacing their work.
+ModMaterialsFileAdd("mods/spellcraft/mechanics/checkpoint/materials.xml")
+ModLuaFileAppend("data/scripts/biomes/temple_altar.lua","mods/spellcraft/mechanics/checkpoint/temple_append.lua")
 local respawn = dofile("mods/spellcraft/mechanics/respawn.lua")
+local checkpoint = dofile("mods/spellcraft/mechanics/checkpoint.lua")
+local lives_hud = dofile("mods/spellcraft/mechanics/checkpoint/hud.lua")
+local last_statue_scan = -60
 local previous_respawn_spawn = OnPlayerSpawned
 function OnPlayerSpawned(player)
     respawn.update_player(player)
@@ -127,4 +132,10 @@ local previous_respawn_post = OnWorldPostUpdate
 function OnWorldPostUpdate()
     if previous_respawn_post then previous_respawn_post() end
     respawn.update()
+    local frame=GameGetFrameNum()
+    if frame<last_statue_scan or frame-last_statue_scan>=60 then
+        checkpoint.ensure_existing()
+        last_statue_scan=frame
+    end
+    lives_hud.draw()
 end

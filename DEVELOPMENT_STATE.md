@@ -4,16 +4,16 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2: checkpoints de cinco vidas en Montañas Sagradas implementados; pendiente de confirmación manual del autor. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2: el autor informa que el checkpoint automático no se guardó. Se sustituye por estatua física interactiva y HUD de vidas; pendiente de confirmación manual. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
 1. Hacer funcional la reaparición en el mismo mundo.
-2. Checkpoints automáticos en Montañas Sagradas, cinco vidas; quinta muerte devuelve a la zona inicial y desactiva el checkpoint. Inicio sin límite.
+2. Estatua de checkpoint junto al corazón de cada Montaña Sagrada, activación por interacción E, cinco vidas; quinta muerte devuelve al inicio y desactiva el checkpoint. Estatua con física e indestructibilidad prevista. HUD pequeño debajo de las varitas. Inicio ilimitado.
 3. Según la decisión anterior, decidir recuperación del cadáver u otra mecánica complementaria.
 4. Interfaz cerrable con entidad causante, tipo de daño/hechizo y pantalla de muerte original estilo soulslike; diseñar al llegar a esa etapa.
 
-Etapa 1 confirmada. Etapa 2 implementada, sin validación todavía. Las etapas 3 y 4 siguen pendientes. La recuperación de HP máximo continúa provisional.
+Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo implementado y sin validación todavía. Las etapas 3 y 4 siguen pendientes. La recuperación de HP máximo continúa provisional.
 
 ## Decisiones confirmadas
 
@@ -27,7 +27,7 @@ Etapa 1 confirmada. Etapa 2 implementada, sin validación todavía. Las etapas 3
 
 ## Estado del código
 
-- Reaparición etapa 2: spellcraft/mechanics/checkpoint.lua detecta el bioma de Montaña Sagrada, identifica regiones contiguas y guarda un checkpoint activo con cinco vidas mediante GlobalsSetValue. Primera a cuarta muerte retornan a la montaña; quinta retorna al inicio y limpia el checkpoint. Entrar a otra montaña concede cinco vidas; la misma activa no se recarga. Puede reactivarse al volver tras agotar las vidas. Posición de activación guardada; no se restaura terreno ni contenido. Ver docs/RESPAWN.md.
+- Reaparición etapa 2: checkpoint.lua v2 elimina detección por bioma. Estatua junto a spawn_hp (corazón), con InteractableComponent, material Box2D protegido y sin DamageModelComponent. Se guardan identidad de origen, posición móvil y cinco vidas. Se integra HUD y migración de montañas ya generadas si conservan el marcador coop_respawn. Primera a cuarta muerte retornan junto a la estatua, quinta vuelve al inicio. Misma estatua activa no recarga. Ver docs/RESPAWN.md.
 
 - Reaparición etapa 1: módulo spellcraft/mechanics/respawn.lua y callbacks encadenados en init.lua. Espera nativa de eliminación, HP <= 0, traslado de la misma entidad en el mundo actual, restauración de HP; sin cadáver, interfaz ni reglas de pérdida de inventario. Ver docs/RESPAWN.md. Funcionamiento general confirmado por el autor.
 
@@ -38,6 +38,8 @@ Etapa 1 confirmada. Etapa 2 implementada, sin validación todavía. Las etapas 3
 
 ## Validación y límites
 
+- Etapa 2 original (4c2a298): el autor informa que no se guardó su checkpoint en la Montaña Sagrada. La causa exacta no se confirmó; se elimina la dependencia de la detección por bioma. El reemplazo requiere validación jugando; no se garantiza protección ante eliminación explícita por scripts ni montaje exacto del HUD en toda resolución.
+
 - Reaparición etapa 1: el autor confirma «funciona, podemos continuar» sobre el commit cfedf6c; confirmación funcional general, sin cobertura exhaustiva comunicada. Se conservan los límites de docs/RESPAWN.md.
 
 - El autor confirma «comprobe y funciona» respecto de la implementación cfbbfd8. Confirmación funcional general; no se comunicaron resultados individuales ni cobertura exhaustiva. Esta confirmación corresponde a la etapa anterior, no a la reaparición.
@@ -45,7 +47,7 @@ Etapa 1 confirmada. Etapa 2 implementada, sin validación todavía. Las etapas 3
 
 ## Próximo paso
 
-- Etapa 2: confirmación manual del autor jugando. Después, decidir la etapa 3 según sus instrucciones. No añadir interfaz, cadáver ni otras reglas por iniciativa propia.
+- Etapa 2: confirmación manual del autor jugando. Después, decidir la etapa 3 según sus instrucciones. Solo se añade el HUD de vidas solicitado; la interfaz de muerte, el cadáver y las demás reglas quedan pendientes.
 
 ## Referencias
 

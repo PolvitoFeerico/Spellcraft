@@ -49,6 +49,10 @@ for _, tag in ipairs({"player_unit", "enemy", "hittable"}) do
     end
 end
 if selected then
+    -- Hide only the carrier marker; native expiration still releases the payload.
+    for _, sprite in ipairs(EntityGetComponentIncludingDisabled(feather, "SpriteComponent") or {}) do
+        EntitySetComponentIsEnabled(feather, sprite, false)
+    end
     -- Direction must be nonzero before native expiration releases its payload.
     ComponentSetValue2(phase, "value_int", 2)
     ComponentSetValue2(velocity, "mVelocity", dx * 200, dy * 200)

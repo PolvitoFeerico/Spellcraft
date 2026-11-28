@@ -12,8 +12,14 @@ local function read(p)
     local s = f:read('*a'); f:close(); return s
 end
 local virtual, loaded = {}, {}
+local fixtures = root.."/../tests/fixtures/hestiagores/"
+local use_fixtures = false
 local function map(p)
-    if p:sub(1,#prefix)==prefix then return root..'/'..p:sub(#prefix+1) end
+    if p:sub(1,#prefix)==prefix then
+        local rel = p:sub(#prefix+1)
+        if use_fixtures and read(fixtures..rel) then return fixtures..rel end
+        return root..'/'..rel
+    end
     if p:sub(1,#gunprefix)==gunprefix then return vanilla..'/'..p:sub(#gunprefix+1) end
 end
 function ModTextFileGetContent(p)
@@ -63,11 +69,13 @@ extra_modifiers={}
 local deckpath='data/entities/projectiles/deck/'
 virtual[deckpath..'bullet_heavy.xml']='<Entity><VelocityComponent/><ProjectileComponent/></Entity>'
 local ext=prefix..'extensions/hestiagores/'
+use_fixtures=true
 local g=dofile(ext..'auto_generator.lua')
 local rules=dofile(ext..'generation_rules.lua')
 rules.configure(g)
 assert(rules.summarize(g.generate()).heavy)
 local manifest=dofile(ext..'auto_manifest.lua')
+use_fixtures=false
 dofile(gunprefix..'gun.lua')
 local function cast(cards, count, permanent, budget)
     emitted,triggers,reflections,uses,registered,shotfx={},{},{},{},{},{}
@@ -97,7 +105,10 @@ local representatives={{'LIGHT_BULLET'},{'BOMB_DETONATOR'},{'DAMAGE','LIGHT_BULL
 local baseline={}
 for i,cards in ipairs(representatives) do baseline[i]=cast(cards) end
 ACTION_TYPE_HESTIAGORES=8
+-- First load the actual shipping catalog (without any experimental mode).
 dofile(prefix..'spells/actions.lua')
+for _,a in ipairs(actions) do assert(not a.id:match('^ENGINE_LAB_')) end
+assert(Hestiagores.compatibility('engine_lab.fuse','LIGHT_BULLET')==nil)
 dofile(ext..'install_gun.lua')
 for i,cards in ipairs(representatives) do
     local r=cast(cards); same(r.paths,baseline[i].paths); same(r.triggers,baseline[i].triggers)
@@ -106,6 +117,12 @@ for i,cards in ipairs(representatives) do
     for j,state in ipairs(r.states) do for k,v in pairs(state) do assert(v==baseline[i].states[j][k],cards[1]..':'..k) end end
 end
 print('PASS eight original categories: emissions, triggers, state, mana and recoil')
+print('PASS production catalog has no experimental cards or modes')
+-- Now inject archived fixtures in the same API context, only for regression tests.
+use_fixtures=true
+loaded[ext..'modes.lua']=nil
+dofile(prefix..'spells/actions.lua')
+Hestiagores.register_auto_manifest(manifest,actions)
 local fuse,drop='ENGINE_LAB_FUSE','ENGINE_LAB_DROP'
 local fs,ds=ext..'fuse_light_bullet.xml',ext..'drop_light_bullet.xml'
 local spark,bullet=deckpath..'light_bullet.xml',deckpath..'bullet.xml'

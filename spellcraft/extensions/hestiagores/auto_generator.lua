@@ -235,7 +235,8 @@ local function reusable(path, variant)
 end
 
 function G.generate()
-    local found, ids, reserved = discover(), sorted_keys(rules), {}
+    local ids = sorted_keys(rules)
+    local found, reserved = #ids > 0 and discover() or {}, {}
     for _, id in ipairs(ids) do
         for path, variant in pairs(rules[id].reuse) do
             reserved[variant] = true

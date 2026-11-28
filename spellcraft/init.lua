@@ -42,7 +42,7 @@ local lab = dofile("mods/spellcraft/laboratory/player.lua")
 local auto_summary
 function OnModPostInit()
     local ok, result = pcall(function()
-        return generation_rules.summarize(generator.generate())
+        return generator.generate()
     end)
     if ok then auto_summary = result
     else print("[Hestiagores Auto] " .. tostring(result)) end
@@ -73,7 +73,7 @@ function OnPlayerSpawned(player)
     end
     if not graphics_ok then GamePrint("SpellCraft Graphics: " .. graphics_message); return end
 
-    lab.spawn_cards(player, auto_summary)
+    lab.report_generation(auto_summary)
 end
 
 lab.wrap_spawn()

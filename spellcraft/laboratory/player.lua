@@ -1,32 +1,14 @@
 local lab = {}
 
-function lab.spawn_cards(player, auto_summary)
-    if GameHasFlagRun("engine_lab_spawned") then
-
-        return
-    end
-
-    if auto_summary then
-        GamePrint("Auto XML: " .. auto_summary.generated .. " generated, " ..
-            auto_summary.skipped .. " skipped")
-        GamePrint("Auto heavy reason: " .. tostring(auto_summary.heavy_reason))
-        GamePrint("Auto bullet variants: " .. (auto_summary.bullet and "READY" or "MISSING"))
+function lab.report_generation(summary)
+    if GameHasFlagRun("spellcraft_lab_generation_reported") then return end
+    if summary then
+        GamePrint("Auto XML: " .. summary.generated .. " generated, " ..
+            summary.skipped .. " skipped, " .. summary.reused .. " reused")
     else
         GamePrint("Auto XML: NO SUMMARY")
     end
-    GameAddFlagRun("engine_lab_spawned")
-    local x, y = EntityGetTransform(player)
-    CreateItemActionEntity("ENGINE_LAB_CONTROL", x + 20, y)
-    CreateItemActionEntity("ENGINE_LAB_FUSE", x + 32, y)
-    CreateItemActionEntity("ENGINE_LAB_DROP", x + 44, y)
-    CreateItemActionEntity("BULLET", x + 116, y)
-    CreateItemActionEntity("BULLET_TRIGGER", x + 128, y)
-    CreateItemActionEntity("HEAVY_BULLET", x + 140, y)
-    CreateItemActionEntity("LIGHT_BULLET", x + 56, y)
-    CreateItemActionEntity("LIGHT_BULLET_TRIGGER", x + 68, y)
-    CreateItemActionEntity("LIGHT_BULLET_TIMER", x + 80, y)
-    CreateItemActionEntity("LIGHT_BULLET_TRIGGER_2", x + 92, y)
-    CreateItemActionEntity("FIREBALL", x + 104, y)
+    GameAddFlagRun("spellcraft_lab_generation_reported")
 end
 
 function lab.wrap_spawn()

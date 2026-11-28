@@ -20,7 +20,13 @@ function ModTextFileGetContent(p) return files[p] end
 function ModTextFileSetContent(p,c) files[p]=c end
 function ModLuaFileGetAppends(p) return {"mods/foreign/actions.lua"} end
 local g = assert(loadfile(root.."/extensions/hestiagores/auto_generator.lua"))()
-local r = assert(loadfile(root.."/extensions/hestiagores/generation_rules.lua"))()
+local production = assert(loadfile(root.."/extensions/hestiagores/generation_rules.lua"))()
+production.configure(g)
+local empty = g.generate()
+assert(empty.generated==0 and empty.skipped==0 and empty.reused==0)
+assert(next(assert(load(files[mod.."auto_manifest.lua"]))())==nil)
+print("PASS production generator with no registered rules")
+local r = assert(loadfile(root.."/../tests/fixtures/hestiagores/extensions/hestiagores/generation_rules.lua"))()
 r.configure(g)
 local summary = r.summarize(g.generate())
 assert(summary.generated==2 and summary.skipped==2 and summary.reused==1 and summary.heavy and summary.bullet)

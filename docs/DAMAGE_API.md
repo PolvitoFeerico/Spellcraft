@@ -1,0 +1,25 @@
+# EXT-002 — API de eventos de daño (v1 experimental)
+
+Estado: contrato y normalización disponibles; proveedor nativo aún no implementado. La API no se carga automáticamente y no interviene en los daños de Noita.
+
+## Contrato del proveedor
+
+Cada evento representa un daño individual ya resuelto, en unidades internas de HP de Noita. sequence: entero positivo, único y creciente por sesión del proveedor; frame: fotograma; attacker: ID responsable (0 si desconocido); target: receptor; projectile: ID opcional (0 si no existe); kind: tipo de daño confirmado por el proveedor (DAMAGE_HOLY, otro DAMAGE_*, o MIXED); amount: cantidad final; holy_amount: porción sagrada efectiva obligatoria si MIXED. No se deduce el tipo por el nombre del proyectil, mensaje de muerte ni proximidad. El contrato exige que un proveedor real valide el tipo y cantidad antes de emitirlo. Los IDs de secuencia deben proceder de una única cola ordenada; no se garantiza deduplicación entre estados Lua separados ni se debe usar el frame como ID. No se distingue todavía exceso de daño sobre HP restante; se investigará el comportamiento nativo antes de fijar esta semántica.
+
+D.normalize(event) devuelve una copia canónica o nil y razón. D.new_stream(listener) crea un consumidor ordenado dentro del mismo estado Lua, que descarta secuencias repetidas o atrasadas. No agrega impactos distintos del mismo frame. Si el listener falla, la secuencia se considera consumida para evitar repetir efectos.
+
+## Arcángel — diseño acordado (no implementado)
+
+Perk pasivo no acumulable; no tiene cooldown ni vencimiento de carga. Primer daño sagrado positivo atribuido al jugador carga el perk; el siguiente impacto sagrado positivo consume la carga y cura 16% de su daño sagrado efectivo. Curación limitada a la salud máxima. No sumar impactos; un bloqueo total, daño ajeno y daño no sagrado no alteran el estado. Tras consumir vuelve a inactivo. Aura ovalada translúcida #FEC601 que pulsa mientras está cargado. Propuesta visual: ciclo 2 s, opacidad 20–80%; ajustar con prueba física. Todavía no se registra el perk ni se añade al catálogo del jugador.
+
+## Diagnóstico opcional
+
+El callback estándar damage_received ofrece importe, mensaje, responsable, fatalidad e ID de proyectil, pero no garantiza el tipo. El callback death expone un bit field solo al morir. NoitaPatcher documenta un parche para GetDamageDetails, lo que sirve como precedente, no como dependencia ni como código adoptado. No se conoce aún una dirección o firma verificada para la compilación del autor.
+
+Para probar en una partida desechable, copiar tests/manual_damage_probe/ como Noita/mods/spellcraft_damage_probe/, activar únicamente SpellCraft - Damage Probe, iniciar partida nueva y esperar el mensaje de fin. El diagnóstico ejecuta siete daños sobre seis entidades de prueba, no sobre el jugador. Registra casos sagrado, proyectil, resistencia 50%, inmunidad, dos impactos en el mismo frame y daño sin propietario. Registra resultados por print, GamePrint y GlobalsSetValue (spellcraft_damage_probe_log). El texto de daño de entrada es igual en todos los casos; los nombres de caso son etiquetas de laboratorio, no una detección de tipo. En un daño bloqueado el motor podría omitir el callback. No se requiere otro mod. Retirar el diagnóstico después. Los resultados reales todavía no se conocen.
+
+## Verificación y próximos pasos
+
+Pruebas locales: texlua tests/damage_api_mock.lua spellcraft (4 grupos PASS); texlua tests/damage_probe_mock.lua (1 grupo PASS); sintaxis de todos los Lua nuevos y XML bien formados. Se simulan las funciones de Noita; no se ejecutó el motor real. La parte sagrada de impactos mixtos debe comprobarse por separado. El paso siguiente requiere el Noita.exe exacto del usuario para investigar y validar instrucciones y ABI, con detección de compilación, fallo seguro y sin escrituras hasta comprobar firmas. No se han modificado direcciones de memoria, ni init.lua, ni perk_list.lua. No se añade dependencia externa.
+
+Referencias: https://noita.wiki.gg/wiki/Documentation:LuaComponent ; https://noita.wiki.gg/wiki/Damage_Types ; https://dexter.xn--dpping-wxa.eu/NoitaPatcher/noitapatcher.html .

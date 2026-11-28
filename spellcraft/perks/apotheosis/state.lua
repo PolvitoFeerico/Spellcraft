@@ -45,6 +45,12 @@ local function protect(player, remaining)
     ComponentSetValue2(effect, "frames", remaining)
     return true
 end
+local function visual(player, controller, active, remaining)
+    local ok, reason = pcall(function()
+        dofile(root.."visual.lua").sync(player, controller, active, remaining)
+    end)
+    if not ok then print("[SpellCraft Apotheosis] visual: "..tostring(reason)) end
+end
 function A.tick(controller)
     local player = EntityGetParent(controller)
     if not player or player == 0 or not EntityGetIsAlive(player) then
@@ -58,10 +64,12 @@ function A.tick(controller)
     if state == "active" then
         if now >= deadline then
             clear_protection(player)
+            visual(player, controller, false, 0)
             phase(record, "cooldown", now + A.cooldown_frames)
             GamePrint("Apoteosis: finalizada. Reutilizacion: 60 s")
         else
             protect(player, deadline-now)
+            visual(player, controller, true, deadline-now)
         end
         return
     end
@@ -78,6 +86,7 @@ function A.tick(controller)
     if hp <= max_hp*A.threshold then
         if protect(player, A.active_frames) then
             phase(record, "active", now+A.active_frames)
+            visual(player, controller, true, A.active_frames)
             local ok, reason = pcall(function()
                 dofile(root.."wand.lua").reset(player)
             end)

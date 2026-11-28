@@ -2,7 +2,7 @@ local root=arg[1] or 'spellcraft'
 local dir=root..'/perks/apotheosis/'
 local A=dofile(dir..'state.lua')
 local original=dofile
-function dofile(p) if p:match("/wand.lua$") then return original(dir.."wand.lua") end;return original(p) end
+function dofile(p) if p:match("/visual.lua$") then return {sync=function() end} end; if p:match("/wand.lua$") then return original(dir.."wand.lua") end;return original(p) end
 local entities, frame, next_id, messages, fail
 local function reset()
     entities={[1]={children={},DamageModelComponent={hp=31,max_hp=100}},[2]={tag='external',GameEffectComponent={frames=-1},parent=1}}

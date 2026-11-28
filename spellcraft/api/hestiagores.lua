@@ -1,6 +1,6 @@
 dofile_once("mods/spellcraft/core/categories.lua")
 local modes, warnings = {}, {}
-local api = { version = 1 }
+local api = { version = 2 }
 Hestiagores = api
 
 local function identifier(value)
@@ -54,6 +54,51 @@ end
 -- An explicit rejection is respected; no implicit retry of that mode.
 function api.register_auto_adapter(mode, action_id, variants)
     return register_adapter(mode, action_id, variants, nil, true)
+end
+
+-- Manifest format: [original XML] = { [full mode ID] = variant XML }.
+-- Only register complete coverage of declared projectile paths per mode.
+-- No action is executed here; explicit adapters retain precedence.
+function api.register_auto_manifest(manifest, catalog)
+    if type(manifest) ~= "table" or type(catalog) ~= "table" then
+        return nil, "invalid manifest or catalog"
+    end
+    local report = { registered = 0, rejected = 0 }
+    local ids = {}
+    for id in pairs(modes) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, action in ipairs(catalog) do
+        if type(action) == "table" and identifier(action.id) and
+            action.type == ACTION_TYPE_PROJECTILE and type(action.related_projectiles) == "table" and
+            #action.related_projectiles > 0 then
+            for _, id in ipairs(ids) do
+                local paths, complete = {}, true
+                for _, original in ipairs(action.related_projectiles) do
+                    local entry = manifest[original]
+                    if not xml(original) or type(entry) ~= "table" or type(entry[id]) ~= "string" then
+                        complete = false
+                        break
+                    end
+                    paths[original] = entry[id]
+                end
+                if complete and not modes[id].auto_adapters[action.id] then
+                    local ok = api.register_auto_adapter(id, action.id, paths)
+                    if ok then report.registered = report.registered + 1
+                    else report.rejected = report.rejected + 1 end
+                end
+            end
+        end
+    end
+    return report
+end
+
+-- Describes registration, not the physical result of a cast.
+function api.adapter_source(mode, action_id)
+    local m = modes[mode]
+    if not m then return nil, "unknown mode" end
+    if m.adapters[action_id] then return "specific" end
+    if m.auto_adapters[action_id] then return "automatic" end
+    return "none"
 end
 
 local scope, emission

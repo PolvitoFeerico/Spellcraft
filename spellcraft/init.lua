@@ -39,6 +39,36 @@ ModLuaFileAppend("data/scripts/gun/gun.lua", "mods/spellcraft/extensions/hestiag
 ModLuaFileAppend("data/scripts/gun/gun.lua", "mods/spellcraft/perks/apotheosis/install_gun.lua")
 ModLuaFileAppend("data/scripts/perks/perk_list.lua", "mods/spellcraft/perks/perk_list.lua")
 
+
+-- EXT-002: production-only native damage provider and its first consumer.
+-- An unsupported or conflicting executable leaves existing content untouched.
+local damage_provider
+local installed, result = pcall(function()
+    return dofile("mods/spellcraft/extensions/damage/native.lua").install()
+end)
+if installed then damage_provider=result end
+if damage_provider then
+    ModLuaFileAppend("data/scripts/perks/perk_list.lua", "mods/spellcraft/perks/archangel/register.lua")
+    local archangel=dofile("mods/spellcraft/perks/archangel/controller.lua")
+    local sessions={}
+    function OnWorldInitialized()
+        damage_provider.reset()
+        sessions={}
+    end
+    function OnWorldPostUpdate()
+        local events=damage_provider.poll()
+        if not events then return end
+        for _,event in ipairs(events) do
+            local player=event.attacker
+            if event.holy_amount>0 and player>0 and EntityGetIsAlive(player)
+                and EntityHasTag(player,"player_unit") then
+                if not sessions[player] then sessions[player]=archangel.new_session(player) end
+                sessions[player](event)
+            end
+        end
+    end
+end
+
 local native = dofile("mods/spellcraft/core/native_category.lua")
 local lab = dofile("mods/spellcraft/laboratory/player.lua")
 

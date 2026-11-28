@@ -57,6 +57,14 @@ Coloca una pluma que libera un hechizo al entrar en contacto con una criatura.
 
 **Ten en cuenta:** no revive al jugador ni evita necesariamente un golpe letal anterior a la activación. La bonificación de curación no afecta a la regeneración por estados ni a las curaciones directas por scripts; los proyectiles lanzados durante el efecto conservan su bonificación.
 
+### Arcángel (Archangel)
+
+![Icono de Arcángel](spellcraft/perks/archangel/perk_ui.png)
+
+Perk pasivo no acumulable: el primer impacto de daño sagrado efectivo atribuido al jugador carga un aura dorada; el siguiente consume la carga y cura el 16 % del daño sagrado efectivo de ese impacto, hasta la vida máxima. Sin reutilización ni expiración. No revive. No altera la carga un daño ajeno, no sagrado o completamente bloqueado.
+
+**Obtención:** catálogo natural de perks, cuando EXT-002 se instala correctamente en la compilación compatible. Sin entrega inicial. Implementación experimental, pendiente de comprobación jugando.
+
 ---
 
-*Estado de desarrollo: ambos contenidos están incorporados al catálogo natural sin entrega inicial. Su aparición aleatoria efectiva todavía está pendiente de comprobación en el juego. Los valores de balance de Pluma angelical son provisionales.*
+*Estado de desarrollo: Pluma angelical, Apoteosis y Arcángel están registrados en sus catálogos naturales (Arcángel condicionado al proveedor nativo). Aparición aleatoria efectiva pendiente de comprobación en el juego; los valores de balance de Pluma angelical son provisionales.*

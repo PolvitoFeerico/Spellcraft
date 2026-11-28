@@ -19,16 +19,14 @@ EXT-002: extensión nativa propia de eventos de daño; Arcángel (Archangel), pe
 ## Estado del código
 
 - EXT-001: categorías nativas/Hestiagores; no repetir ingeniería inversa anterior. Pluma angelical y Apoteosis incorporadas al catálogo natural.
-- EXT-002: contrato y normalización de eventos en spellcraft/api/damage.lua; proveedor de daño aún no conectado.
-- Arcángel: state.lua, controller.lua, controller.xml, visual.lua, aura_tick.lua, aura.png y ambos iconos implementados. Sin registro en perk_list.lua.
+- EXT-002: proveedor nativo propio en spellcraft/extensions/damage/native.lua, conectado a la API normalizada mediante cola ordenada. Se verificó estáticamente el ejecutable aportado (SHA-256 registrado). La instalación y el comportamiento real aún no están comprobados.
+- Arcángel: lógica, controlador, aura e iconos existentes; conectado en init.lua y registrado mediante append condicional al catálogo nativo cuando EXT-002 se instala. Sin entrega inicial.
 - Se retiró la infraestructura de pruebas añadida específicamente para EXT-002 y Arcángel, incluidos los hooks automáticos en init.lua. Se restauraron init.lua y el test previo de inicio a sus versiones anteriores a 020c2fe. Las pruebas y el laboratorio de funcionalidades anteriores se conservan.
 
 ## Pendientes
 
-- Punto candidato identificado en código de referencia: TakeDamage_Impl. El hook externo devuelve máscara de tipos, no importe efectivo por tipo. Ver docs/DAMAGE_API.md para anclaje, ABI candidato y límites.
-- Bloqueo: no se dispone de noita.exe de la compilación objetivo ni de desensamblado de la función de daño en el entorno actual. Próximo paso: inspeccionar estáticamente esa función y la ruta de aplicación para verificar ABI, importes efectivos, atribución y orden antes de instalar el proveedor. No repetir EXT-001 ni añadir diagnósticos.
-- Integrar y registrar Arcángel según las instrucciones del autor; actualizar CATALOGO.md cuando corresponda.
-- El autor comprobará el comportamiento y apariencia jugando normalmente. No se ha validado Arcángel en Noita real.
+- El autor comprobará la instalación, aparición natural, carga, consumo, curación y apariencia jugando normalmente. No se ha ejecutado ni validado Arcángel en Noita real.
+- Limitaciones vigentes: entrega al final de la actualización; máscara sagrada combinada no desglosable se descarta, aunque la ruta de daño por tipos estudiada separa los impactos. No se aplica un límite adicional de overkill a la resta nativa. Ver docs/DAMAGE_API.md.
 
 ## Referencias
 

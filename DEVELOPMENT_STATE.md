@@ -4,16 +4,16 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2: el autor informa que el checkpoint automático no se guardó. Se sustituye por estatua física interactiva y HUD de vidas; pendiente de confirmación manual. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2: el autor confirma funcionamiento del reemplazo con estatua y contador (61a6323); se corrige el HUD superpuesto con los iconos aportados. Pendiente únicamente de confirmación visual del nuevo HUD. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
 1. Hacer funcional la reaparición en el mismo mundo.
-2. Estatua de checkpoint junto al corazón de cada Montaña Sagrada, activación por interacción E, cinco vidas; quinta muerte devuelve al inicio y desactiva el checkpoint. Estatua con física e indestructibilidad prevista. HUD pequeño debajo de las varitas. Inicio ilimitado.
+2. Estatua de checkpoint junto al corazón de cada Montaña Sagrada, activación por interacción E, cinco vidas; quinta muerte devuelve al inicio y desactiva el checkpoint. Estatua con física e indestructibilidad prevista. HUD pequeño de corazones debajo de las varitas; cinco slots consumibles o un corazón infinito en inicio. Inicio ilimitado.
 3. Según la decisión anterior, decidir recuperación del cadáver u otra mecánica complementaria.
 4. Interfaz cerrable con entidad causante, tipo de daño/hechizo y pantalla de muerte original estilo soulslike; diseñar al llegar a esa etapa.
 
-Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo implementado y sin validación todavía. Las etapas 3 y 4 siguen pendientes. La recuperación de HP máximo continúa provisional.
+Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo confirmado funcionalmente; ajuste gráfico pendiente de validación. Las etapas 3 y 4 siguen pendientes. La recuperación de HP máximo continúa provisional.
 
 ## Decisiones confirmadas
 
@@ -27,7 +27,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Estado del código
 
-- Reaparición etapa 2: checkpoint.lua v2 elimina detección por bioma. Estatua junto a spawn_hp (corazón), con InteractableComponent, material Box2D protegido y sin DamageModelComponent. Se guardan identidad de origen, posición móvil y cinco vidas. Se integra HUD y migración de montañas ya generadas si conservan el marcador coop_respawn. Primera a cuarta muerte retornan junto a la estatua, quinta vuelve al inicio. Misma estatua activa no recarga. Ver docs/RESPAWN.md.
+- Reaparición etapa 2: checkpoint.lua v2 elimina detección por bioma. Estatua junto a spawn_hp (corazón), con InteractableComponent, material Box2D protegido y sin DamageModelComponent. Se guardan identidad de origen, posición móvil y cinco vidas. Se integra HUD de corazones (arte aportado por el autor) y migración de montañas ya generadas si conservan el marcador coop_respawn. Primera a cuarta muerte retornan junto a la estatua, quinta vuelve al inicio. Misma estatua activa no recarga. Ver docs/RESPAWN.md.
 
 - Reaparición etapa 1: módulo spellcraft/mechanics/respawn.lua y callbacks encadenados en init.lua. Espera nativa de eliminación, HP <= 0, traslado de la misma entidad en el mundo actual, restauración de HP; sin cadáver, interfaz ni reglas de pérdida de inventario. Ver docs/RESPAWN.md. Funcionamiento general confirmado por el autor.
 
@@ -38,7 +38,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Validación y límites
 
-- Etapa 2 original (4c2a298): el autor informa que no se guardó su checkpoint en la Montaña Sagrada. La causa exacta no se confirmó; se elimina la dependencia de la detección por bioma. El reemplazo requiere validación jugando; no se garantiza protección ante eliminación explícita por scripts ni montaje exacto del HUD en toda resolución.
+- Etapa 2 original (4c2a298): el autor informa que no se guardó su checkpoint en la Montaña Sagrada. La causa exacta no se confirmó; se elimina la dependencia de la detección por bioma. El reemplazo fue confirmado funcionalmente por el autor en 61a6323; las capturas muestran el contador de texto superpuesto a las varitas. Se sustituye por iconos y se desplaza de GUI (7,32) a (23,48). No se garantiza protección ante eliminación explícita por scripts ni montaje exacto del HUD en toda resolución.
 
 - Reaparición etapa 1: el autor confirma «funciona, podemos continuar» sobre el commit cfedf6c; confirmación funcional general, sin cobertura exhaustiva comunicada. Se conservan los límites de docs/RESPAWN.md.
 
@@ -47,7 +47,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Etapa 2: confirmación manual del autor jugando. Después, decidir la etapa 3 según sus instrucciones. Solo se añade el HUD de vidas solicitado; la interfaz de muerte, el cadáver y las demás reglas quedan pendientes.
+- Etapa 2: confirmación visual del nuevo HUD por el autor jugando. Después, decidir la etapa 3 según sus instrucciones. Solo se añade el HUD de vidas solicitado; la interfaz de muerte, el cadáver y las demás reglas quedan pendientes.
 
 ## Referencias
 

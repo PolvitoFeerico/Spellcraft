@@ -20,8 +20,10 @@ function ModTextFileGetContent(p) return files[p] end
 function ModTextFileSetContent(p,c) files[p]=c end
 function ModLuaFileGetAppends(p) return {"mods/foreign/actions.lua"} end
 local g = assert(loadfile(root.."/extensions/hestiagores/auto_generator.lua"))()
-local summary = g.generate()
-assert(summary.generated==2 and summary.skipped==2)
+local r = assert(loadfile(root.."/extensions/hestiagores/generation_rules.lua"))()
+r.configure(g)
+local summary = r.summarize(g.generate())
+assert(summary.generated==2 and summary.skipped==2 and summary.reused==1 and summary.heavy and summary.bullet)
 local manifest = assert(load(files[mod.."auto_manifest.lua"]))()
 assert(manifest[path.."bullet.xml"]["engine_lab.fuse"] == mod.."generated_fuse_bullet.xml")
 assert(manifest[path.."bullet_heavy.xml"] and manifest["mods/foreign/projectile.xml"])
@@ -112,3 +114,36 @@ local invalid = assert(api.register_auto_manifest({[heavy]={["foreign.invalid"]=
 assert(invalid.registered==0 and invalid.rejected==2)
 assert(api.adapter_source("foreign.invalid", "AUTO")=="none")
 print("PASS third-party mode, complete coverage, invalid XML, idempotence, priority and isolation")
+
+-- Independent automatic rules, per-mode rejection and fault isolation.
+local g2 = assert(loadfile(root.."/extensions/hestiagores/auto_generator.lua"))()
+assert(g2.register_rule("third.float", {VelocityComponent={gravity_y=-20}}, {
+    accepts=function(p) return p==heavy end,
+}))
+assert(g2.register_rule("third.fault", {VelocityComponent={gravity_y=0}}, {
+    accepts=function() error("expected predicate error") end,
+}))
+assert(g2.register_rule("third.writefail", {VelocityComponent={gravity_y=777}}))
+assert(not g2.register_rule("third.float", {VelocityComponent={gravity_y=0}}))
+assert(not g2.register_rule("third.damage", {ProjectileComponent={damage=100}}))
+assert(not g2.register_rule("third.nan", {VelocityComponent={gravity_y=0/0}}))
+local old_write=ModTextFileSetContent
+ModTextFileSetContent=function(p,content)
+    if content:find('gravity_y="777"',1,true) then error("expected write error") end
+    old_write(p,content)
+end
+local next_summary=g2.generate()
+local next_manifest=assert(load(files[mod.."auto_manifest.lua"]))()
+assert(next_summary.generated==1 and next_summary.skipped==4)
+assert(next_summary.paths[heavy]["third.float"]=="READY")
+assert(next_summary.paths[heavy]["third.fault"]:match("^RULE ERROR"))
+assert(next_summary.paths[heavy]["third.writefail"]=="WRITE FAILED")
+assert(next_manifest[heavy]["third.float"] and not next_manifest[heavy]["third.fault"])
+assert(not next_manifest[heavy]["third.writefail"] and not next_manifest[path.."complex.xml"])
+assert(files[next_manifest[heavy]["third.float"]]:find('gravity_y="-20"',1,true))
+assert(not next_manifest[path.."bullet.xml"])
+assert(api.register_mode("third.float",50))
+assert(api.register_auto_manifest(next_manifest,actions).registered==2)
+assert(api.declare_card({id="FLOAT",name="float",description="float",sprite="float",spawn_level="",spawn_probability="",price=0},"third.float"))
+_start_shot(); play_action(actions[#actions]); play_action(actions[2]); assert(current==next_manifest[heavy]["third.float"]); _draw_actions_for_shot()
+print("PASS independent rule generation, field validation, per-mode rejection, write and callback isolation, cast")

@@ -110,3 +110,21 @@ function OnPlayerSpawned(player)
 end
 
 lab.wrap_spawn()
+
+-- Respawn, stage 1. Compose existing callbacks instead of replacing their work.
+local respawn = dofile("mods/spellcraft/mechanics/respawn.lua")
+local previous_respawn_spawn = OnPlayerSpawned
+function OnPlayerSpawned(player)
+    respawn.update_player(player)
+    if previous_respawn_spawn then previous_respawn_spawn(player) end
+end
+local previous_respawn_pre = OnWorldPreUpdate
+function OnWorldPreUpdate()
+    respawn.update()
+    if previous_respawn_pre then previous_respawn_pre() end
+end
+local previous_respawn_post = OnWorldPostUpdate
+function OnWorldPostUpdate()
+    if previous_respawn_post then previous_respawn_post() end
+    respawn.update()
+end

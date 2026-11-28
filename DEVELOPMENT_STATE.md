@@ -4,7 +4,16 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-EXT-002 y Arcángel (Archangel): implementación completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Próxima tarea: esperar instrucciones explícitas del autor.
+Mecánica de muerte y reaparición, etapa 1: reaparición funcional en el mismo mundo implementada; pendiente de confirmación manual del autor. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+
+## Plan de reaparición confirmado por el autor
+
+1. Hacer funcional la reaparición en el mismo mundo.
+2. Decidir checkpoints o zona inicial.
+3. Según la decisión anterior, decidir recuperación del cadáver u otra mecánica complementaria.
+4. Interfaz cerrable con entidad causante, tipo de daño/hechizo y pantalla de muerte original estilo soulslike; diseñar al llegar a esa etapa.
+
+Solo se implementa etapa 1. Destino inicial y vida máxima son valores técnicos provisionales, no decisiones de diseño definitivas.
 
 ## Decisiones confirmadas
 
@@ -18,6 +27,8 @@ EXT-002 y Arcángel (Archangel): implementación completada y funcionamiento con
 
 ## Estado del código
 
+- Reaparición etapa 1: módulo spellcraft/mechanics/respawn.lua y callbacks encadenados en init.lua. Espera nativa de eliminación, HP <= 0, traslado de la misma entidad en el mundo actual, restauración de HP; sin checkpoints, cadáver, interfaz ni reglas de pérdida. Ver docs/RESPAWN.md. Funcionalidad todavía no validada por el autor.
+
 - EXT-001: categorías nativas/Hestiagores; no repetir ingeniería inversa anterior. Pluma angelical y Apoteosis incorporadas al catálogo natural.
 - EXT-002: proveedor nativo propio en spellcraft/extensions/damage/native.lua, conectado a la API normalizada mediante cola ordenada. Se verificó estáticamente el ejecutable aportado (SHA-256 registrado). Funcionamiento de la integración con Arcángel confirmado por el autor jugando en Noita.
 - Arcángel: lógica, controlador, aura e iconos existentes; conectado en init.lua y registrado mediante append condicional al catálogo nativo cuando EXT-002 se instala. Sin entrega inicial.
@@ -25,8 +36,12 @@ EXT-002 y Arcángel (Archangel): implementación completada y funcionamiento con
 
 ## Validación y límites
 
-- El autor confirma «comprobe y funciona» respecto de la implementación cfbbfd8. Confirmación funcional general; no se comunicaron resultados individuales ni cobertura exhaustiva. No queda otra tarea autorizada.
+- El autor confirma «comprobe y funciona» respecto de la implementación cfbbfd8. Confirmación funcional general; no se comunicaron resultados individuales ni cobertura exhaustiva. Esta confirmación corresponde a la etapa anterior, no a la reaparición.
 - Limitaciones vigentes: entrega al final de la actualización; máscara sagrada combinada no desglosable se descarta, aunque la ruta de daño por tipos estudiada separa los impactos. No se aplica un límite adicional de overkill a la resta nativa. Ver docs/DAMAGE_API.md.
+
+## Próximo paso
+
+- Confirmación manual del funcionamiento de la etapa 1. Después, el autor decidirá la política de reaparición (etapa 2). No avanzar por iniciativa propia.
 
 ## Referencias
 
@@ -34,3 +49,4 @@ EXT-002 y Arcángel (Archangel): implementación completada y funcionamiento con
 - ENGINE_EXTENSIONS.md: historial técnico.
 - docs/DAMAGE_API.md: contrato y limitaciones de EXT-002.
 - CATALOGO.md: contenidos disponibles.
+- docs/RESPAWN.md: plan, implementación y límites de reaparición.

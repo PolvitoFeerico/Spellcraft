@@ -2,6 +2,8 @@
 
 Proyecto de hechizos inspirado en World of Warcraft para Noita, con un núcleo de ampliación del motor. EXT-001 añade Hestiagores (ID 8), con modalidades de manifestación, adaptadores de proyectiles y activación diferida (API v4). La primera carta propia es Pluma angelical y el primer perk propio es Apoteosis.
 
+[Consultar el catálogo de hechizos y perks](CATALOGO.md).
+
 ## Instalación de desarrollo
 
 Con Noita cerrado, copiar la carpeta `spellcraft/` al directorio `mods/` del juego. Desactivar Engine Lab antes de activar SpellCraft; no cargar ambos simultáneamente. Usar una partida nueva para la primera prueba de migración. El parche nativo requiere Windows x86, la compilación de Noita ya documentada y permiso para API inseguras. No modifica Noita.exe en disco.

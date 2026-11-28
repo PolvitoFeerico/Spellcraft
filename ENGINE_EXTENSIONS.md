@@ -538,3 +538,8 @@ El autor confirma el funcionamiento de los iconos y solicita la descripción lit
 ### EXT-002 / Arcángel — etapa 1 (fundamentos)
 
 Se añade API de normalización y consumo ordenado de eventos de daño v1 en spellcraft/api/damage.lua, contrato en docs/DAMAGE_API.md y diagnóstico aislado en tests/manual_damage_probe. Se documenta el diseño acordado de Arcángel, sin registro del perk ni activación de la API en producción. Se verifican 4 grupos de API y 1 grupo de diagnóstico simulado, sintaxis Lua y XML; los siete blobs coinciden con los archivos ensayados en /mnt/data/sc_archangel_stage1. La API estándar de daño no proporciona una identificación fiable del tipo en cada impacto; no hay binario exacto de Noita disponible para verificar el proveedor nativo. No se instala un hook ni se presume un offset. Se conserva main como única rama de desarrollo necesaria, sin alterar init.lua, perk_list.lua, catálogo del jugador ni mecánicas existentes. Próximo paso: analizar la compilación exacta de Noita y validar el proveedor de eventos en motor real. Consultar docs/DAMAGE_API.md.
+
+
+### Arcángel / lógica aislada
+
+Se implementa `spellcraft/perks/archangel/state.lua` con transición de carga y consumo, curación del 16% del impacto consumidor y límite de HP. `tests/archangel_mock.lua` verifica cinco grupos PASS con el consumidor EXT-002 simulado mediante texlua. Se mantiene el comportamiento existente y no se activa el perk en producción: el proveedor de eventos de daño no aparece en el árbol publicado. El autor indica que ya realizó ingeniería inversa; no se solicita repetirla. Pendientes: localizar/conectar sus resultados, controlador persistente, aura, iconos, registro y prueba física.

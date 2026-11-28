@@ -1,0 +1,38 @@
+local root = arg[1] or 'spellcraft'
+local A = dofile(root..'/perks/archangel/state.lua')
+local D = dofile(root..'/api/damage.lua')
+local charged, hp, max_hp = false, 2, 10
+local function near(a,b) assert(math.abs(a-b) < 1e-9) end
+local feed = D.new_stream(function(e)
+    local amount
+    charged, amount = A.transition(charged, 1, e)
+    hp = A.heal_hp(hp, max_hp, amount)
+end)
+local function hit(seq, kind, amount, holy, attacker, frame)
+    return feed({sequence=seq, frame=frame or 100, attacker=attacker or 1,
+        target=2, kind=kind, amount=amount, holy_amount=holy})
+end
+assert(hit(1,'DAMAGE_HOLY',2)); assert(charged); near(hp,2)
+assert(hit(2,'DAMAGE_HOLY',5)); assert(not charged); near(hp,2.8)
+print('PASS charge and heal based on consuming hit')
+assert(hit(3,'DAMAGE_HOLY',1)); assert(charged)
+assert(hit(4,'DAMAGE_PROJECTILE',5)); assert(charged)
+assert(hit(5,'DAMAGE_HOLY',9,nil,2)); assert(charged)
+assert(hit(6,'DAMAGE_HOLY',9,nil,0)); assert(charged)
+assert(hit(7,'DAMAGE_HOLY',0)); assert(charged)
+assert(hit(8,'DAMAGE_HEALING',-2)); assert(charged)
+assert(hit(9,'MIXED',10,0)); assert(charged); near(hp,2.8)
+print('PASS unrelated, blocked and healing events preserve charge')
+assert(not hit(9,'DAMAGE_HOLY',10)); assert(charged)
+assert(not hit(10,'MIXED',10)); assert(charged)
+assert(hit(10,'MIXED',10,2,nil,100000)); assert(not charged); near(hp,3.12)
+print('PASS mixed holy portion, invalid/duplicate events and no expiration')
+assert(hit(11,'DAMAGE_HOLY',1)); assert(charged)
+assert(hit(12,'DAMAGE_HOLY',100)); assert(not charged); near(hp,10)
+assert(hit(13,'DAMAGE_HOLY',1)); assert(charged)
+assert(hit(14,'DAMAGE_HOLY',1)); assert(not charged); near(hp,10)
+print('PASS max HP cap and consume even at full HP')
+assert(A.heal_hp(0,10,1)==0)
+assert(A.heal_hp(12,10,1)==12)
+assert(A.heal_hp(2,10,0/0)==2)
+print('PASS no revival, no HP reduction, invalid healing ignored')

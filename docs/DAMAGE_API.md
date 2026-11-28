@@ -8,9 +8,9 @@ Cada evento representa un daño individual ya resuelto, en unidades internas de 
 
 D.normalize(event) devuelve una copia canónica o nil y razón. D.new_stream(listener) crea un consumidor ordenado dentro del mismo estado Lua, que descarta secuencias repetidas o atrasadas. No agrega impactos distintos del mismo frame. Si el listener falla, la secuencia se considera consumida para evitar repetir efectos.
 
-## Arcángel — diseño acordado (no implementado)
+## Arcángel — diseño y lógica aislada
 
-Perk pasivo no acumulable; no tiene cooldown ni vencimiento de carga. Primer daño sagrado positivo atribuido al jugador carga el perk; el siguiente impacto sagrado positivo consume la carga y cura 16% de su daño sagrado efectivo. Curación limitada a la salud máxima. No sumar impactos; un bloqueo total, daño ajeno y daño no sagrado no alteran el estado. Tras consumir vuelve a inactivo. Aura ovalada translúcida #FEC601 que pulsa mientras está cargado. Propuesta visual: ciclo 2 s, opacidad 20–80%; ajustar con prueba física. Todavía no se registra el perk ni se añade al catálogo del jugador.
+Perk pasivo no acumulable; no tiene cooldown ni vencimiento de carga. Primer daño sagrado positivo atribuido al jugador carga el perk; el siguiente impacto sagrado positivo consume la carga y cura 16% de su daño sagrado efectivo. Curación limitada a la salud máxima. No sumar impactos; un bloqueo total, daño ajeno y daño no sagrado no alteran el estado. Tras consumir vuelve a inactivo. Aura ovalada translúcida #FEC601 que pulsa mientras está cargado. Propuesta visual: ciclo 2 s, opacidad 20–80%; ajustar con prueba física. La lógica pura está implementada en `spellcraft/perks/archangel/state.lua`; todavía no se conecta a entidades ni se registra el perk en el catálogo del jugador.
 
 ## Diagnóstico opcional
 
@@ -23,3 +23,7 @@ Para probar en una partida desechable, copiar tests/manual_damage_probe/ como No
 Pruebas locales: texlua tests/damage_api_mock.lua spellcraft (4 grupos PASS); texlua tests/damage_probe_mock.lua (1 grupo PASS); sintaxis de todos los Lua nuevos y XML bien formados. Se simulan las funciones de Noita; no se ejecutó el motor real. La parte sagrada de impactos mixtos debe comprobarse por separado. El paso siguiente requiere el Noita.exe exacto del usuario para investigar y validar instrucciones y ABI, con detección de compilación, fallo seguro y sin escrituras hasta comprobar firmas. No se han modificado direcciones de memoria, ni init.lua, ni perk_list.lua. No se añade dependencia externa.
 
 Referencias: https://noita.wiki.gg/wiki/Documentation:LuaComponent ; https://noita.wiki.gg/wiki/Damage_Types ; https://dexter.xn--dpping-wxa.eu/NoitaPatcher/noitapatcher.html .
+
+## Lógica aislada de Arcángel
+
+`transition(charged, player, event)` recibe eventos normalizados y ordenados por EXT-002 y devuelve el nuevo estado y la curación solicitada. `heal_hp(hp, max_hp, amount)` limita la curación, sin resucitar ni reducir HP. Pruebas: `texlua tests/archangel_mock.lua spellcraft` (5 grupos PASS en simulación Lua). Se consume la carga aun con HP completo. No se añade cooldown, expiración ni acumulación. No se conecta un proveedor nativo no verificado ni se modifica el catálogo. El controlador persistente, aura, iconos y conexión al proveedor existente del autor quedan pendientes; no se repite su ingeniería inversa.

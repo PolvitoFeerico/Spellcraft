@@ -1,4 +1,4 @@
--- Prototype: native death-trigger carrier, no speed bonus or cap yet.
+-- Prototype: native death-trigger carrier and temporary speed bonus; cap pending.
 local feather = GetUpdatedEntityID()
 local function component(entity, kind)
     return EntityGetFirstComponentIncludingDisabled(entity, kind)
@@ -57,5 +57,15 @@ if selected then
     ComponentSetValue2(phase, "value_int", 2)
     ComponentSetValue2(velocity, "mVelocity", dx * 200, dy * 200)
     ComponentSetValue2(projectile, "lifetime", 1)
-    GamePrint("Pluma: contacto detectado")
+    -- The payload is already armed: an unsupported movement model must not stop it.
+    local ok, applied, reason = pcall(function()
+        local speed = dofile("mods/spellcraft/extensions/hestiagores/angelic_feather/speed.lua")
+        return speed.apply(selected)
+    end)
+    if ok and applied then
+        GamePrint("Pluma: velocidad +40% (5 s)")
+    else
+        print("[SpellCraft Feather] speed: " .. tostring(ok and reason or applied))
+        GamePrint("Pluma: contacto detectado")
+    end
 end

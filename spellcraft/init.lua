@@ -77,13 +77,6 @@ function OnPlayerSpawned(player)
     if not graphics_ok then GamePrint("SpellCraft Graphics: " .. graphics_message); return end
 
     lab.report_generation(auto_summary)
-    -- Temporary physical test: spawn the perk on the ground, not auto-pickup.
-    if not GameHasFlagRun("spellcraft_apotheosis_probe_spawned") then
-        dofile_once("data/scripts/perks/perk.lua")
-        local x, y = EntityGetTransform(player)
-        local perk = perk_spawn(x + 30, y, "SPELLCRAFT_APOTHEOSIS")
-        if perk and perk ~= 0 then GameAddFlagRun("spellcraft_apotheosis_probe_spawned") end
-    end
 end
 
 lab.wrap_spawn()

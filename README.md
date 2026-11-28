@@ -1,6 +1,6 @@
 # SpellCraft
 
-Proyecto de hechizos inspirado en World of Warcraft para Noita, con un núcleo de ampliación del motor. EXT-001 añade Hestiagores (ID 8), con modalidades de manifestación, adaptadores de proyectiles y activación diferida (API v4). La primera carta propia es Pluma angelical.
+Proyecto de hechizos inspirado en World of Warcraft para Noita, con un núcleo de ampliación del motor. EXT-001 añade Hestiagores (ID 8), con modalidades de manifestación, adaptadores de proyectiles y activación diferida (API v4). La primera carta propia es Pluma angelical y el primer perk propio es Apoteosis.
 
 ## Instalación de desarrollo
 
@@ -12,10 +12,13 @@ Con Noita cerrado, copiar la carpeta `spellcraft/` al directorio `mods/` del jue
 - `spellcraft/api/`: API de Hestiagores.
 - `spellcraft/extensions/hestiagores/`: modalidades, adaptadores y manifiesto virtual.
 - `spellcraft/spells/`: catálogo de producción, con Pluma angelical.
+- `spellcraft/perks/`: catálogo aditivo de perks y módulos propios de Apoteosis.
 - `spellcraft/laboratory/`: edición libre y varita inicial For Azeroth (un proyectil aleatorio, sin mezcla de cartas).
 - `spellcraft/assets/`: recursos propios.
 - `tests/`: pruebas simuladas e integración Lua; las cartas experimentales y sus adaptadores viven exclusivamente en `tests/fixtures/hestiagores/`.
 
 Los IDs históricos de las cartas y modalidades experimentales solo se cargan en las pruebas. Iniciar una partida nueva al actualizar desde la versión que contenía esas cartas. La carpeta instalable `spellcraft/` no requiere `tests/`. El laboratorio permanece activo en esta versión de desarrollo. La categoría nativa ID 8 incluye Pluma angelical, sin entrega inicial. Se declara en el catálogo aleatorio con niveles 1–5, pesos 0.6/0.6/0.8/0.6/0.6 y precio base 140; balance provisional. El maná permanece en 0. La aparición efectiva en las distintas fuentes nativas aún requiere confirmación en Noita.
+
+Apoteosis se incorpora al catálogo nativo de perks sin entrega inicial. No acumulable; se activa automáticamente al 30 % de salud o menos, dura 20 s y requiere 60 s completos de reutilización tras finalizar. Inmunidad sin atravesar obstáculos, coste de maná −70 %, tiempos positivos de lanzamiento y recarga reducidos a un tercio, intento de reinicio de recarga al activar, +10 % de daño sagrado y curación nativa de proyectiles y áreas compatibles lanzados durante el efecto, transformación etérea animada. La regeneración mediante estados y curaciones directas por scripts no están cubiertas. La aparición aleatoria efectiva en el motor queda por verificar.
 
 Consultar [la API de Hestiagores v4](docs/HESTIAGORES_API.md) para desarrollar modalidades, y [ENGINE_EXTENSIONS.md](ENGINE_EXTENSIONS.md) para el registro técnico y las limitaciones conocidas.

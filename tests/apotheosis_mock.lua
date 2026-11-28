@@ -58,3 +58,5 @@ for _,path in ipairs({perk.ui_icon,perk.perk_icon}) do
     assert(f:read(8)=='\137PNG\r\n\26\n');f:close()
 end
 print('PASS original perk icons registered and PNG resources present')
+assert(perk.ui_description=='una transformación sacra que otorga un momento de seguridad. rézale a tu dios')
+print('PASS exact Apotheosis description')

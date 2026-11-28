@@ -54,7 +54,7 @@ function OnNotEnoughManaForAction() end
 function ActionUsed() end
 function ActionUsesRemainingChanged(id,n) uses[id]=n; return true end
 local timings, reloads
-function RegisterGunAction(...) timings[#timings+1]={fire=select(22,...),reload=select(46,...)} end
+function RegisterGunAction(...) timings[#timings+1]={fire=select(22,...),reload=select(46,...),extras=select(62,...)} end
 function RegisterGunShotEffects(...) shotfx={...} end
 function SetProjectileConfigs()
     local snapshot={}
@@ -238,3 +238,28 @@ end
 blessed=true; local poor=cast({'LIGHT_BULLET'},1,nil,2);same(poor.paths,{spark});assert(math.abs(poor.mana-0.5)<1e-8)
 blessed=false; assert(#cast({'LIGHT_BULLET'},1,nil,2).paths==0)
 print('PASS Apotheosis cast mana, affordability, timings, trigger and multicast regression, inactive restoration')
+
+-- Extra component is sent to native registration for every blessed shot only.
+local damage_extra=prefix..'perks/apotheosis/damage_extra.xml'
+local function contains_once(list)
+    local count=0
+    for p in (list or ''):gmatch('[^,]+') do if p==damage_extra then count=count+1 end end
+    return count==1
+end
+local holy_cases={{'LANCE_HOLY'},{'HEAL_BULLET'},{'REGENERATION_FIELD'},
+    {'LIGHT_BULLET_TRIGGER','HEAL_BULLET'},{feather,'LANCE_HOLY'},{'DAMAGE','HEAL_BULLET'}}
+-- Earlier fixture veto affected only LIGHT_BULLET, not LANCE_HOLY.
+for _,cards in ipairs(holy_cases) do
+    blessed=false; local normal=cast(cards)
+    blessed=true; local r=cast(cards)
+    same(r.paths,normal.paths);same(r.triggers,normal.triggers)
+    assert(#r.timings==#normal.timings and #r.timings>0)
+    for i,t in ipairs(r.timings) do
+        assert(contains_once(t.extras), cards[1])
+        local stripped=t.extras:gsub(damage_extra:gsub('(%W)','%%%1')..',','')
+        assert(stripped==(normal.timings[i].extras or ''),cards[1])
+    end
+    blessed=false; local after=cast(cards)
+    for i,t in ipairs(after.timings) do assert(t.extras==normal.timings[i].extras) end
+end
+print('PASS holy and healing marker in native root and trigger registration; unblessed state restored')

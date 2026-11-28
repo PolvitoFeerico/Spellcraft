@@ -48,6 +48,23 @@ function register_action(state)
     if not ok then error(result, 0) end
     return result
 end
+-- Native extra_entities merges components into each projectile of this shot.
+-- Register child shots too (including Hestiagores deferred payloads).
+local register_with_timing = register_action
+local damage_extra = "mods/spellcraft/perks/apotheosis/damage_extra.xml"
+function register_action(state)
+    if not active or reflecting then return register_with_timing(state) end
+    local previous = state.extra_entities
+    local list = previous or ""
+    if not (","..list..","):find(","..damage_extra..",", 1, true) then
+        if list ~= "" and list:sub(-1) ~= "," then list = list.."," end
+        state.extra_entities = list..damage_extra.."," 
+    end
+    local ok, result = pcall(register_with_timing, state)
+    state.extra_entities = previous
+    if not ok then error(result, 0) end
+    return result
+end
 function StartReload(frames, ...)
     if active and not reflecting then frames = shorten(frames) end
     return reload(frames, ...)

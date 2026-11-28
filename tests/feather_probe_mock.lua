@@ -1,5 +1,13 @@
 local root = arg[1] or "spellcraft"
 local dir = root .. "/extensions/hestiagores/angelic_feather/"
+local raw_dofile = dofile
+local buff_target
+function dofile(path)
+    if path == "mods/spellcraft/extensions/hestiagores/angelic_feather/speed.lua" then
+        return {apply=function(entity) buff_target=entity; return true, "applied" end}
+    end
+    return raw_dofile(path)
+end
 local function tick() dofile(dir .. "contact.lua") end
 local data, positions, tags, messages, writes
 local function reset()
@@ -12,7 +20,7 @@ local function reset()
     }
     positions = {[1]={0,0},[2]={0,0},[3]={140,50},[4]={140,50},[5]={100,50}}
     tags = {player_unit={2},enemy={3,4},hittable={2,3,4,5}}
-    messages,writes=0,0
+    messages,writes=0,0; buff_target=nil
 end
 function GetUpdatedEntityID() return 1 end
 function EntityGetFirstComponentIncludingDisabled(e,k) return data[e] and data[e][k] end
@@ -30,15 +38,15 @@ reset(); tick(); assert(positions[1][1]==100 and positions[1][2]==50)
 assert(data[1].VariableStorageComponent.value_int==1 and data[1].ProjectileComponent.lifetime==-1)
 tick(); assert(messages==0 and data[1].SpriteComponent.enabled)
 positions[2]={100,50}; tick(); assert(messages==1 and data[1].ProjectileComponent.lifetime==1)
-assert(not data[1].SpriteComponent.enabled)
+assert(not data[1].SpriteComponent.enabled and buff_target==2)
 assert(data[1].VelocityComponent.mVelocity[1]==200 and data[1].VelocityComponent.mVelocity[2]==0)
 local before=writes; tick(); assert(messages==1 and writes==before)
 print("PASS placement, no premature activation, marker hidden on contact, self activation and one-shot state")
-reset(); tick(); positions[3]={100,50}; tick(); assert(data[1].VelocityComponent.mVelocity[1]==-200)
-reset(); tick(); positions[4]={100,50}; tick(); assert(data[1].VelocityComponent.mVelocity[2]==-200)
+reset(); tick(); positions[3]={100,50}; tick(); assert(data[1].VelocityComponent.mVelocity[1]==-200 and buff_target==3)
+reset(); tick(); positions[4]={100,50}; tick(); assert(data[1].VelocityComponent.mVelocity[2]==-200 and buff_target==4)
 print("PASS creature activation and direction")
 reset(); tick(); positions[2]={100,50}; data[2].CharacterDataComponent.mVelocity={0,60}; tick(); assert(messages==0)
-positions[3]={105,50}; positions[4]={101,50}; tick(); assert(data[1].VelocityComponent.mVelocity[2]==-200)
+positions[3]={105,50}; positions[4]={101,50}; tick(); assert(data[1].VelocityComponent.mVelocity[2]==-200 and buff_target==4)
 print("PASS stationary and non-creature ignored, closest moving activator")
 actions={}; ACTION_TYPE_HESTIAGORES=8
 local carrier,count

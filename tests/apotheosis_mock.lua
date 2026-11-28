@@ -2,6 +2,7 @@ local root=arg[1] or 'spellcraft'
 local dir=root..'/perks/apotheosis/'
 local A=dofile(dir..'state.lua')
 local original=dofile
+function dofile(p) if p:match("/wand.lua$") then return original(dir.."wand.lua") end;return original(p) end
 local entities, frame, next_id, messages, fail
 local function reset()
     entities={[1]={children={},DamageModelComponent={hp=31,max_hp=100}},[2]={tag='external',GameEffectComponent={frames=-1},parent=1}}
@@ -12,6 +13,7 @@ function EntityGetIsAlive(e) return entities[e] and not entities[e].dead end
 function EntityHasTag(e,t) return entities[e].tag==t end
 function EntityGetFirstComponentIncludingDisabled(e,k) return entities[e] and entities[e][k] end
 function EntityGetTransform() return 0,0 end
+function EntityGetName(e) return entities[e].name end
 function EntityGetParent(e) return entities[e].parent end
 function EntityAddChild(e,c) entities[e].children[#entities[e].children+1]=c;entities[c].parent=e end
 function EntityLoad(p) assert(p:match('controller.xml$'));next_id=next_id+1;entities[next_id]={tag='spellcraft_apotheosis_controller',VariableStorageComponent={value_int=0,value_string='ready'}};return next_id end
@@ -36,3 +38,16 @@ s,h=init();h.hp=0;A.tick(11);assert(s.value_string=='ready');entities[1].dead=tr
 reset();perk_list={{id='VANILLA'}};function dofile(p) assert(p:match('state.lua$'));return A end
 original(root..'/perks/perk_list.lua');original(root..'/perks/perk_list.lua');assert(#perk_list==2 and perk_list[2].id=='SPELLCRAFT_APOTHEOSIS' and not perk_list[2].stackable and not perk_list[2].usable_by_enemies);perk_list[2].func(0,1);assert(next_id==11)
 print('PASS additive non-stackable perk registration and pickup')
+local W=original(dir..'wand.lua')
+reset();assert(A.attach(1));local record=entities[11].VariableStorageComponent
+record.value_string='active';record.value_int=1200;assert(W.active(1));assert(not W.active(2));frame=1200;assert(not W.active(1))
+print('PASS active state is owner-specific and deadline bounded')
+entities[20]={name='inventory_quick',children={21,22,23}};entities[1].children[#entities[1].children+1]=20
+entities[21]={AbilityComponent={use_gun_script=true,mNextFrameUsable=1500,mReloadNextFrameUsable=1600,mReloadFramesLeft=400}}
+entities[22]={AbilityComponent={use_gun_script=true,mNextFrameUsable=1100,mReloadNextFrameUsable=1400,mReloadFramesLeft=200}}
+entities[23]={AbilityComponent={use_gun_script=false,mNextFrameUsable=1500}}
+function EntityGetName(e) return entities[e].name end
+W.reset(1);local a,b=entities[21].AbilityComponent,entities[22].AbilityComponent
+assert(a.mNextFrameUsable==1200 and a.mReloadNextFrameUsable==1200 and a.mReloadFramesLeft==0)
+assert(b.mNextFrameUsable==1100 and b.mReloadNextFrameUsable==1200 and b.mReloadFramesLeft==0 and entities[23].AbilityComponent.mNextFrameUsable==1500)
+print('PASS reset only equipped wands, without altering elapsed timers or other items')

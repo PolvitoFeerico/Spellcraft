@@ -53,14 +53,15 @@ function OnActionPlayed() end
 function OnNotEnoughManaForAction() end
 function ActionUsed() end
 function ActionUsesRemainingChanged(id,n) uses[id]=n; return true end
-function RegisterGunAction(...) end
+local timings, reloads
+function RegisterGunAction(...) timings[#timings+1]={fire=select(22,...),reload=select(46,...)} end
 function RegisterGunShotEffects(...) shotfx={...} end
 function SetProjectileConfigs()
     local snapshot={}
     for k,v in pairs(c) do snapshot[k]=v end
     registered[#registered+1]=snapshot
 end
-function StartReload() end
+function StartReload(n) reloads[#reloads+1]=n end
 function SetRandomSeed(a,b) math.randomseed(a+b) end
 function Random(a,b) return math.random(a,b) end
 function GameGetFrameNum() return 1 end
@@ -79,11 +80,12 @@ use_fixtures=false
 dofile(gunprefix..'gun.lua')
 local function cast(cards, count, permanent, budget)
     emitted,triggers,reflections,uses,registered,shotfx={},{},{},{},{},{}
-    depth,emission_depths=0,{}
+    depth,emission_depths=0,{}; timings,reloads={},{}
     reflecting=false; start_reload=false; active_extra_modifiers={}
     _clear_deck(false)
     ConfigGun_Init(gun); gun.actions_per_round=count or 1
     state_from_game={}; ConfigGunActionInfo_Init(state_from_game)
+    gun.reload_time=60; state_from_game.fire_rate_wait=30
     for i,id in ipairs(cards) do
         local found
         for _,a in ipairs(actions) do if a.id==id then found=a; break end end
@@ -94,7 +96,7 @@ local function cast(cards, count, permanent, budget)
     if permanent then _play_permanent_card(permanent) end
     _draw_actions_for_shot(true)
     assert(depth==0)
-    return {paths=emitted,triggers=triggers,uses=uses,states=registered,fx=shotfx,mana=mana,depths=emission_depths}
+    return {paths=emitted,triggers=triggers,uses=uses,states=registered,fx=shotfx,mana=mana,depths=emission_depths,timings=timings,reloads=reloads}
 end
 local function same(a,b)
     assert(#a==#b)
@@ -210,3 +212,29 @@ assert(api.register_deferred_mode('fixture.reject',50,carrier,function() return 
 assert(api.declare_card({id='REJECT',name='reject',description='reject',sprite='reject',spawn_level='0',spawn_probability='0',price=0,mana=0},'fixture.reject'))
 same(cast({'REJECT',fuse,'LIGHT_BULLET'}).paths,{fs})
 print('PASS deferred vs XML priority both orders, higher XML winner, veto, rejection and missing carrier')
+
+-- Apotheosis: original gun scripts, native API mocked.
+local blessed=false
+function GetUpdatedEntityID() return 101 end
+function EntityGetIsAlive() return true end
+function EntityGetAllChildren(e) return e==101 and {102} or {} end
+function EntityHasTag(e,t) return blessed and e==102 and t=='spellcraft_apotheosis_controller' end
+function EntityGetFirstComponentIncludingDisabled() return 103 end
+function ComponentGetValue2(_,k) if k=='value_string' then return 'active' elseif k=='value_int' then return 1200 end end
+local cases={{'LIGHT_BULLET'},{'DAMAGE','LIGHT_BULLET'},{'LIGHT_BULLET_TRIGGER','BULLET'},{feather,'BOMB'},{'BURST_2','LIGHT_BULLET','BULLET'}}
+local regular={}
+for i,cards in ipairs(cases) do regular[i]=cast(cards) end
+dofile(prefix..'perks/apotheosis/install_gun.lua')
+for i,cards in ipairs(cases) do
+    blessed=true; local r=cast(cards); local normal=regular[i]
+    same(r.paths,normal.paths);same(r.triggers,normal.triggers)
+    assert(math.abs((10000-r.mana)-(10000-normal.mana)*0.3)<1e-8,cards[1]..': mana')
+    local last=r.timings[#r.timings]; local n=normal.timings[#normal.timings]
+    assert(last.fire==(n.fire>0 and math.floor(n.fire/3+0.5) or n.fire))
+    assert(last.reload==(n.reload>0 and math.floor(n.reload/3+0.5) or n.reload))
+    for j,v in ipairs(r.reloads) do assert(v==math.floor(normal.reloads[j]/3+0.5)) end
+    blessed=false; local restored=cast(cards); assert(restored.mana==normal.mana);same(restored.paths,normal.paths)
+end
+blessed=true; local poor=cast({'LIGHT_BULLET'},1,nil,2);same(poor.paths,{spark});assert(math.abs(poor.mana-0.5)<1e-8)
+blessed=false; assert(#cast({'LIGHT_BULLET'},1,nil,2).paths==0)
+print('PASS Apotheosis cast mana, affordability, timings, trigger and multicast regression, inactive restoration')

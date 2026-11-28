@@ -36,6 +36,7 @@ ModLuaFileAppend(
 ModLuaFileAppend("data/scripts/gun/gun_enums.lua", "mods/spellcraft/extensions/hestiagores/export_enum.lua")
 ModLuaFileAppend("data/scripts/gun/gun.lua", "mods/spellcraft/extensions/hestiagores/install_gun.lua")
 
+ModLuaFileAppend("data/scripts/gun/gun.lua", "mods/spellcraft/perks/apotheosis/install_gun.lua")
 ModLuaFileAppend("data/scripts/perks/perk_list.lua", "mods/spellcraft/perks/perk_list.lua")
 
 local native = dofile("mods/spellcraft/core/native_category.lua")

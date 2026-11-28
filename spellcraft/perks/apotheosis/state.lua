@@ -78,6 +78,10 @@ function A.tick(controller)
     if hp <= max_hp*A.threshold then
         if protect(player, A.active_frames) then
             phase(record, "active", now+A.active_frames)
+            local ok, reason = pcall(function()
+                dofile(root.."wand.lua").reset(player)
+            end)
+            if not ok then print("[SpellCraft Apotheosis] reset: "..tostring(reason)) end
             GamePrint("Apoteosis: activa (20 s)")
         end
     end

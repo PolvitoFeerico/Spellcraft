@@ -207,7 +207,7 @@ function G.generate()
                 end
             end
             if variants.fuse and variants.drop then
-                rows[#rows+1] = string.format("[%q]={fuse=%q,drop=%q},",path,variants.fuse,variants.drop)
+                rows[#rows+1] = string.format("[%q]={[\"engine_lab.fuse\"]=%q,[\"engine_lab.drop\"]=%q},",path,variants.fuse,variants.drop)
                 count = count + 1
                 if path == "data/entities/projectiles/deck/bullet_heavy.xml" then
                     heavy_generated = true
@@ -220,7 +220,7 @@ function G.generate()
     end
     -- The previously verified BULLET variants also cover its trigger/timer cards.
     if verified_bullet then
-        rows[#rows+1] = string.format("[%q]={fuse=%q,drop=%q},", bullet,
+        rows[#rows+1] = string.format("[%q]={[\"engine_lab.fuse\"]=%q,[\"engine_lab.drop\"]=%q},", bullet,
             PREFIX .. "generated_fuse_bullet.xml", PREFIX .. "generated_drop_bullet.xml")
     end
     local ok = write(MANIFEST, "return {\n" .. table.concat(rows,"\n") .. "\n}\n")

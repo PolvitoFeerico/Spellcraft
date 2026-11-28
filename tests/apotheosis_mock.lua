@@ -51,3 +51,10 @@ W.reset(1);local a,b=entities[21].AbilityComponent,entities[22].AbilityComponent
 assert(a.mNextFrameUsable==1200 and a.mReloadNextFrameUsable==1200 and a.mReloadFramesLeft==0)
 assert(b.mNextFrameUsable==1100 and b.mReloadNextFrameUsable==1200 and b.mReloadFramesLeft==0 and entities[23].AbilityComponent.mNextFrameUsable==1500)
 print('PASS reset only equipped wands, without altering elapsed timers or other items')
+local perk=perk_list[2]
+assert(perk.ui_icon=='mods/spellcraft/perks/apotheosis/perk_ui.png' and perk.perk_icon=='mods/spellcraft/perks/apotheosis/perk_world.png')
+for _,path in ipairs({perk.ui_icon,perk.perk_icon}) do
+    local f=assert(io.open(root..path:sub(#'mods/spellcraft'+1),'rb'))
+    assert(f:read(8)=='\137PNG\r\n\26\n');f:close()
+end
+print('PASS original perk icons registered and PNG resources present')

@@ -54,7 +54,7 @@ local function randomize_wand(player, wand, ability)
     local x, y = EntityGetTransform(player)
     SetRandomSeed(x + 817, y + 1291)
     local staged = {}
-    local count = math.min(20, #pool)
+    local count = 1
     for i = 1, count do
         local j = Random(i, #pool)
         pool[i], pool[j] = pool[j], pool[i]
@@ -82,6 +82,12 @@ local function randomize_wand(player, wand, ability)
     ComponentSetValue2(ability, "mana_max", 1000000)
     ComponentSetValue2(ability, "mana", 1000000)
     ComponentSetValue2(ability, "mana_charge_speed", 1000000)
+    ComponentSetValue2(ability, "ui_name", "For Azeroth")
+    local wand_item = EntityGetFirstComponentIncludingDisabled(wand, "ItemComponent")
+    if wand_item then
+        ComponentSetValue2(wand_item, "item_name", "For Azeroth")
+        ComponentSetValue2(wand_item, "always_use_item_name_in_ui", true)
+    end
 
     for _, child in ipairs(old) do
         if EntityGetFirstComponentIncludingDisabled(child, "ItemActionComponent") then
@@ -112,7 +118,7 @@ function OnPlayerSpawned(player)
                         local called, ok, result = pcall(randomize_wand, player, wand, ability)
                         if called and ok then
                             GameAddFlagRun("spellcraft_lab_wand_configured")
-                            GamePrint("SpellCraft Lab: Random wand ready (" .. result .. " spells)")
+                            GamePrint("SpellCraft Lab: For Azeroth (1 spell)")
                         else
                             GamePrint("SpellCraft Lab: Random wand failed")
                             print("[SpellCraft Lab] " .. tostring(called and result or ok))

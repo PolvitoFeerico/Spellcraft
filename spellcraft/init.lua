@@ -1,23 +1,6 @@
--- EXT001_GENERATOR_TEST
-for _, spec in ipairs({
-    {"fuse", 0},
-    {"drop", 850}
-}) do
-    local path = "mods/spellcraft/extensions/hestiagores/generated_"
-        .. spec[1] .. "_bullet.xml"
-
-    local content = string.format([[
-<Entity>
-    <Base file="data/entities/projectiles/deck/bullet.xml">
-        <VelocityComponent gravity_y="%d" />
-        <ProjectileComponent speed_min="0"
-            speed_max="0" die_on_low_velocity="0" />
-    </Base>
-</Entity>
-]], spec[2])
-
-    ModTextFileSetContent(path, content)
-end
+local generator = dofile("mods/spellcraft/extensions/hestiagores/auto_generator.lua")
+local generation_rules = dofile("mods/spellcraft/extensions/hestiagores/generation_rules.lua")
+generation_rules.configure(generator)
 
 dofile_once("mods/spellcraft/core/categories.lua")
 local category = EngineLabCategories.get(8)
@@ -59,7 +42,7 @@ local lab = dofile("mods/spellcraft/laboratory/player.lua")
 local auto_summary
 function OnModPostInit()
     local ok, result = pcall(function()
-        return dofile("mods/spellcraft/extensions/hestiagores/auto_generator.lua").generate()
+        return generation_rules.summarize(generator.generate())
     end)
     if ok then auto_summary = result
     else print("[Hestiagores Auto] " .. tostring(result)) end

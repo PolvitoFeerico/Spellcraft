@@ -73,7 +73,7 @@ local function randomize_wand(player, wand, ability)
 
     local old = EntityGetAllChildren(wand) or {}
     ComponentObjectSetValue2(ability, "gun_config", "deck_capacity", 26)
-    ComponentObjectSetValue2(ability, "gun_config", "shuffle_deck_when_empty", Random(0, 1) == 1)
+    ComponentObjectSetValue2(ability, "gun_config", "shuffle_deck_when_empty", false)
     ComponentObjectSetValue2(ability, "gun_config", "actions_per_round", Random(1, 3))
     ComponentObjectSetValue2(ability, "gun_config", "reload_time", Random(12, 60))
     ComponentObjectSetValue2(ability, "gunaction_config", "fire_rate_wait", Random(3, 30))

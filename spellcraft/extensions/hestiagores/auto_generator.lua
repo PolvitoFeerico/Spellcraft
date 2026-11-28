@@ -166,70 +166,131 @@ local function discover()
     return paths
 end
 
-function G.generate()
-    local found = discover()
-    local paths = {}
-    for path in pairs(found) do paths[#paths+1] = path end
-    table.sort(paths)
-    local rows, owners = {}, {}
-    local count, rejected = 0, 0
-    local bullet = "data/entities/projectiles/deck/bullet.xml"
-    local verified_bullet = read(PREFIX .. "generated_fuse_bullet.xml")
-        and read(PREFIX .. "generated_drop_bullet.xml")
-    local heavy_generated = false
-    local heavy_path = "data/entities/projectiles/deck/bullet_heavy.xml"
-    local heavy_reason = "NOT DISCOVERED"
-    if found[heavy_path] then
-        local accepted, reason = eligible(heavy_path)
-        heavy_reason = accepted and "ELIGIBLE; CHECK GENERATION" or reason
+-- Rules are registered in the initialization Lua context, not the gun context.
+local rules = {}
+local allowed = {
+    VelocityComponent = {gravity_y=true},
+    ProjectileComponent = {speed_min=true, speed_max=true, die_on_low_velocity=true},
+}
+local function sorted_keys(t)
+    local keys = {}
+    for key in pairs(t) do keys[#keys+1] = key end
+    table.sort(keys)
+    return keys
+end
+
+function G.register_rule(id, overrides, options)
+    options = options or {}
+    if type(id) ~= "string" or not id:match("^[%w_][%w_.-]*$") or rules[id]
+        or type(overrides) ~= "table" or not next(overrides) or type(options) ~= "table"
+        or (options.accepts ~= nil and type(options.accepts) ~= "function")
+        or (options.reuse ~= nil and type(options.reuse) ~= "table") then
+        return nil, "invalid or duplicate generation rule"
     end
-    for _, path in ipairs(paths) do
-        local id = hash(path, 17, 131) .. hash(path, 97, 257)
-        if path == bullet and verified_bullet then
-            -- Reuse the earlier validated resource; do not generate a duplicate.
-        elseif not owners[id] and eligible(path) then
-            owners[id] = path
-            local variants = {}
-            for _, spec in ipairs({{"fuse",0},{"drop",850}}) do
-                local target = PREFIX .. "auto_" .. spec[1] .. "_" .. id .. ".xml"
-                local content = string.format([[
-<Entity>
-    <Base file="%s">
-        <VelocityComponent gravity_y="%d" />
-        <ProjectileComponent speed_min="0" speed_max="0" die_on_low_velocity="0" />
-    </Base>
-</Entity>
-]], path, spec[2])
-                if write(target, content) then
-                    variants[spec[1]] = target
-                elseif path == heavy_path then
-                    heavy_reason = "WRITE FAILED: " .. spec[1]
-                end
+    local copy, reuse = {}, {}
+    for component, fields in pairs(overrides) do
+        if not allowed[component] or type(fields) ~= "table" or not next(fields) then
+            return nil, "unsupported component"
+        end
+        copy[component] = {}
+        for key, value in pairs(fields) do
+            if not allowed[component][key] or type(value) ~= "number" or value ~= value
+                or math.abs(value) == math.huge
+                or (key == "die_on_low_velocity" and value ~= 0 and value ~= 1) then
+                return nil, "unsupported field or value"
             end
-            if variants.fuse and variants.drop then
-                rows[#rows+1] = string.format("[%q]={[\"engine_lab.fuse\"]=%q,[\"engine_lab.drop\"]=%q},",path,variants.fuse,variants.drop)
-                count = count + 1
-                if path == "data/entities/projectiles/deck/bullet_heavy.xml" then
-                    heavy_generated = true
-                end
-            else rejected = rejected + 1 end
-        else
-            rejected = rejected + 1
-            if path == heavy_path and owners[id] then heavy_reason = "HASH COLLISION" end
+            copy[component][key] = value
         end
     end
-    -- The previously verified BULLET variants also cover its trigger/timer cards.
-    if verified_bullet then
-        rows[#rows+1] = string.format("[%q]={[\"engine_lab.fuse\"]=%q,[\"engine_lab.drop\"]=%q},", bullet,
-            PREFIX .. "generated_fuse_bullet.xml", PREFIX .. "generated_drop_bullet.xml")
+    for original, variant in pairs(options.reuse or {}) do
+        if not valid_path(original) or not valid_path(variant) or original == variant then
+            return nil, "invalid reusable variant"
+        end
+        reuse[original] = variant
     end
-    local ok = write(MANIFEST, "return {\n" .. table.concat(rows,"\n") .. "\n}\n")
-    if not ok then
-        print("[Hestiagores Auto] MANIFEST ERROR")
-        return nil
+    rules[id] = {overrides=copy, accepts=options.accepts, reuse=reuse}
+    return true
+end
+
+function G.build_variant(id, path)
+    local rule = rules[id]
+    if not rule or not valid_path(path) then return nil, "unknown rule or invalid path" end
+    local lines = {"<Entity>", '    <Base file="' .. path .. '">'}
+    for _, component in ipairs(sorted_keys(rule.overrides)) do
+        local fields, attrs = rule.overrides[component], {}
+        for _, key in ipairs(sorted_keys(fields)) do
+            attrs[#attrs+1] = key .. '="' .. tostring(fields[key]) .. '"'
+        end
+        lines[#lines+1] = "        <" .. component .. " " .. table.concat(attrs, " ") .. " />"
     end
-    print(string.format("[Hestiagores Auto] generated=%d skipped=%d",count,rejected))
-    return {generated=count, skipped=rejected, heavy=heavy_generated, bullet=not not verified_bullet, heavy_reason=heavy_generated and "READY" or heavy_reason}
+    lines[#lines+1] = "    </Base>"
+    lines[#lines+1] = "</Entity>"
+    return table.concat(lines, "\n") .. "\n"
+end
+
+local function reusable(path, variant)
+    local content = variant and read(variant)
+    return content and content:gsub("<!%-%-.-%-%->", "")
+        :match('^%s*<Entity[^>]*>%s*<Base%s+file="([^"]+)"') == path
+end
+
+function G.generate()
+    local found, ids, reserved = discover(), sorted_keys(rules), {}
+    for _, id in ipairs(ids) do
+        for path, variant in pairs(rules[id].reuse) do
+            reserved[variant] = true
+            if reusable(path, variant) then found[path] = true end
+        end
+    end
+    local rows, owners = {}, {}
+    local summary = {generated=0, skipped=0, reused=0, paths={}}
+    for _, path in ipairs(sorted_keys(found)) do
+        local accepted, reason = eligible(path)
+        local entries, statuses, generated = {}, {}, false
+        summary.paths[path] = statuses
+        for _, id in ipairs(ids) do
+            local rule = rules[id]
+            local variant = rule.reuse[path]
+            local allowed_by_rule, rejection = true, nil
+            if rule.accepts then
+                local ok, result = pcall(rule.accepts, path)
+                allowed_by_rule = ok and result == true
+                rejection = ok and "RULE REJECTED" or "RULE ERROR: " .. tostring(result)
+            end
+            if not allowed_by_rule then statuses[id] = rejection
+            elseif reusable(path, variant) then
+                statuses[id] = "REUSED"
+            elseif not accepted then
+                variant = nil
+                statuses[id] = reason
+            else
+                local key = id .. "\0" .. path
+                local digest = hash(key, 17, 131) .. hash(key, 97, 257)
+                variant = PREFIX .. "auto_" .. digest .. ".xml"
+                if reserved[variant] or (owners[variant] and owners[variant] ~= key) then
+                    statuses[id] = "HASH COLLISION"
+                else
+                    owners[variant] = key
+                    if write(variant, G.build_variant(id, path)) then
+                        statuses[id], generated = "READY", true
+                    else statuses[id] = "WRITE FAILED" end
+                end
+            end
+            if statuses[id] == "READY" or statuses[id] == "REUSED" then
+                entries[#entries+1] = string.format("[%q]=%q,", id, variant)
+            end
+        end
+        if #entries > 0 then
+            rows[#rows+1] = string.format("[%q]={%s},", path, table.concat(entries))
+            if generated then summary.generated = summary.generated + 1
+            else summary.reused = summary.reused + 1 end
+        else summary.skipped = summary.skipped + 1 end
+    end
+    if not write(MANIFEST, "return {\n" .. table.concat(rows,"\n") .. "\n}\n") then
+        print("[Hestiagores Auto] MANIFEST ERROR"); return nil
+    end
+    print(string.format("[Hestiagores Auto] generated=%d skipped=%d reused=%d",summary.generated,summary.skipped,summary.reused))
+    return summary
 end
 
 return G

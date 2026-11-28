@@ -17,6 +17,14 @@ El ejecutable aportado por el autor (SHA-256 808D2A0AB51EA0B46E9AD2AEB3327A4B0CE
 
 **Valores provisionales exclusivamente para hacer funcionar la etapa 1:** coordenadas de inicio definidas por las Magic Numbers nativas DESIGN_PLAYER_START_POS_X/Y y recuperación hasta la vida máxima. No representan una decisión definitiva de checkpoints, destino, salud de reaparición ni penalizaciones. No se crean checkpoints, cadáveres ni interfaces. No se regeneran cargas de hechizos, no se limpia el terreno y no se otorga invulnerabilidad.
 
-**Límites:** es una muerte lógica con HP letal y reaparición de la misma entidad antes de su eliminación, no una muerte nativa irreversible con ragdoll y recreación del jugador. Se excluyen las formas polimórficas, los kills explícitos y el final completado; no se garantiza cobertura de otras rutas de eliminación directa. Un destino provisional puede estar modificado o resultar peligroso. El mod no elimina efectos persistentes; podrían volver a causar daño después del traslado. No se confirma guardado/carga, interacción con mods ajenos ni comportamiento en el motor real hasta la confirmación del autor. No se añade infraestructura de pruebas.
+**Límites:** es una muerte lógica con HP letal y reaparición de la misma entidad antes de su eliminación, no una muerte nativa irreversible con ragdoll y recreación del jugador. Se excluyen las formas polimórficas, los kills explícitos y el final completado; no se garantiza cobertura de otras rutas de eliminación directa. Un destino provisional puede estar modificado o resultar peligroso. El mod no elimina efectos persistentes; podrían volver a causar daño después del traslado. No se confirma guardado/carga, interacción con mods ajenos ni cobertura exhaustiva de casos en el motor real. No se añade infraestructura de pruebas.
 
 Fuentes: [DamageModelComponent](https://noita.wiki.gg/wiki/DamageModelComponent); [precedente público de espera de muerte y reaparición](https://steamcommunity.com/app/881100/discussions/3/1749023254245163127/). Análisis estático propio del ejecutable aportado: RVA 0x6BB479–0x6BB482.
+
+## Validación de la etapa 1 — 2026-11-28
+
+El autor confirma «funciona, podemos continuar» respecto de la implementación publicada en cfedf6c7677548385aedf09913df3d02134d0bf2. Se cierra la etapa 1 con confirmación funcional general en el juego; se conservan los límites técnicos y no se atribuyen resultados individuales no comunicados. No se modifica el código.
+
+## Etapa 2 — decisión pendiente
+
+El autor decidirá entre reaparición en la zona inicial o checkpoints. Hasta entonces se conserva el destino provisional de la etapa 1. La recuperación del cadáver y la interfaz se mantienen para las etapas 3 y 4, respectivamente.

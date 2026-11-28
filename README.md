@@ -27,4 +27,4 @@ Arcángel se registra en el catálogo natural si EXT-002 se instala en la compil
 
 ## Muerte y reaparición
 
-Primera etapa implementada: reaparición en el mismo mundo sin reiniciar la partida, mediante una muerte lógica con eliminación diferida de la entidad jugador. Coordenadas iniciales y vida máxima provisionales; validación manual pendiente. No se han decidido checkpoints, recuperación de cadáveres, penalizaciones ni interfaz. Consultar [plan y límites de reaparición](docs/RESPAWN.md).
+Primera etapa implementada: reaparición en el mismo mundo sin reiniciar la partida, mediante una muerte lógica con eliminación diferida de la entidad jugador. Funcionamiento general confirmado manualmente por el autor el 2026-11-28. Coordenadas iniciales y vida máxima todavía provisionales. No se han decidido checkpoints, recuperación de cadáveres, penalizaciones ni interfaz. Consultar [plan y límites de reaparición](docs/RESPAWN.md).

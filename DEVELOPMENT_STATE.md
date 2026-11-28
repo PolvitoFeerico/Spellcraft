@@ -4,7 +4,7 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1: reaparición funcional en el mismo mundo implementada; pendiente de confirmación manual del autor. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2: pendiente de decisión del autor sobre el destino. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
@@ -13,7 +13,7 @@ Mecánica de muerte y reaparición, etapa 1: reaparición funcional en el mismo 
 3. Según la decisión anterior, decidir recuperación del cadáver u otra mecánica complementaria.
 4. Interfaz cerrable con entidad causante, tipo de daño/hechizo y pantalla de muerte original estilo soulslike; diseñar al llegar a esa etapa.
 
-Solo se implementa etapa 1. Destino inicial y vida máxima son valores técnicos provisionales, no decisiones de diseño definitivas.
+La etapa 1 está implementada y confirmada; las etapas siguientes no están implementadas. Destino inicial y vida máxima son valores técnicos provisionales, no decisiones de diseño definitivas.
 
 ## Decisiones confirmadas
 
@@ -27,7 +27,7 @@ Solo se implementa etapa 1. Destino inicial y vida máxima son valores técnicos
 
 ## Estado del código
 
-- Reaparición etapa 1: módulo spellcraft/mechanics/respawn.lua y callbacks encadenados en init.lua. Espera nativa de eliminación, HP <= 0, traslado de la misma entidad en el mundo actual, restauración de HP; sin checkpoints, cadáver, interfaz ni reglas de pérdida. Ver docs/RESPAWN.md. Funcionalidad todavía no validada por el autor.
+- Reaparición etapa 1: módulo spellcraft/mechanics/respawn.lua y callbacks encadenados en init.lua. Espera nativa de eliminación, HP <= 0, traslado de la misma entidad en el mundo actual, restauración de HP; sin checkpoints, cadáver, interfaz ni reglas de pérdida. Ver docs/RESPAWN.md. Funcionamiento general confirmado por el autor.
 
 - EXT-001: categorías nativas/Hestiagores; no repetir ingeniería inversa anterior. Pluma angelical y Apoteosis incorporadas al catálogo natural.
 - EXT-002: proveedor nativo propio en spellcraft/extensions/damage/native.lua, conectado a la API normalizada mediante cola ordenada. Se verificó estáticamente el ejecutable aportado (SHA-256 registrado). Funcionamiento de la integración con Arcángel confirmado por el autor jugando en Noita.
@@ -36,12 +36,14 @@ Solo se implementa etapa 1. Destino inicial y vida máxima son valores técnicos
 
 ## Validación y límites
 
+- Reaparición etapa 1: el autor confirma «funciona, podemos continuar» sobre el commit cfedf6c; confirmación funcional general, sin cobertura exhaustiva comunicada. Se conservan los límites de docs/RESPAWN.md.
+
 - El autor confirma «comprobe y funciona» respecto de la implementación cfbbfd8. Confirmación funcional general; no se comunicaron resultados individuales ni cobertura exhaustiva. Esta confirmación corresponde a la etapa anterior, no a la reaparición.
 - Limitaciones vigentes: entrega al final de la actualización; máscara sagrada combinada no desglosable se descarta, aunque la ruta de daño por tipos estudiada separa los impactos. No se aplica un límite adicional de overkill a la resta nativa. Ver docs/DAMAGE_API.md.
 
 ## Próximo paso
 
-- Confirmación manual del funcionamiento de la etapa 1. Después, el autor decidirá la política de reaparición (etapa 2). No avanzar por iniciativa propia.
+- Etapa 2: el autor decidirá si reaparecer en la zona inicial o usar checkpoints. No modificar la política hasta su decisión explícita.
 
 ## Referencias
 

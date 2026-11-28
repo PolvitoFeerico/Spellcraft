@@ -4,7 +4,7 @@ local function tick() dofile(dir .. "contact.lua") end
 local data, positions, tags, messages, writes
 local function reset()
     data = {
-        [1] = {VariableStorageComponent={value_int=0}, ProjectileComponent={mWhoShot=2,lifetime=-1}, VelocityComponent={mVelocity={0,0}}},
+        [1] = {VariableStorageComponent={value_int=0}, ProjectileComponent={mWhoShot=2,lifetime=-1}, VelocityComponent={mVelocity={0,0}}, SpriteComponent={enabled=true}},
         [2] = {ControlsComponent={mMousePosition={100,50}}, CharacterDataComponent={mVelocity={100,60},is_on_ground=true}, DamageModelComponent={}},
         [3] = {CharacterDataComponent={mVelocity={-40,60},is_on_ground=true}, DamageModelComponent={}},
         [4] = {VelocityComponent={mVelocity={0,-50}}, DamageModelComponent={}},
@@ -23,14 +23,17 @@ function EntityGetTransform(e) return table.unpack(positions[e]) end
 function EntityGetFirstHitboxCenter(e) return EntityGetTransform(e) end
 function EntityGetIsAlive(e) return data[e]~=nil end
 function EntityGetInRadiusWithTag(x,y,r,t) return tags[t] end
+function EntityGetComponentIncludingDisabled(e,k) local c=data[e] and data[e][k]; return c and {c} or nil end
+function EntitySetComponentIsEnabled(e,c,enabled) assert(e==1); c.enabled=enabled; writes=writes+1 end
 function GamePrint() messages=messages+1 end
 reset(); tick(); assert(positions[1][1]==100 and positions[1][2]==50)
 assert(data[1].VariableStorageComponent.value_int==1 and data[1].ProjectileComponent.lifetime==-1)
-tick(); assert(messages==0)
+tick(); assert(messages==0 and data[1].SpriteComponent.enabled)
 positions[2]={100,50}; tick(); assert(messages==1 and data[1].ProjectileComponent.lifetime==1)
+assert(not data[1].SpriteComponent.enabled)
 assert(data[1].VelocityComponent.mVelocity[1]==200 and data[1].VelocityComponent.mVelocity[2]==0)
 local before=writes; tick(); assert(messages==1 and writes==before)
-print("PASS placement, no premature activation, self activation and one-shot state")
+print("PASS placement, no premature activation, marker hidden on contact, self activation and one-shot state")
 reset(); tick(); positions[3]={100,50}; tick(); assert(data[1].VelocityComponent.mVelocity[1]==-200)
 reset(); tick(); positions[4]={100,50}; tick(); assert(data[1].VelocityComponent.mVelocity[2]==-200)
 print("PASS creature activation and direction")

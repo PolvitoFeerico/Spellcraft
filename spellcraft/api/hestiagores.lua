@@ -1,6 +1,6 @@
 dofile_once("mods/spellcraft/core/categories.lua")
 local modes, warnings = {}, {}
-local api = { version = 3 }
+local api = { version = 4 }
 Hestiagores = api
 
 local function identifier(value)
@@ -23,11 +23,40 @@ function api.register_mode(id, priority)
     return true
 end
 
+-- Deferred delivery uses the native death-trigger carrier; ordinary projectile
+-- actions are eligible by default, subject to the author predicate and veto.
+function api.register_deferred_mode(id, priority, carrier, accepts)
+    if not xml(carrier) or (accepts ~= nil and type(accepts) ~= "function") then
+        return nil, "invalid deferred delivery"
+    end
+    local ok, content = pcall(ModTextFileGetContent, carrier)
+    if not ok or type(content) ~= "string" or not content:match("<Entity[%s>]")
+        or not content:match("<ProjectileComponent[%s>/]") then
+        return nil, "missing or invalid carrier"
+    end
+    local registered, reason = api.register_mode(id, priority)
+    if not registered then return nil, reason end
+    modes[id].deferred = { carrier = carrier, accepts = accepts }
+    return true
+end
+
+local function deferred_candidate(mode, action)
+    if mode.deferred and action and action.type == ACTION_TYPE_PROJECTILE then
+        return mode.deferred
+    end
+end
+
+local function catalog_action(id)
+    for _, action in ipairs(actions or {}) do
+        if action.id == id then return action end
+    end
+end
+
 -- Contract: the variant XML directly inherits the original projectile through Base.
 -- Validate once during registration. Callbacks cannot replace the original gun state.
 local function register_adapter(mode, action_id, variants, accepts, automatic)
     local m = modes[mode]
-    if not m or not identifier(action_id) or type(variants) ~= "table" or
+    if not m or m.deferred or not identifier(action_id) or type(variants) ~= "table" or
         not next(variants) or (accepts ~= nil and type(accepts) ~= "function") then
         return nil, "invalid adapter"
     end
@@ -81,6 +110,8 @@ function api.register_auto_manifest(manifest, catalog)
                 local status
                 if declaration and declaration.status == "incompatible" then
                     status = "declared_incompatible"
+                elseif mode.deferred then
+                    status = "deferred_mode"
                 elseif mode.auto_adapters[action.id] then
                     status = "registered"
                 elseif action.type ~= ACTION_TYPE_PROJECTILE then
@@ -125,6 +156,7 @@ end
 function api.adapter_source(mode, action_id)
     local m = modes[mode]
     if not m then return nil, "unknown mode" end
+    if deferred_candidate(m, catalog_action(action_id)) then return "deferred" end
     if m.adapters[action_id] then return "specific" end
     if m.auto_adapters[action_id] then return "automatic" end
     return "none"
@@ -142,7 +174,7 @@ function api.declare_compatibility(mode, action_id, status, reason)
     if status == "partial" and not m.adapters[action_id] then
         return nil, "partial compatibility requires a specific adapter"
     end
-    if status == "compatible" and not (m.adapters[action_id] or m.auto_adapters[action_id]) then
+    if status == "compatible" and not (m.adapters[action_id] or m.auto_adapters[action_id] or deferred_candidate(m, catalog_action(action_id))) then
         return nil, "compatible declaration requires an adapter"
     end
     m.declarations[action_id] = {status=status, reason=reason}
@@ -153,7 +185,7 @@ function api.compatibility(mode, action_id)
     local m = modes[mode]
     if not m or not identifier(action_id) then return nil, "unknown mode or invalid action ID" end
     local declared = m.declarations[action_id]
-    local adapter = m.adapters[action_id] or m.auto_adapters[action_id]
+    local adapter = m.adapters[action_id] or m.auto_adapters[action_id] or deferred_candidate(m, catalog_action(action_id))
     return {
         status = declared and declared.status or "unknown",
         reason = declared and declared.reason or nil,
@@ -204,7 +236,7 @@ local function resolve(pending, action)
     local winner, selected
     for id in pairs(pending) do
         local mode = modes[id]
-        local adapter = mode.adapters[action.id] or mode.auto_adapters[action.id]
+        local adapter = mode.adapters[action.id] or mode.auto_adapters[action.id] or deferred_candidate(mode, action)
         local declared = mode.declarations[action.id]
         if adapter and not (declared and declared.status == "incompatible") then
             local ok, accept = true, true
@@ -217,7 +249,7 @@ local function resolve(pending, action)
                 end
             elseif accept == true and (not winner or mode.priority > winner.priority or
                     (mode.priority == winner.priority and mode.id < winner.id)) then
-                winner, selected = mode, adapter.paths
+                winner, selected = mode, adapter
             end
         end
     end
@@ -228,6 +260,28 @@ function api.diagnostics()
     local result = {}
     for key, value in pairs(warnings) do result[key] = value end
     return result
+end
+
+-- Open a native child shot without drawing another card. The target has
+-- already been drawn and paid for by Noita; invoke its original play once.
+local function play_deferred(carrier, play, action, ...)
+    local outer_state, outer_scope, outer_emission = c, scope, emission
+    local child = {}
+    for key, value in pairs(outer_state) do child[key] = value end
+    BeginProjectile(carrier)
+    BeginTriggerDeath()
+    c, scope, emission = child, {}, nil
+    local ok, result = pcall(play, action, ...)
+    if ok then
+        ok, result = pcall(function()
+            register_action(child)
+            SetProjectileConfigs()
+        end)
+    end
+    c, scope, emission = outer_state, outer_scope, outer_emission
+    EndTrigger()
+    EndProjectile()
+    if not ok then error(result, 0) end
 end
 
 local installed = false
@@ -253,15 +307,22 @@ function api.install_gun()
 
     function play_action(action, ...)
         local parent = emission
+        local delivery
         emission = nil
         if not reflecting and scope and next(scope) and
             (action.type == ACTION_TYPE_PROJECTILE or action.type == ACTION_TYPE_STATIC_PROJECTILE
                 or action.type == ACTION_TYPE_MATERIAL) then
             local pending = scope
             scope = {}
-            emission = resolve(pending, action)
+            delivery = resolve(pending, action)
+            emission = delivery and delivery.paths or nil
         end
-        local ok, result = pcall(play, action, ...)
+        local ok, result
+        if delivery and delivery.carrier then
+            ok, result = pcall(play_deferred, delivery.carrier, play, action, ...)
+        else
+            ok, result = pcall(play, action, ...)
+        end
         emission = parent
         if not ok then scope = nil; error(result, 0) end
         return result

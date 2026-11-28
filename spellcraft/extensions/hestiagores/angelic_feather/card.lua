@@ -1,6 +1,8 @@
--- Temporary card for native payload verification. Not a production mode yet.
+-- Contact delivery participates in the same priority resolver as XML modalities.
 local carrier = "mods/spellcraft/extensions/hestiagores/angelic_feather/carrier.xml"
-table.insert(actions, {
+local mode = "spellcraft.angelic_feather"
+assert(Hestiagores.register_deferred_mode(mode, 30, carrier))
+assert(Hestiagores.declare_card({
     id = "SPELLCRAFT_ANGELIC_FEATHER",
     name = "Pluma angelical",
     description = "Coloca una pluma que libera el hechizo siguiente al contacto y otorga un 40% de velocidad durante 5 segundos. Máximo 3 plumas.",
@@ -11,7 +13,4 @@ table.insert(actions, {
     spawn_probability = "0",
     price = 0,
     mana = 0,
-    action = function()
-        add_projectile_trigger_death(carrier, 1)
-    end,
-})
+}, mode))

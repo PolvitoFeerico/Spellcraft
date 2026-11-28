@@ -70,8 +70,12 @@ data[12].VariableStorageComponent.value_int=2
 place(15,2,104); assert(data[13].VariableStorageComponent.value_int==1 and data[14].VariableStorageComponent.value_int==1 and data[15].VariableStorageComponent.value_int==1)
 print("PASS per-owner cap, oldest-first replacement, ties, no activation, cleanup and consumed exclusion")
 actions={}; ACTION_TYPE_HESTIAGORES=8
-local carrier,count
-function add_projectile_trigger_death(p,n) carrier,count=p,n end
-dofile(dir.."card.lua"); assert(#actions==1 and actions[1].type==8); actions[1].action()
-assert(carrier:match("/carrier.xml$") and count==1)
-print("PASS card requests one native death-trigger payload")
+local mode, carrier, priority, card
+Hestiagores={
+    register_deferred_mode=function(id,p,path) mode,priority,carrier=id,p,path;return true end,
+    declare_card=function(def,id) assert(id==mode);card=def;return true end,
+}
+dofile(dir.."card.lua")
+assert(mode=="spellcraft.angelic_feather" and priority==30 and carrier:match("/carrier.xml$"))
+assert(card.id=="SPELLCRAFT_ANGELIC_FEATHER" and card.type==8 and card.action==nil)
+print("PASS card delegates to shared deferred delivery registry")

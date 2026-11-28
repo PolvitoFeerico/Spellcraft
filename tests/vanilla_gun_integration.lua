@@ -41,13 +41,13 @@ function dofile(p) return run_file(p) end
 function dofile_once(p)
     if not loaded[p] then loaded[p]=true; return run_file(p) end
 end
-local emitted, triggers, reflections, uses, registered, shotfx
-function BeginProjectile(p) emitted[#emitted+1]=p end
+local emitted, triggers, reflections, uses, registered, shotfx, depth, emission_depths
+function BeginProjectile(p) emitted[#emitted+1]=p; emission_depths[#emission_depths+1]=depth end
 function EndProjectile() end
-function BeginTriggerTimer(n) triggers[#triggers+1]='timer:'..n end
-function BeginTriggerHitWorld() triggers[#triggers+1]='hit' end
-function BeginTriggerDeath() triggers[#triggers+1]='death' end
-function EndTrigger() end
+function BeginTriggerTimer(n) triggers[#triggers+1]='timer:'..n; depth=depth+1 end
+function BeginTriggerHitWorld() triggers[#triggers+1]='hit'; depth=depth+1 end
+function BeginTriggerDeath() triggers[#triggers+1]='death'; depth=depth+1 end
+function EndTrigger() depth=depth-1; assert(depth>=0) end
 function Reflection_RegisterProjectile(p) reflections[#reflections+1]=p end
 function OnActionPlayed() end
 function OnNotEnoughManaForAction() end
@@ -79,6 +79,7 @@ use_fixtures=false
 dofile(gunprefix..'gun.lua')
 local function cast(cards, count, permanent, budget)
     emitted,triggers,reflections,uses,registered,shotfx={},{},{},{},{},{}
+    depth,emission_depths=0,{}
     reflecting=false; start_reload=false; active_extra_modifiers={}
     _clear_deck(false)
     ConfigGun_Init(gun); gun.actions_per_round=count or 1
@@ -92,7 +93,8 @@ local function cast(cards, count, permanent, budget)
     _start_shot(budget or 10000)
     if permanent then _play_permanent_card(permanent) end
     _draw_actions_for_shot(true)
-    return {paths=emitted,triggers=triggers,uses=uses,states=registered,fx=shotfx,mana=mana}
+    assert(depth==0)
+    return {paths=emitted,triggers=triggers,uses=uses,states=registered,fx=shotfx,mana=mana,depths=emission_depths}
 end
 local function same(a,b)
     assert(#a==#b)
@@ -122,14 +124,26 @@ local feather='SPELLCRAFT_ANGELIC_FEATHER'
 local carrier=ext..'angelic_feather/carrier.xml'
 local probe=cast({feather,'LIGHT_BULLET'})
 same(probe.paths,{carrier,deckpath..'light_bullet.xml'})
-same(probe.triggers,{'death'})
+same(probe.triggers,{'death'}); same(probe.depths,{0,1})
 assert(probe.mana==baseline[1].mana)
 local modified=cast({feather,'DAMAGE','LIGHT_BULLET'})
 same(modified.paths,{carrier,deckpath..'light_bullet.xml'})
 same(modified.triggers,{'death'})
 assert(modified.mana==baseline[3].mana)
 assert(modified.states[1].damage_projectile_add==baseline[3].states[1].damage_projectile_add)
-print('PASS feather native trigger construction and payload modifier state')
+local before=cast({'DAMAGE',feather,'LIGHT_BULLET'})
+same(before.paths,probe.paths); assert(before.states[1].damage_projectile_add==baseline[3].states[1].damage_projectile_add)
+local duplicate=cast({feather,feather,'LIGHT_BULLET'})
+same(duplicate.paths,probe.paths); same(duplicate.depths,{0,1}); same(duplicate.triggers,{'death'})
+local limited=cast({feather,'BOMB'})
+same(limited.paths,{carrier,'data/entities/projectiles/bomb.xml'}); assert(limited.uses[2]==2)
+local native_nested=cast({feather,'LIGHT_BULLET_TRIGGER','BULLET'})
+same(native_nested.paths,{carrier,deckpath..'light_bullet.xml',deckpath..'bullet.xml'})
+same(native_nested.depths,{0,1,2}); same(native_nested.triggers,{'death','hit'})
+same(cast({feather,'BURST_2','LIGHT_BULLET','BULLET'}).paths,{carrier,deckpath..'light_bullet.xml',deckpath..'bullet.xml'})
+same(cast({feather,'SOILBALL'}).paths,baseline[5].paths)
+same(cast({'LIGHT_BULLET'},1,feather).paths,probe.paths)
+print('PASS feather native trigger construction, modifiers, duplication, limited uses, nesting, multicast, material fallback and permanent card')
 -- Now inject archived fixtures in the same API context, only for regression tests.
 use_fixtures=true
 loaded[ext..'modes.lua']=nil
@@ -172,3 +186,27 @@ local poor=cast({fuse,'BULLET','LIGHT_BULLET'},1,nil,5); same(poor.paths,{fs}); 
 reflecting=true; reflections={}; for _,a in ipairs(actions) do if a.id=='LIGHT_BULLET' then a.action() end end; reflecting=false
 same(reflections,{spark})
 print('PASS original fallback, limited uses, permanent modality, low mana and reflection')
+
+-- Deferred and XML modes share one resolver; no special case in card order.
+local api=Hestiagores
+assert(api.version==4)
+assert(api.compatibility('spellcraft.angelic_feather','LIGHT_BULLET').source=='deferred')
+assert(api.compatibility('spellcraft.angelic_feather','SOILBALL').can_attempt==false)
+for _,cards in ipairs({{feather,fuse,'LIGHT_BULLET'},{fuse,feather,'LIGHT_BULLET'},{feather,drop,'LIGHT_BULLET'},{drop,feather,'LIGHT_BULLET'}}) do
+    local r=cast(cards);same(r.paths,{carrier,spark});same(r.depths,{0,1});same(r.triggers,{'death'})
+end
+assert(api.register_mode('fixture.high',40))
+assert(api.register_adapter('fixture.high','LIGHT_BULLET',{[spark]=fs}))
+assert(api.declare_card({id='HIGH',name='high',description='high',sprite='high',spawn_level='0',spawn_probability='0',price=0,mana=0},'fixture.high'))
+for _,cards in ipairs({{feather,'HIGH','LIGHT_BULLET'},{'HIGH',feather,'LIGHT_BULLET'}}) do
+    local r=cast(cards);same(r.paths,{fs});same(r.triggers,{})
+end
+assert(api.declare_compatibility('spellcraft.angelic_feather','LIGHT_BULLET','incompatible','test veto'))
+same(cast({feather,fuse,'LIGHT_BULLET'}).paths,{fs})
+same(cast({feather,'LIGHT_BULLET'}).paths,{spark})
+assert(not api.compatibility('spellcraft.angelic_feather','LIGHT_BULLET').can_attempt)
+assert(not api.register_deferred_mode('fixture.bad',40,'mods/missing.xml'))
+assert(api.register_deferred_mode('fixture.reject',50,carrier,function() return false end))
+assert(api.declare_card({id='REJECT',name='reject',description='reject',sprite='reject',spawn_level='0',spawn_probability='0',price=0,mana=0},'fixture.reject'))
+same(cast({'REJECT',fuse,'LIGHT_BULLET'}).paths,{fs})
+print('PASS deferred vs XML priority both orders, higher XML winner, veto, rejection and missing carrier')

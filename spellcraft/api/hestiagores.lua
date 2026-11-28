@@ -1,6 +1,6 @@
 dofile_once("mods/spellcraft/core/categories.lua")
 local modes, warnings = {}, {}
-local api = { version = 2 }
+local api = { version = 3 }
 Hestiagores = api
 
 local function identifier(value)
@@ -19,7 +19,7 @@ end
 function api.register_mode(id, priority)
     if not identifier(id) or not finite(priority) then return nil, "invalid mode ID or priority" end
     if modes[id] then return nil, "duplicate mode: " .. id end
-    modes[id] = { id = id, priority = priority, adapters = {}, auto_adapters = {} }
+    modes[id] = { id = id, priority = priority, adapters = {}, auto_adapters = {}, declarations = {}, auto_status = {} }
     return true
 end
 
@@ -64,27 +64,56 @@ function api.register_auto_manifest(manifest, catalog)
         return nil, "invalid manifest or catalog"
     end
     local report = { registered = 0, rejected = 0 }
+    local manifest_modes = {}
+    for _, entry in pairs(manifest) do
+        if type(entry) == "table" then
+            for id in pairs(entry) do manifest_modes[id] = true end
+        end
+    end
     local ids = {}
     for id in pairs(modes) do ids[#ids + 1] = id end
     table.sort(ids)
     for _, action in ipairs(catalog) do
-        if type(action) == "table" and identifier(action.id) and
-            action.type == ACTION_TYPE_PROJECTILE and type(action.related_projectiles) == "table" and
-            #action.related_projectiles > 0 then
+        if type(action) == "table" and identifier(action.id) then
             for _, id in ipairs(ids) do
-                local paths, complete = {}, true
-                for _, original in ipairs(action.related_projectiles) do
-                    local entry = manifest[original]
-                    if not xml(original) or type(entry) ~= "table" or type(entry[id]) ~= "string" then
-                        complete = false
-                        break
+                local mode = modes[id]
+                local declaration = mode.declarations[action.id]
+                local status
+                if declaration and declaration.status == "incompatible" then
+                    status = "declared_incompatible"
+                elseif mode.auto_adapters[action.id] then
+                    status = "registered"
+                elseif action.type ~= ACTION_TYPE_PROJECTILE then
+                    status = "not_ordinary_projectile"
+                elseif type(action.related_projectiles) ~= "table" or #action.related_projectiles == 0 then
+                    status = "no_declared_paths"
+                else
+                    local paths, complete = {}, true
+                    for _, original in ipairs(action.related_projectiles) do
+                        if not xml(original) then
+                            status, complete = "invalid_declared_path", false
+                            break
+                        end
+                        local entry = manifest[original]
+                        if type(entry) ~= "table" or type(entry[id]) ~= "string" then
+                            status, complete = "missing_variant", false
+                            break
+                        end
+                        paths[original] = entry[id]
                     end
-                    paths[original] = entry[id]
+                    if complete then
+                        local ok = api.register_auto_adapter(id, action.id, paths)
+                        if ok then
+                            report.registered = report.registered + 1
+                            status = "registered"
+                        else
+                            report.rejected = report.rejected + 1
+                            status = "invalid_variant"
+                        end
+                    end
                 end
-                if complete and not modes[id].auto_adapters[action.id] then
-                    local ok = api.register_auto_adapter(id, action.id, paths)
-                    if ok then report.registered = report.registered + 1
-                    else report.rejected = report.rejected + 1 end
+                if manifest_modes[id] or not mode.auto_status[action.id] then
+                    mode.auto_status[action.id] = status
                 end
             end
         end
@@ -99,6 +128,41 @@ function api.adapter_source(mode, action_id)
     if m.adapters[action_id] then return "specific" end
     if m.auto_adapters[action_id] then return "automatic" end
     return "none"
+end
+
+-- Semantic compatibility is explicitly declared by the mode author.
+-- A registered adapter alone is not evidence of the physical result.
+function api.declare_compatibility(mode, action_id, status, reason)
+    local m = modes[mode]
+    if not m or not identifier(action_id) or type(reason) ~= "string" or not reason:match("%S")
+        or (status ~= "compatible" and status ~= "partial" and status ~= "incompatible") then
+        return nil, "invalid compatibility declaration"
+    end
+    if m.declarations[action_id] then return nil, "duplicate compatibility declaration" end
+    if status == "partial" and not m.adapters[action_id] then
+        return nil, "partial compatibility requires a specific adapter"
+    end
+    if status == "compatible" and not (m.adapters[action_id] or m.auto_adapters[action_id]) then
+        return nil, "compatible declaration requires an adapter"
+    end
+    m.declarations[action_id] = {status=status, reason=reason}
+    return true
+end
+
+function api.compatibility(mode, action_id)
+    local m = modes[mode]
+    if not m or not identifier(action_id) then return nil, "unknown mode or invalid action ID" end
+    local declared = m.declarations[action_id]
+    local adapter = m.adapters[action_id] or m.auto_adapters[action_id]
+    return {
+        status = declared and declared.status or "unknown",
+        reason = declared and declared.reason or nil,
+        source = api.adapter_source(mode, action_id),
+        automatic_status = declared and declared.status == "incompatible" and "declared_incompatible"
+            or (m.auto_adapters[action_id] and "registered" or m.auto_status[action_id] or "not_evaluated"),
+        conditional = adapter ~= nil and adapter.accepts ~= nil,
+        can_attempt = adapter ~= nil and not (declared and declared.status == "incompatible"),
+    }
 end
 
 local scope, emission
@@ -141,7 +205,8 @@ local function resolve(pending, action)
     for id in pairs(pending) do
         local mode = modes[id]
         local adapter = mode.adapters[action.id] or mode.auto_adapters[action.id]
-        if adapter then
+        local declared = mode.declarations[action.id]
+        if adapter and not (declared and declared.status == "incompatible") then
             local ok, accept = true, true
             if adapter.accepts then ok, accept = pcall(adapter.accepts, properties(action)) end
             if not ok then

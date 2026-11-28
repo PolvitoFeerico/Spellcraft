@@ -1,4 +1,4 @@
--- Prototype: native death-trigger carrier and temporary speed bonus; cap pending.
+-- Prototype: native death-trigger carrier, speed bonus and per-owner capacity.
 local feather = GetUpdatedEntityID()
 local function component(entity, kind)
     return EntityGetFirstComponentIncludingDisabled(entity, kind)
@@ -6,8 +6,19 @@ end
 local phase = component(feather, "VariableStorageComponent")
 local projectile = component(feather, "ProjectileComponent")
 local velocity = component(feather, "VelocityComponent")
-if not phase or not projectile or not velocity then return end
+if not phase then return end
 local state = ComponentGetValue2(phase, "value_int")
+if state == 3 then
+    -- Only destroy after the component holding the native payload is gone.
+    if projectile then
+        EntitySetComponentIsEnabled(feather, projectile, false)
+        EntityRemoveComponent(feather, projectile)
+    else
+        EntityKill(feather)
+    end
+    return
+end
+if not projectile or not velocity then return end
 if state == 2 then return end
 if state == 0 then
     local owner = ComponentGetValue2(projectile, "mWhoShot")
@@ -18,7 +29,33 @@ if state == 0 then
     if type(x) ~= "number" or type(y) ~= "number" then return end
     EntitySetTransform(feather, x, y)
     ComponentSetValue2(velocity, "mVelocity", 0, 0)
+    ComponentSetValue2(phase, "value_float", GameGetFrameNum())
     ComponentSetValue2(phase, "value_int", 1)
+    local active = {}
+    for _, other in ipairs(EntityGetWithTag("spellcraft_feather_probe") or {}) do
+        if EntityGetIsAlive(other) then
+            local p, shot = component(other, "VariableStorageComponent"), component(other, "ProjectileComponent")
+            if p and shot and ComponentGetValue2(p, "value_int") == 1
+                and ComponentGetValue2(shot, "mWhoShot") == owner then
+                active[#active+1] = {entity=other, phase=p, projectile=shot,
+                    frame=ComponentGetValue2(p, "value_float") or 0}
+            end
+        end
+    end
+    table.sort(active, function(a,b)
+        if a.frame == b.frame then return a.entity < b.entity end
+        return a.frame < b.frame
+    end)
+    for i = 1, #active - 3 do
+        local old = active[i]
+        -- Cancel before removal, never use the contact/expiration path.
+        ComponentSetValue2(old.phase, "value_int", 3)
+        for _, sprite in ipairs(EntityGetComponentIncludingDisabled(old.entity, "SpriteComponent") or {}) do
+            EntitySetComponentIsEnabled(old.entity, sprite, false)
+        end
+        EntitySetComponentIsEnabled(old.entity, old.projectile, false)
+        EntityRemoveComponent(old.entity, old.projectile)
+    end
     return
 end
 

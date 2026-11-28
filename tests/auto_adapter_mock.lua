@@ -1,0 +1,92 @@
+
+local root = arg[1]
+local path = "data/entities/projectiles/deck/"
+local mod = "mods/spellcraft/extensions/hestiagores/"
+local files = {}
+local function simple(base)
+    return '<Entity><Base file="' .. base .. '"><VelocityComponent gravity_y="2"/><ProjectileComponent damage="1"><config_explosion damage="2"/></ProjectileComponent></Base></Entity>'
+end
+files["data/entities/base_projectile.xml"] = '<Entity><VelocityComponent gravity_y="0"/><AudioComponent/></Entity>'
+files[path.."bullet.xml"] = simple("data/entities/base_projectile.xml")
+files[path.."bullet_heavy.xml"] = simple("data/entities/base_projectile.xml")
+files[path.."complex.xml"] = '<Entity><VelocityComponent/><ProjectileComponent/><LuaComponent/></Entity>'
+files[path.."missing.xml"] = '<Entity><VelocityComponent/></Entity>'
+files["mods/foreign/projectile.xml"] = simple("data/entities/base_projectile.xml")
+files["data/scripts/gun/gun_actions.lua"] = 'related_projectiles={"'..path..'bullet.xml","'..path..'bullet_heavy.xml","'..path..'complex.xml","'..path..'missing.xml"}'
+files["mods/foreign/actions.lua"] = "related_projectiles={'mods/foreign/projectile.xml'}"
+files[mod.."generated_fuse_bullet.xml"] = '<Entity><Base file="'..path..'bullet.xml"/></Entity>'
+files[mod.."generated_drop_bullet.xml"] = files[mod.."generated_fuse_bullet.xml"]
+function ModTextFileGetContent(p) return files[p] end
+function ModTextFileSetContent(p,c) files[p]=c end
+function ModLuaFileGetAppends(p) return {"mods/foreign/actions.lua"} end
+local g = assert(loadfile(root.."/extensions/hestiagores/auto_generator.lua"))()
+local summary = g.generate()
+assert(summary.generated==2 and summary.skipped==2)
+local manifest = assert(load(files[mod.."auto_manifest.lua"]))()
+assert(manifest[path.."bullet.xml"].fuse == mod.."generated_fuse_bullet.xml")
+assert(manifest[path.."bullet_heavy.xml"] and manifest["mods/foreign/projectile.xml"])
+assert(not manifest[path.."complex.xml"] and not manifest[path.."missing.xml"])
+local old_manifest=files[mod.."auto_manifest.lua"]
+g.generate()
+assert(old_manifest == files[mod.."auto_manifest.lua"])
+print("PASS generator, third-party append, rejection, stable manifest")
+
+function dofile_once(p) end
+ACTION_TYPE_HESTIAGORES=8
+ACTION_TYPE_PROJECTILE=0
+ACTION_TYPE_STATIC_PROJECTILE=1
+ACTION_TYPE_MATERIAL=4
+actions={}
+c={}
+assert(loadfile(root.."/api/hestiagores.lua"))()
+local api=Hestiagores
+assert(api.register_mode("engine_lab.fuse",20))
+assert(api.register_mode("engine_lab.drop",10))
+local heavy=path.."bullet_heavy.xml"
+local specific=mod.."specific.xml"
+files[specific]='<Entity><Base file="'..heavy..'"/></Entity>'
+assert(api.register_adapter("engine_lab.fuse","SPEC",{[heavy]=specific}))
+local function card(id,paths,type_)
+    actions[#actions+1]={id=id,type=type_ or 0,related_projectiles=paths,mana=0,action=function() add_projectile(paths[1]) end}
+end
+card("SPEC",{heavy})
+card("AUTO",{heavy})
+card("FOREIGN",{"mods/foreign/projectile.xml"})
+card("MIXED",{heavy,path.."complex.xml"})
+card("STATIC",{heavy},1)
+local current
+function draw_actions() end
+function _start_shot() end
+function draw_shot() end
+function _draw_actions_for_shot() end
+function play_action(a) a.action() end
+function add_projectile(p) current=p end
+function add_projectile_trigger_timer(p) current=p end
+function add_projectile_trigger_hit_world(p) current=p end
+function add_projectile_trigger_death(p) current=p end
+local original_dofile=dofile
+function dofile(p)
+    if p==mod.."auto_manifest.lua" then return manifest end
+    return original_dofile(p)
+end
+assert(loadfile(root.."/extensions/hestiagores/install_gun.lua"))()
+for _,m in ipairs({"fuse","drop"}) do
+    assert(api.declare_card({id=m,name=m,description=m,sprite=m,spawn_level="",spawn_probability="",price=0},"engine_lab."..m))
+end
+local function run(index, expected)
+    _start_shot()
+    play_action(actions[6])
+    play_action(actions[7])
+    play_action(actions[index])
+    assert(current==expected, tostring(current).." expected "..expected)
+    _draw_actions_for_shot()
+    _start_shot()
+    play_action(actions[index])
+    assert(current==actions[index].related_projectiles[1])
+end
+run(1,specific)
+run(2,manifest[heavy].fuse)
+run(3,manifest["mods/foreign/projectile.xml"].fuse)
+run(4,heavy)
+run(5,heavy)
+print("PASS specific precedence, priority, automatic, external, fallback, isolation")

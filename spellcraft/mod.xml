@@ -1,0 +1,6 @@
+<Mod
+    name="SpellCraft"
+    description="SpellCraft engine extensions and experimental laboratory"
+    request_no_api_restrictions="1"
+/>
+

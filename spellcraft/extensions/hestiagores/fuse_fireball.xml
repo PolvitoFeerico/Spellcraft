@@ -1,0 +1,6 @@
+<Entity>
+    <Base file="data/entities/projectiles/deck/fireball.xml">
+        <VelocityComponent gravity_y="0" />
+        <ProjectileComponent speed_min="0" speed_max="0" die_on_low_velocity="0" />
+    </Base>
+</Entity>

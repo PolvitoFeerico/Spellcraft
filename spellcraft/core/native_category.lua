@@ -1,31 +1,4 @@
-local translation_path = "data/translations/common.csv"
-local translations = ModTextFileGetContent(translation_path)
-
-local reference = translations:match(
-    "inventory_actiontype_passive,[^\r\n]+"
-)
-
-if reference then
-    local _, separators = reference:gsub(",", "")
-
-    local row = "inventory_actiontype_hestiagores"
-        .. string.rep(",Hestiagores", 11)
-        .. string.rep(",", separators - 11)
-
-    if not translations:find(
-        "inventory_actiontype_hestiagores,", 1, true
-    ) then
-        ModTextFileSetContent(
-            translation_path,
-            (translations .. "\n" .. row .. "\n"):gsub("\r", ""):gsub("\n\n+", "\n")
-        )
-    end
-end
-
-ModLuaFileAppend(
-    "data/scripts/gun/gun_actions.lua",
-    "mods/engine_lab/files/actions.lua"
-)
+local category = EngineLabCategories.get(8)
 
 -- EXT-001: experimental native category label (Noita x86, known build).
 -- Noita.exe on disk is not modified. Close the process to remove the patch.
@@ -62,7 +35,7 @@ local function install_hestiagores()
     local total_size = 2 * page_size
     local key_offset = 0x400
     local marker_offset = 0x440
-    local key = "$inventory_actiontype_hestiagores" .. "\0"
+    local key = category.key .. "\0"
     local marker = "ENGINE_LAB_EXT001_V1" .. "\0"
 
     local function read_memory(addr, size)
@@ -207,7 +180,7 @@ local function install_hestiagores()
         or tonumber(ffi.cast("const uint32_t*", ffi.cast("const uint8_t*", check) + 8)[0]) ~= new_address then
         return false, "PATCH CHECK ERROR - CLOSE GAME COMPLETELY"
     end
-    GamePrint(string.format("New table: %08X", new_address))
+
     return true, "HESTIAGORES INSTALLED"
 end
 
@@ -234,7 +207,7 @@ local function install_hestiagores_graphics()
     local total_size = 2 * page_size
     local path_offset = 0x400
     local marker_offset = 0x480
-    local asset = "mods/engine_lab/files/item_bg_hestiagores.png" .. "\0"
+    local asset = category.background .. "\0"
     local marker = "ENGINE_LAB_GRAPHICS_EXT001_V2" .. "\0"
 
     local function read_memory(addr, size)
@@ -375,44 +348,8 @@ local function install_hestiagores_graphics()
         or tonumber(ffi.cast("const uint32_t*", ffi.cast("const uint8_t*", check) + 12)[0]) ~= new_address then
         return false, "PATCH CHECK ERROR - CLOSE GAME COMPLETELY"
     end
-    GamePrint(string.format("Graphics table: %08X", new_address))
+
     return true, "HESTIAGORES BACKGROUND INSTALLED"
 end
 
-function OnPlayerSpawned(player)
-
-    local translation = GameTextGet("$inventory_actiontype_hestiagores")
-    GamePrint("Translation: " .. tostring(translation))
-    if translation ~= "Hestiagores" then
-        GamePrint("Engine Lab: TRANSLATION ERROR")
-        return
-    end
-
-    local called, ok, message = pcall(install_hestiagores)
-    if not called then
-        GamePrint("Engine Lab: LUA ERROR")
-        print(tostring(ok))
-        return
-    end
-    GamePrint("Engine Lab: " .. message)
-    if not ok then return end
-
-    local graphics_called, graphics_ok, graphics_message = pcall(install_hestiagores_graphics)
-    if not graphics_called then
-        GamePrint("Engine Lab Graphics: LUA ERROR")
-        print(tostring(graphics_ok))
-        return
-    end
-    GamePrint("Engine Lab Graphics: " .. graphics_message)
-    if not graphics_ok then return end
-
-    if GameHasFlagRun("engine_lab_spawned") then
-        GamePrint("Engine Lab: SAVE RESUME OK")
-        return
-    end
-
-    GameAddFlagRun("engine_lab_spawned")
-    local x, y = EntityGetTransform(player)
-    CreateItemActionEntity("ENGINE_LAB_CONTROL", x + 20, y)
-end
-
+return {install_label = install_hestiagores, install_graphics = install_hestiagores_graphics}

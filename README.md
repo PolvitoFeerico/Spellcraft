@@ -16,6 +16,6 @@ Con Noita cerrado, copiar la carpeta `spellcraft/` al directorio `mods/` del jue
 - `spellcraft/assets/`: recursos propios.
 - `tests/`: pruebas simuladas e integración Lua; las cartas experimentales y sus adaptadores viven exclusivamente en `tests/fixtures/hestiagores/`.
 
-Los IDs históricos de las cartas y modalidades experimentales solo se cargan en las pruebas. Iniciar una partida nueva al actualizar desde la versión que contenía esas cartas. La carpeta instalable `spellcraft/` no requiere `tests/`. El laboratorio permanece activo en esta versión de desarrollo. La categoría nativa ID 8 incluye Pluma angelical, entregada al inicio durante el desarrollo. El coste y las condiciones de aparición siguen siendo provisionales.
+Los IDs históricos de las cartas y modalidades experimentales solo se cargan en las pruebas. Iniciar una partida nueva al actualizar desde la versión que contenía esas cartas. La carpeta instalable `spellcraft/` no requiere `tests/`. El laboratorio permanece activo en esta versión de desarrollo. La categoría nativa ID 8 incluye Pluma angelical, sin entrega inicial. Se declara en el catálogo aleatorio con niveles 1–5, pesos 0.6/0.6/0.8/0.6/0.6 y precio base 140; balance provisional. El maná permanece en 0. La aparición efectiva en las distintas fuentes nativas aún requiere confirmación en Noita.
 
 Consultar [la API de Hestiagores v4](docs/HESTIAGORES_API.md) para desarrollar modalidades, y [ENGINE_EXTENSIONS.md](ENGINE_EXTENSIONS.md) para el registro técnico y las limitaciones conocidas.

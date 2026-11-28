@@ -9,8 +9,8 @@ assert(Hestiagores.declare_card({
     type = ACTION_TYPE_HESTIAGORES,
     sprite = "mods/spellcraft/extensions/hestiagores/angelic_feather/icon.png",
     related_projectiles = {carrier},
-    spawn_level = "0",
-    spawn_probability = "0",
-    price = 0,
+    spawn_level = "1,2,3,4,5",
+    spawn_probability = "0.6,0.6,0.8,0.6,0.6",
+    price = 140,
     mana = 0,
 }, mode))

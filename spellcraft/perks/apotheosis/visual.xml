@@ -1,15 +1,16 @@
 <Entity name="Apoteosis: forma etérea" tags="spellcraft_apotheosis_visual">
     <InheritTransformComponent only_position="1" />
-    <SpriteComponent image_file="mods/spellcraft/perks/apotheosis/ascension.png"
-        offset_x="24" offset_y="20" alpha="0.88" emissive="1" z_index="0.4" />
+    <SpriteComponent image_file="mods/spellcraft/perks/apotheosis/ascension_anim.xml"
+        offset_x="0" offset_y="0" rect_animation="flap" alpha="0.88" emissive="1" z_index="0.4" />
     <SpriteParticleEmitterComponent
         sprite_file="mods/spellcraft/perks/apotheosis/spark.png"
-        sprite_centered="1" emissive="1" additive="1" lifetime="0.6"
-        color.r="1" color.g="0.88" color.b="0.55" color.a="0.9" color_change.a="-1.4"
-        velocity.y="-12" count_min="1" count_max="2"
-        emission_interval_min_frames="5" emission_interval_max_frames="9"
+        sprite_centered="1" emissive="1" additive="1" lifetime="0.8"
+        color.r="0.9568627451" color.g="0.3764705882" color.b="0.2117647059" color.a="1"
+        color_change.r="0.0539215686" color_change.g="0.7794117647" color_change.b="0.9852941176" color_change.a="-1.25"
+        velocity.y="-16" count_min="2" count_max="3"
+        emission_interval_min_frames="4" emission_interval_max_frames="7"
         randomize_position.min_x="-18" randomize_position.max_x="18"
-        randomize_position.min_y="-12" randomize_position.max_y="10"
+        randomize_position.min_y="-18" randomize_position.max_y="4"
         randomize_velocity.min_x="-6" randomize_velocity.max_x="6" />
     <LifetimeComponent lifetime="1200" />
 </Entity>

@@ -1,0 +1,5 @@
+<Sprite filename="mods/spellcraft/perks/apotheosis/ascension_anim.png"
+    offset_x="28" offset_y="30" default_animation="flap">
+    <RectAnimation name="flap" pos_x="0" pos_y="0" frame_count="6"
+        frame_width="56" frame_height="48" frame_wait="0.12" frames_per_row="6" loop="1" />
+</Sprite>

@@ -1,0 +1,45 @@
+local root = arg[1] or "spellcraft"
+local dir = root .. "/extensions/hestiagores/angelic_feather/"
+local function tick() dofile(dir .. "contact.lua") end
+local data, positions, tags, messages, writes
+local function reset()
+    data = {
+        [1] = {VariableStorageComponent={value_int=0}, ProjectileComponent={mWhoShot=2,lifetime=-1}, VelocityComponent={mVelocity={0,0}}},
+        [2] = {ControlsComponent={mMousePosition={100,50}}, CharacterDataComponent={mVelocity={100,60},is_on_ground=true}, DamageModelComponent={}},
+        [3] = {CharacterDataComponent={mVelocity={-40,60},is_on_ground=true}, DamageModelComponent={}},
+        [4] = {VelocityComponent={mVelocity={0,-50}}, DamageModelComponent={}},
+        [5] = {VelocityComponent={mVelocity={20,0}}},
+    }
+    positions = {[1]={0,0},[2]={0,0},[3]={140,50},[4]={140,50},[5]={100,50}}
+    tags = {player_unit={2},enemy={3,4},hittable={2,3,4,5}}
+    messages,writes=0,0
+end
+function GetUpdatedEntityID() return 1 end
+function EntityGetFirstComponentIncludingDisabled(e,k) return data[e] and data[e][k] end
+function ComponentGetValue2(c,k) local v=c[k]; if type(v)=="table" then return table.unpack(v) end; return v end
+function ComponentSetValue2(c,k,...) if select('#',...)>1 then c[k]={...} else c[k]=(...) end; writes=writes+1 end
+function EntitySetTransform(e,x,y) positions[e]={x,y} end
+function EntityGetTransform(e) return table.unpack(positions[e]) end
+function EntityGetFirstHitboxCenter(e) return EntityGetTransform(e) end
+function EntityGetIsAlive(e) return data[e]~=nil end
+function EntityGetInRadiusWithTag(x,y,r,t) return tags[t] end
+function GamePrint() messages=messages+1 end
+reset(); tick(); assert(positions[1][1]==100 and positions[1][2]==50)
+assert(data[1].VariableStorageComponent.value_int==1 and data[1].ProjectileComponent.lifetime==-1)
+tick(); assert(messages==0)
+positions[2]={100,50}; tick(); assert(messages==1 and data[1].ProjectileComponent.lifetime==1)
+assert(data[1].VelocityComponent.mVelocity[1]==200 and data[1].VelocityComponent.mVelocity[2]==0)
+local before=writes; tick(); assert(messages==1 and writes==before)
+print("PASS placement, no premature activation, self activation and one-shot state")
+reset(); tick(); positions[3]={100,50}; tick(); assert(data[1].VelocityComponent.mVelocity[1]==-200)
+reset(); tick(); positions[4]={100,50}; tick(); assert(data[1].VelocityComponent.mVelocity[2]==-200)
+print("PASS creature activation and direction")
+reset(); tick(); positions[2]={100,50}; data[2].CharacterDataComponent.mVelocity={0,60}; tick(); assert(messages==0)
+positions[3]={105,50}; positions[4]={101,50}; tick(); assert(data[1].VelocityComponent.mVelocity[2]==-200)
+print("PASS stationary and non-creature ignored, closest moving activator")
+actions={}; ACTION_TYPE_HESTIAGORES=8
+local carrier,count
+function add_projectile_trigger_death(p,n) carrier,count=p,n end
+dofile(dir.."card.lua"); assert(#actions==1 and actions[1].type==8); actions[1].action()
+assert(carrier:match("/carrier.xml$") and count==1)
+print("PASS card requests one native death-trigger payload")

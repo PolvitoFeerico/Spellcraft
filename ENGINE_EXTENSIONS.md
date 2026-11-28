@@ -559,3 +559,7 @@ Por iniciativa del agente, se abandonó el procedimiento de instalación de un m
 ### EXT-002 / retirada de pruebas no solicitadas
 
 El autor rechaza expresamente la incorporación de pruebas automáticas y diagnósticos: realizará las pruebas manualmente jugando. Se restaura init.lua y tests/natural_spawn_mock.lua a sus versiones anteriores a 020c2fe, se eliminan los tres archivos de la sonda integrada, la sonda independiente y los scripts de prueba específicos de Arcángel/EXT-002. Se conserva el código funcional de EXT-002 y Arcángel y las pruebas de funcionalidades anteriores. Las notas de pruebas previas son históricas y no constituyen comprobación real en Noita. No añadir pruebas ni instrumentación sin petición explícita. Se actualiza AGENTS.md, DEVELOPMENT_STATE.md y el contrato técnico. No se introduce ninguna nueva mecánica en esta corrección.
+
+### EXT-002 / proveedor nativo propio — investigación de referencia
+
+El autor autoriza implementar una extensión propia reutilizable, con Arcángel como primer consumidor. El análisis de NoitaPatcher (commit bbcc587d2f1ffe82905431b4518ba43c8f56e075) identifica TakeDamage_Impl como candidato y una ABI x86 particular, sin adoptar código ni dependencias. La máscara de tipos que expone GetDamageDetails no incluye importes efectivos desglosados. No hay firma ni estructura comprobada en la compilación objetivo. El anclaje, referencias y próximo paso están en docs/DAMAGE_API.md; el bloqueo operativo en DEVELOPMENT_STATE.md. No se modifica código funcional, no se instala un hook ni se ejecutan pruebas.

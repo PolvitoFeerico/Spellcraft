@@ -4,9 +4,11 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Arcángel (Archangel), perk pasivo.
+EXT-002: extensión nativa propia de eventos de daño; Arcángel (Archangel), perk pasivo, será su primer consumidor.
 
 ## Decisiones confirmadas
+
+- El autor autoriza una extensión nativa propia y reutilizable de EXT-002; NoitaPatcher es solo referencia técnica.
 
 - Primer impacto de daño sagrado positivo atribuido al jugador: carga.
 - Siguiente impacto sagrado positivo: consume la carga y cura el 16 % de la porción sagrada efectiva de ese impacto, hasta el HP máximo.
@@ -23,7 +25,8 @@ Arcángel (Archangel), perk pasivo.
 
 ## Pendientes
 
-- Resolver la conexión de eventos de daño de EXT-002 con una fuente fiable sin repetir investigaciones previas ni añadir diagnósticos no solicitados.
+- Punto candidato identificado en código de referencia: TakeDamage_Impl. El hook externo devuelve máscara de tipos, no importe efectivo por tipo. Ver docs/DAMAGE_API.md para anclaje, ABI candidato y límites.
+- Bloqueo: no se dispone de noita.exe de la compilación objetivo ni de desensamblado de la función de daño en el entorno actual. Próximo paso: inspeccionar estáticamente esa función y la ruta de aplicación para verificar ABI, importes efectivos, atribución y orden antes de instalar el proveedor. No repetir EXT-001 ni añadir diagnósticos.
 - Integrar y registrar Arcángel según las instrucciones del autor; actualizar CATALOGO.md cuando corresponda.
 - El autor comprobará el comportamiento y apariencia jugando normalmente. No se ha validado Arcángel en Noita real.
 

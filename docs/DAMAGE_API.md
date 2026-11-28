@@ -20,6 +20,19 @@ El controlador expone attach(player), is_charged(player) y new_session(player), 
 
 El aura utiliza un SpriteComponent propio inicialmente transparente, visual.lua y aura_tick.lua; ciclo cosenoidal de 120 frames, alpha 0.20–0.80 con carga y 0 sin carga. Textura RGBA 40x48, color #FEC601, offset provisional (20,29); iconos originales 16x16. No altera el sprite del jugador.
 
+## Investigación del proveedor nativo propio (2026-11-28)
+
+El autor autoriza desarrollar EXT-002 como extensión nativa propia y reutilizable, con Arcángel como primer consumidor, sin adoptar NoitaPatcher como dependencia. Se inspeccionó el código de referencia externo en el commit bbcc587d2f1ffe82905431b4518ba43c8f56e075, sin copiarlo al mod.
+
+- Punto candidato: `TakeDamage_Impl`. La referencia localiza la función mediante una referencia en código a la cadena `TakeDamage_Impl() - DamageModelComponent couldn't be found` y determina los límites de función. Es un anclaje de investigación, no una dirección ni una firma validadas para nuestro ejecutable.
+- La referencia describe una convención de llamada x86 no estándar con argumentos en ECX, EDX y XMM2, además de argumentos de pila. La estructura contiene una región de 0x40 bytes asociada a daños por tipo; no se conoce todavía su distribución ni si representa daño efectivo después de resistencias. El hook de referencia conserva una máscara de tipos en el contexto de los callbacks de daño, pero GetDamageDetails no devuelve importes por tipo ni una secuencia global de impactos. No basta para cumplir el contrato MIXED de EXT-002.
+- Compilación objetivo ya identificada en ENGINE_EXTENSIONS.md: master, hash de versión 9dbd52ced019a643169a2db02f46c77f8766c6e5, SHA-256 de noita.exe 808D2A0AB51EA0B46E9AD2AEB3327A4B0CE3FEAE04F32BA26326BF585B5779BD.
+- Próximo paso: inspeccionar estáticamente esa compilación o el desensamblado existente de TakeDamage_Impl y de la ruta que aplica el daño. Confirmar punto de captura, ABI, identificación de entidades, orden de eventos y semántica de importes por tipo tras modificadores. No instalar hooks ni publicar importes inferidos hasta disponer de evidencia. Preservar ejecución nativa y entregar eventos normalizados al consumidor Lua desde un contexto válido. El autor realizará las pruebas jugando normalmente.
+
+Fuentes técnicas de referencia: [localización de TakeDamage_Impl](https://github.com/dextercd/NoitaPatcher/blob/bbcc587d2f1ffe82905431b4518ba43c8f56e075/src/main.cpp), [estructura y hook de contexto](https://github.com/dextercd/NoitaPatcher/blob/bbcc587d2f1ffe82905431b4518ba43c8f56e075/src/damage_detail.cpp), [contrato GetDamageDetails](https://github.com/dextercd/NoitaPatcher/blob/bbcc587d2f1ffe82905431b4518ba43c8f56e075/Documentation/noitapatcher.lua).
+
+Estado: avance de investigación documental; no se dispone del binario objetivo ni de un desensamblado de esta función en el entorno actual. No se implementó ni instaló un proveedor nativo.
+
 ## Método de trabajo vigente
 
 Por instrucción expresa del autor se eliminan la sonda autónoma, la sonda automática del laboratorio principal y los scripts de pruebas añadidos para EXT-002/Arcángel. No se añaden más pruebas ni instrumentación sin petición explícita. El autor verifica el funcionamiento jugando normalmente. El historial de pruebas anteriores queda en Git y ENGINE_EXTENSIONS.md; no implica validación en el motor real. No se modifica la mecánica de otros contenidos.

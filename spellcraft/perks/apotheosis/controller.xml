@@ -1,0 +1,4 @@
+<Entity name="Apoteosis: controlador" tags="spellcraft_apotheosis_controller,perk_entity">
+    <VariableStorageComponent name="spellcraft_apotheosis_state" value_string="ready" value_int="0" />
+    <LuaComponent script_source_file="mods/spellcraft/perks/apotheosis/tick.lua" execute_every_n_frame="1" />
+</Entity>

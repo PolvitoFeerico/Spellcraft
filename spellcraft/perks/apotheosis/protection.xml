@@ -1,0 +1,3 @@
+<Entity name="Apoteosis: inmunidad" tags="spellcraft_apotheosis_protection">
+    <GameEffectComponent effect="PROTECTION_ALL" frames="1200" />
+</Entity>

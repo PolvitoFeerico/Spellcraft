@@ -36,6 +36,8 @@ ModLuaFileAppend(
 ModLuaFileAppend("data/scripts/gun/gun_enums.lua", "mods/spellcraft/extensions/hestiagores/export_enum.lua")
 ModLuaFileAppend("data/scripts/gun/gun.lua", "mods/spellcraft/extensions/hestiagores/install_gun.lua")
 
+ModLuaFileAppend("data/scripts/perks/perk_list.lua", "mods/spellcraft/perks/perk_list.lua")
+
 local native = dofile("mods/spellcraft/core/native_category.lua")
 local lab = dofile("mods/spellcraft/laboratory/player.lua")
 
@@ -74,6 +76,13 @@ function OnPlayerSpawned(player)
     if not graphics_ok then GamePrint("SpellCraft Graphics: " .. graphics_message); return end
 
     lab.report_generation(auto_summary)
+    -- Temporary physical test: spawn the perk on the ground, not auto-pickup.
+    if not GameHasFlagRun("spellcraft_apotheosis_probe_spawned") then
+        dofile_once("data/scripts/perks/perk.lua")
+        local x, y = EntityGetTransform(player)
+        local perk = perk_spawn(x + 30, y, "SPELLCRAFT_APOTHEOSIS")
+        if perk and perk ~= 0 then GameAddFlagRun("spellcraft_apotheosis_probe_spawned") end
+    end
 end
 
 lab.wrap_spawn()

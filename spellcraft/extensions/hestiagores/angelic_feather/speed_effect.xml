@@ -1,0 +1,5 @@
+<Entity name="Pluma angelical: velocidad" tags="spellcraft_feather_speed">
+    <VariableStorageComponent name="spellcraft_feather_speed_state" value_int="0" value_string="" />
+    <LuaComponent script_source_file="mods/spellcraft/extensions/hestiagores/angelic_feather/speed_tick.lua"
+        execute_every_n_frame="1" />
+</Entity>

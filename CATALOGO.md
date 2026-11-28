@@ -63,8 +63,8 @@ Coloca una pluma que libera un hechizo al entrar en contacto con una criatura.
 
 Perk pasivo no acumulable: el primer impacto de daño sagrado efectivo atribuido al jugador carga un aura dorada; el siguiente consume la carga y cura el 16 % del daño sagrado efectivo de ese impacto, hasta la vida máxima. Sin reutilización ni expiración. No revive. No altera la carga un daño ajeno, no sagrado o completamente bloqueado.
 
-**Obtención:** catálogo natural de perks, cuando EXT-002 se instala correctamente en la compilación compatible. Sin entrega inicial. Implementación experimental, pendiente de comprobación jugando.
+**Obtención:** catálogo natural de perks, cuando EXT-002 se instala correctamente en la compilación compatible. Sin entrega inicial. Implementación experimental, con funcionamiento general confirmado por el autor jugando en Noita el 2026-11-28.
 
 ---
 
-*Estado de desarrollo: Pluma angelical, Apoteosis y Arcángel están registrados en sus catálogos naturales (Arcángel condicionado al proveedor nativo). Aparición aleatoria efectiva pendiente de comprobación en el juego; los valores de balance de Pluma angelical son provisionales.*
+*Estado de desarrollo: Pluma angelical, Apoteosis y Arcángel están registrados en sus catálogos naturales (Arcángel condicionado al proveedor nativo). La aparición aleatoria efectiva no se ha documentado por separado; los valores de balance de Pluma angelical son provisionales.*

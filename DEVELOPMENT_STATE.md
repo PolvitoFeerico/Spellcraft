@@ -4,7 +4,7 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-EXT-002: extensión nativa propia de eventos de daño; Arcángel (Archangel), perk pasivo, será su primer consumidor.
+EXT-002 y Arcángel (Archangel): implementación completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Próxima tarea: esperar instrucciones explícitas del autor.
 
 ## Decisiones confirmadas
 
@@ -19,13 +19,13 @@ EXT-002: extensión nativa propia de eventos de daño; Arcángel (Archangel), pe
 ## Estado del código
 
 - EXT-001: categorías nativas/Hestiagores; no repetir ingeniería inversa anterior. Pluma angelical y Apoteosis incorporadas al catálogo natural.
-- EXT-002: proveedor nativo propio en spellcraft/extensions/damage/native.lua, conectado a la API normalizada mediante cola ordenada. Se verificó estáticamente el ejecutable aportado (SHA-256 registrado). La instalación y el comportamiento real aún no están comprobados.
+- EXT-002: proveedor nativo propio en spellcraft/extensions/damage/native.lua, conectado a la API normalizada mediante cola ordenada. Se verificó estáticamente el ejecutable aportado (SHA-256 registrado). Funcionamiento de la integración con Arcángel confirmado por el autor jugando en Noita.
 - Arcángel: lógica, controlador, aura e iconos existentes; conectado en init.lua y registrado mediante append condicional al catálogo nativo cuando EXT-002 se instala. Sin entrega inicial.
 - Se retiró la infraestructura de pruebas añadida específicamente para EXT-002 y Arcángel, incluidos los hooks automáticos en init.lua. Se restauraron init.lua y el test previo de inicio a sus versiones anteriores a 020c2fe. Las pruebas y el laboratorio de funcionalidades anteriores se conservan.
 
-## Pendientes
+## Validación y límites
 
-- El autor comprobará la instalación, aparición natural, carga, consumo, curación y apariencia jugando normalmente. No se ha ejecutado ni validado Arcángel en Noita real.
+- El autor confirma «comprobe y funciona» respecto de la implementación cfbbfd8. Confirmación funcional general; no se comunicaron resultados individuales ni cobertura exhaustiva. No queda otra tarea autorizada.
 - Limitaciones vigentes: entrega al final de la actualización; máscara sagrada combinada no desglosable se descarta, aunque la ruta de daño por tipos estudiada separa los impactos. No se aplica un límite adicional de overkill a la resta nativa. Ver docs/DAMAGE_API.md.
 
 ## Referencias

@@ -567,3 +567,7 @@ El autor autoriza implementar una extensión propia reutilizable, con Arcángel 
 ### EXT-002 / proveedor propio — captura de HP e integración de Arcángel
 
 El autor entrega noita.exe; su SHA-256 coincide exactamente con la compilación registrada. El análisis estático identifica TakeDamage_Impl (RVA 0x6B9A90), el bit sagrado 0x100000, la distribución por tipos y los tres puntos de escritura de HP. Se implementa un proveedor nativo propio sin dependencia de NoitaPatcher, con verificación de firmas, cola ordenada y entrega en Lua. Arcángel se registra por append condicional en el catálogo natural únicamente al instalar el proveedor; se conservan la lógica, visual y los demás contenidos. No se ejecuta el motor, no se incorporan pruebas/diagnósticos ni se publica el binario original. Ver detalles técnicos y límites (daño combinado, overkill, entrega al final del fotograma y pérdida de cola) en docs/DAMAGE_API.md. Validación manual del autor pendiente.
+
+### EXT-002 / Arcángel — validación manual del autor (2026-11-28)
+
+El autor confirma «comprobe y funciona» sobre la integración publicada en cfbbfd8710fbfd442f26de3ff76a0c37d7772eda. Se considera completada esta etapa, con confirmación funcional general en Noita; no se comunicaron resultados individuales ni cobertura exhaustiva. Se conservan los límites documentados en docs/DAMAGE_API.md. No se modifica código ni se introducen pruebas. Próximo paso sujeto a instrucciones explícitas del autor.

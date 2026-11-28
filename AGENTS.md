@@ -13,7 +13,7 @@ Estas instrucciones se aplican a cualquier agente que trabaje en el repositorio 
 
 - Trabajar exclusivamente en main. No crear ramas adicionales ni cambiar la estrategia sin autorización explícita. Los cambios históricos en otras ramas no son instrucciones vigentes.
 - Limitar cambios al alcance solicitado. Preservar mecánicas, extensiones y contenido ajenos a la tarea; evitar dependencias innecesarias.
-- Mantener separado el código de diagnóstico del código de producción. No introducir hooks, offsets o APIs nativas no verificados. No activar contenido incompleto en el catálogo natural.
+- Realizar pruebas del autor dentro del mod principal spellcraft, mediante su laboratorio existente y hooks temporales claramente identificados; retirar al concluir. No pedir instalar otros mods, renombrar carpetas, manipular ni enviar guardados. Presentar resultados visibles en el juego y solicitar solo la comprobación indispensable. Mantener separado el código de diagnóstico de las reglas de producción. No introducir hooks, offsets o APIs nativas no verificados. No activar contenido incompleto en el catálogo natural.
 - Verificar el comportamiento y las regresiones pertinentes antes de dar una tarea por finalizada. Distinguir pruebas escritas, pruebas ejecutadas con simulaciones, verificaciones estáticas y pruebas reales en Noita. Registrar comando, resultado y limitaciones; no declarar PASS sin ejecución ni confundir pruebas simuladas con el juego real.
 - Si no se puede ejecutar una prueba, documentar el impedimento y no presentar el cambio como validado. Los avances aislados no activados pueden publicarse con su estado explícito.
 

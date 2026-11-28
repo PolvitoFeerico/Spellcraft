@@ -1,0 +1,7 @@
+<Entity name="SpellCraft damage test target" tags="spellcraft_damage_probe_target">
+    <DamageModelComponent hp="100" max_hp="100" materials_damage="0" />
+    <HitboxComponent aabb_min_x="-3" aabb_max_x="3" aabb_min_y="-3" aabb_max_y="3" />
+    <VariableStorageComponent name="probe_result" value_string="" value_int="0" />
+    <LifetimeComponent lifetime="180" />
+    <LuaComponent script_damage_received="mods/spellcraft/laboratory/damage_probe_observe.lua" execute_every_n_frame="-1" />
+</Entity>

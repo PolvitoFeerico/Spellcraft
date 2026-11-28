@@ -551,3 +551,7 @@ Se incorporan controller.lua, controller.xml y tests/archangel_controller_mock.l
 ### Arcángel / etapa 3: aura e iconos
 
 Se añade visual.lua y aura_tick.lua, SpriteComponent propio en controller.xml, aura.png de 40x48 y dos iconos de 16x16 (interfaz y mundo), originales con halo y alas. El aura #FEC601 respira con alpha 0.20–0.80 en 120 frames, desaparece sin carga y no altera la opacidad del jugador. Se ejecutan 3 grupos PASS de tests/archangel_visual_mock.lua con texlua, sintaxis de Lua nuevos y prueba con texluac -p, XML bien formado y dimensiones PNG verificadas. Se cotejan los blobs publicados con los archivos probados. Las 15 pruebas anteriores no se reejecutan en esta etapa. No se ha probado la apariencia en Noita; registro y proveedor permanecen inactivos. Siguiente: sonda EXT-002 en motor real.
+
+### EXT-002 / prueba temporal en el mod principal
+
+A petición del autor, se abandona el procedimiento de instalación de un mod de prueba separado. El laboratorio existente de spellcraft incorpora el diagnóstico temporal con seis casos y resultados visibles en pantalla. Sin cambios de guardados requeridos, sin daño al jugador ni registro de Arcángel. Se actualiza AGENTS.md y DEVELOPMENT_STATE.md. Revisión del diff y publicación; ejecución Lua y prueba real pendientes. Retirar el hook temporal al concluir.

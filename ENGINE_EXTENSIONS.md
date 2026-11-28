@@ -547,3 +547,7 @@ Se implementa `spellcraft/perks/archangel/state.lua` con transición de carga y 
 ### Arcángel / etapa 2: controlador aislado
 
 Se incorporan controller.lua, controller.xml y tests/archangel_controller_mock.lua. Se conserva la carga en una entidad hija, se reutilizan las reglas puras y el consumidor EXT-002; la curación se limita al HP máximo, sin revivir. Se ejecutan realmente 15 grupos PASS con texlua (5 lógica, 4 API, 1 sonda, 5 controlador); hashes de los siete Lua previos cotejados, sintaxis de los Lua nuevos con texluac -p y XML bien formado. La recarga de módulo se simula; no se ha probado guardado real ni la curación en Noita. No hay integración de producción ni modificación de otros perks. Próximo paso: aura e iconos, conforme a DEVELOPMENT_STATE.md.
+
+### Arcángel / etapa 3: aura e iconos
+
+Se añade visual.lua y aura_tick.lua, SpriteComponent propio en controller.xml, aura.png de 40x48 y dos iconos de 16x16 (interfaz y mundo), originales con halo y alas. El aura #FEC601 respira con alpha 0.20–0.80 en 120 frames, desaparece sin carga y no altera la opacidad del jugador. Se ejecutan 3 grupos PASS de tests/archangel_visual_mock.lua con texlua, sintaxis de Lua nuevos y prueba con texluac -p, XML bien formado y dimensiones PNG verificadas. Se cotejan los blobs publicados con los archivos probados. Las 15 pruebas anteriores no se reejecutan en esta etapa. No se ha probado la apariencia en Noita; registro y proveedor permanecen inactivos. Siguiente: sonda EXT-002 en motor real.

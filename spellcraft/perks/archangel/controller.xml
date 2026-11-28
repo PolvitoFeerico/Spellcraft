@@ -1,3 +1,7 @@
 <Entity name="Arcangel: controlador" tags="spellcraft_archangel_controller,perk_entity">
-    <VariableStorageComponent name="spellcraft_archangel_charged" value_bool="0" />
+    <InheritTransformComponent only_position="1" />
+    <VariableStorageComponent _tags="spellcraft_archangel_charge" name="spellcraft_archangel_charged" value_bool="0" />
+    <SpriteComponent _tags="spellcraft_archangel_aura" image_file="mods/spellcraft/perks/archangel/aura.png"
+        offset_x="20" offset_y="29" alpha="0" emissive="1" z_index="0.4" />
+    <LuaComponent script_source_file="mods/spellcraft/perks/archangel/aura_tick.lua" execute_every_n_frame="1" />
 </Entity>

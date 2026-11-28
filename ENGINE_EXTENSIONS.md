@@ -554,4 +554,8 @@ Se añade visual.lua y aura_tick.lua, SpriteComponent propio en controller.xml, 
 
 ### EXT-002 / prueba temporal en el mod principal
 
-A petición del autor, se abandona el procedimiento de instalación de un mod de prueba separado. El laboratorio existente de spellcraft incorpora el diagnóstico temporal con seis casos y resultados visibles en pantalla. Sin cambios de guardados requeridos, sin daño al jugador ni registro de Arcángel. Se actualiza AGENTS.md y DEVELOPMENT_STATE.md. Revisión del diff y publicación; ejecución Lua y prueba real pendientes. Retirar el hook temporal al concluir.
+Por iniciativa del agente, se abandonó el procedimiento de instalación de un mod de prueba separado. El laboratorio existente de spellcraft incorpora el diagnóstico temporal con seis casos y resultados visibles en pantalla. Sin cambios de guardados requeridos, sin daño al jugador ni registro de Arcángel. Se actualiza AGENTS.md y DEVELOPMENT_STATE.md. Revisión del diff y publicación; ejecución Lua y prueba real pendientes. Retirar el hook temporal al concluir.
+
+### EXT-002 / retirada de pruebas no solicitadas
+
+El autor rechaza expresamente la incorporación de pruebas automáticas y diagnósticos: realizará las pruebas manualmente jugando. Se restaura init.lua y tests/natural_spawn_mock.lua a sus versiones anteriores a 020c2fe, se eliminan los tres archivos de la sonda integrada, la sonda independiente y los scripts de prueba específicos de Arcángel/EXT-002. Se conserva el código funcional de EXT-002 y Arcángel y las pruebas de funcionalidades anteriores. Las notas de pruebas previas son históricas y no constituyen comprobación real en Noita. No añadir pruebas ni instrumentación sin petición explícita. Se actualiza AGENTS.md, DEVELOPMENT_STATE.md y el contrato técnico. No se introduce ninguna nueva mecánica en esta corrección.

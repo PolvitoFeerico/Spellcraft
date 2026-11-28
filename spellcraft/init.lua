@@ -80,19 +80,3 @@ function OnPlayerSpawned(player)
 end
 
 lab.wrap_spawn()
-
-
--- Temporary EXT-002 laboratory test; no separate mod or save-file extraction.
-local damage_probe = dofile("mods/spellcraft/laboratory/damage_probe.lua")
-local previous_probe_spawn = OnPlayerSpawned
-function OnPlayerSpawned(player)
-    previous_probe_spawn(player)
-    local ok, err = pcall(damage_probe.start, player)
-    if not ok then GamePrint("SC probe: "..tostring(err)); damage_probe.stop() end
-end
-local previous_probe_update = OnWorldPostUpdate
-function OnWorldPostUpdate()
-    if previous_probe_update then previous_probe_update() end
-    local ok, err = pcall(damage_probe.update)
-    if not ok then damage_probe.stop(); GamePrint("SC probe: "..tostring(err)) end
-end

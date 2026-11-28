@@ -13,16 +13,16 @@ Estas instrucciones se aplican a cualquier agente que trabaje en el repositorio 
 
 - Trabajar exclusivamente en main. No crear ramas adicionales ni cambiar la estrategia sin autorización explícita. Los cambios históricos en otras ramas no son instrucciones vigentes.
 - Limitar cambios al alcance solicitado. Preservar mecánicas, extensiones y contenido ajenos a la tarea; evitar dependencias innecesarias.
-- Realizar pruebas del autor dentro del mod principal spellcraft, mediante su laboratorio existente y hooks temporales claramente identificados; retirar al concluir. No pedir instalar otros mods, renombrar carpetas, manipular ni enviar guardados. Presentar resultados visibles en el juego y solicitar solo la comprobación indispensable. Mantener separado el código de diagnóstico de las reglas de producción. No introducir hooks, offsets o APIs nativas no verificados. No activar contenido incompleto en el catálogo natural.
-- Verificar el comportamiento y las regresiones pertinentes antes de dar una tarea por finalizada. Distinguir pruebas escritas, pruebas ejecutadas con simulaciones, verificaciones estáticas y pruebas reales en Noita. Registrar comando, resultado y limitaciones; no declarar PASS sin ejecución ni confundir pruebas simuladas con el juego real.
-- Si no se puede ejecutar una prueba, documentar el impedimento y no presentar el cambio como validado. Los avances aislados no activados pueden publicarse con su estado explícito.
+- El autor realiza personalmente las pruebas manuales jugando normalmente en Noita. No añadir pruebas automatizadas, sondas, diagnósticos, entidades de prueba, hooks de laboratorio, mods auxiliares, entregas temporales ni scripts de test salvo solicitud explícita. No solicitar capturas de diagnósticos ni archivos de guardado. Limitar el desarrollo al código funcional solicitado. No introducir hooks, offsets o APIs nativas no verificados.
+- Revisar el código y los cambios sin introducir infraestructura de pruebas. No afirmar que el funcionamiento en Noita está verificado hasta que el autor comunique el resultado de sus pruebas manuales.
+- Si existe una limitación técnica, comunicarla brevemente y continuar solo dentro del alcance autorizado. No imponer requisitos ni etapas de prueba por iniciativa del agente.
 
 ## Cierre y publicación
 
 1. Actualizar DEVELOPMENT_STATE.md en el mismo commit del avance: estado actual, decisiones, verificación, bloqueos y próximo paso accionable. Sustituir información obsoleta; no acumular un historial de sesiones.
 2. Actualizar ENGINE_EXTENSIONS.md y docs/ cuando cambien extensiones o contratos; CATALOGO.md cuando cambie contenido disponible al jugador; README.md y otros documentos cuando corresponda. No modificar documentos sin motivo.
 3. Revisar el diff y el HEAD, realizar commit descriptivo y push a main al finalizar cada etapa con cambios. No forzar el push ni sobrescribir cambios ajenos. Confirmar el commit publicado. Si no hubo cambios, no crear un commit vacío.
-4. Comunicar brevemente al autor: cambios, pruebas realmente ejecutadas, pendientes/bloqueos, próximo paso y enlace al commit. Evitar transcribir código, logs o documentación extensa salvo petición expresa.
+4. Comunicar brevemente al autor: cambios, validación comunicada por el autor, pendientes/bloqueos, próximo paso y enlace al commit. Evitar transcribir código, logs o documentación extensa salvo petición expresa.
 
 ## Gestión del contexto
 

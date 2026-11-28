@@ -3,7 +3,7 @@
 ## Etapas definidas por el autor — 2026-11-28
 
 1. Implementar la reaparición funcional en el mismo mundo tras morir.
-2. Decidir si la reaparición utilizará checkpoints o siempre la zona inicial.
+2. Checkpoints en Montañas Sagradas con cinco vidas; quinta muerte devuelve al inicio. La zona inicial no tiene límite de vidas.
 3. Según la decisión anterior, considerar la recuperación del propio cadáver u otra mecánica complementaria. No se ha aprobado ninguna de estas variantes todavía.
 4. Crear una interfaz de muerte que se pueda cerrar, que explique quién mató al jugador y cómo (entidad, tipo de daño y/o hechizo cuando se pueda identificar), y una pantalla de muerte original de estilo soulslike. Diseñar su estética y comportamiento al llegar a esta etapa.
 
@@ -25,6 +25,13 @@ Fuentes: [DamageModelComponent](https://noita.wiki.gg/wiki/DamageModelComponent)
 
 El autor confirma «funciona, podemos continuar» respecto de la implementación publicada en cfedf6c7677548385aedf09913df3d02134d0bf2. Se cierra la etapa 1 con confirmación funcional general en el juego; se conservan los límites técnicos y no se atribuyen resultados individuales no comunicados. No se modifica el código.
 
-## Etapa 2 — decisión pendiente
+## Etapa 2 — checkpoints de Montañas Sagradas
 
-El autor decidirá entre reaparición en la zona inicial o checkpoints. Hasta entonces se conserva el destino provisional de la etapa 1. La recuperación del cadáver y la interfaz se mantienen para las etapas 3 y 4, respectivamente.
+El autor decide que las Montañas Sagradas otorgan cinco vidas. Cada muerte consume una; la quinta devuelve al inicio del mundo y desactiva el checkpoint. Sin checkpoint activo, las muertes retornan al inicio sin límite ni contador.
+
+- Activación automática al entrar vivo en una Montaña Sagrada; se guarda la posición real de la primera activación. El identificador de región se obtiene del conjunto contiguo de celdas de 512 unidades del bioma `$biome_holymountain`, no del portal concreto ni del idioma. Así, caminar por otra celda de la misma montaña no recarga vidas. Se limita la búsqueda a 128 celdas; regiones no reconocidas no activan checkpoint.
+- Solo hay un checkpoint activo. Al llegar a otra montaña, reemplaza al anterior y concede cinco vidas. Volver a la montaña activa, incluso al reaparecer, no cambia posición ni recupera vidas. Tras la quinta muerte, volver a alcanzar una montaña permite activarla con cinco vidas nuevamente. Son criterios de implementación para concretar el sistema, no una penalización adicional.
+- El estado (identificador, posición y vidas restantes) se guarda en una única variable global de la partida; no se reinicia por los callbacks de aparición. Se descuenta una vida por la reaparición ejecutada con HP letal, tras restaurar HP. Muerte 1: 4 vidas; 2: 3; 3: 2; 4: 1; 5: 0, retorno al inicio y eliminación del estado activo. El destino inicial sigue siendo ilimitado.
+- Se conserva el comportamiento de la etapa 1 para salud, inventario, dinero, hechizos y perks. No se restauran compras, consumibles, enemigos ni terreno, incluso si una montaña colapsó. La posición registrada podría haber cambiado de seguridad; se conserva tal cual. La detección de bioma no distingue el interior de la tienda de otras partes de la misma región. No se ha validado en Noita la detección, persistencia al guardar/cargar, mundos paralelos, NG+ ni mapas modificados.
+
+Implementación: `spellcraft/mechanics/checkpoint.lua`, integrada en `respawn.lua`. Referencias: [API Lua de Noita](https://noita.wiki.gg/wiki/Lua_api), [mapa de biomas y unidades](https://noita.wiki.gg/wiki/Modding:Making_a_custom_environment), [uso público del identificador de Montaña Sagrada](https://github.com/probable-basilisk/cheatgui/blob/master/data/hax/cheatgui.lua). Se utilizan las APIs documentadas sin código externo ni dependencias. Pendiente de confirmación del autor jugando. Sin pruebas adicionales, cadáver ni interfaz.

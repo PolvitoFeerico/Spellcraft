@@ -4,16 +4,16 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2: pendiente de decisión del autor sobre el destino. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2: checkpoints de cinco vidas en Montañas Sagradas implementados; pendiente de confirmación manual del autor. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
 1. Hacer funcional la reaparición en el mismo mundo.
-2. Decidir checkpoints o zona inicial.
+2. Checkpoints automáticos en Montañas Sagradas, cinco vidas; quinta muerte devuelve a la zona inicial y desactiva el checkpoint. Inicio sin límite.
 3. Según la decisión anterior, decidir recuperación del cadáver u otra mecánica complementaria.
 4. Interfaz cerrable con entidad causante, tipo de daño/hechizo y pantalla de muerte original estilo soulslike; diseñar al llegar a esa etapa.
 
-La etapa 1 está implementada y confirmada; las etapas siguientes no están implementadas. Destino inicial y vida máxima son valores técnicos provisionales, no decisiones de diseño definitivas.
+Etapa 1 confirmada. Etapa 2 implementada, sin validación todavía. Las etapas 3 y 4 siguen pendientes. La recuperación de HP máximo continúa provisional.
 
 ## Decisiones confirmadas
 
@@ -27,7 +27,9 @@ La etapa 1 está implementada y confirmada; las etapas siguientes no están impl
 
 ## Estado del código
 
-- Reaparición etapa 1: módulo spellcraft/mechanics/respawn.lua y callbacks encadenados en init.lua. Espera nativa de eliminación, HP <= 0, traslado de la misma entidad en el mundo actual, restauración de HP; sin checkpoints, cadáver, interfaz ni reglas de pérdida. Ver docs/RESPAWN.md. Funcionamiento general confirmado por el autor.
+- Reaparición etapa 2: spellcraft/mechanics/checkpoint.lua detecta el bioma de Montaña Sagrada, identifica regiones contiguas y guarda un checkpoint activo con cinco vidas mediante GlobalsSetValue. Primera a cuarta muerte retornan a la montaña; quinta retorna al inicio y limpia el checkpoint. Entrar a otra montaña concede cinco vidas; la misma activa no se recarga. Puede reactivarse al volver tras agotar las vidas. Posición de activación guardada; no se restaura terreno ni contenido. Ver docs/RESPAWN.md.
+
+- Reaparición etapa 1: módulo spellcraft/mechanics/respawn.lua y callbacks encadenados en init.lua. Espera nativa de eliminación, HP <= 0, traslado de la misma entidad en el mundo actual, restauración de HP; sin cadáver, interfaz ni reglas de pérdida de inventario. Ver docs/RESPAWN.md. Funcionamiento general confirmado por el autor.
 
 - EXT-001: categorías nativas/Hestiagores; no repetir ingeniería inversa anterior. Pluma angelical y Apoteosis incorporadas al catálogo natural.
 - EXT-002: proveedor nativo propio en spellcraft/extensions/damage/native.lua, conectado a la API normalizada mediante cola ordenada. Se verificó estáticamente el ejecutable aportado (SHA-256 registrado). Funcionamiento de la integración con Arcángel confirmado por el autor jugando en Noita.
@@ -43,7 +45,7 @@ La etapa 1 está implementada y confirmada; las etapas siguientes no están impl
 
 ## Próximo paso
 
-- Etapa 2: el autor decidirá si reaparecer en la zona inicial o usar checkpoints. No modificar la política hasta su decisión explícita.
+- Etapa 2: confirmación manual del autor jugando. Después, decidir la etapa 3 según sus instrucciones. No añadir interfaz, cadáver ni otras reglas por iniciativa propia.
 
 ## Referencias
 

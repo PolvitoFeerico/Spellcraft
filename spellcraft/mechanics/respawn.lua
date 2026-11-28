@@ -1,12 +1,13 @@
--- Stage 1: logical death and immediate return in the same world.
+-- Logical death and immediate return in the same world.
 -- Keep the original player entity until the respawn is complete; no native
 -- binary patch, new player, inventory transfer or world restart.
 local R = {}
+local checkpoint = dofile("mods/spellcraft/mechanics/checkpoint.lua")
 local function finite(n)
     return type(n)=="number" and n==n and math.abs(n)<math.huge
 end
 local function get_destination()
-    -- Provisional destination only. The definitive policy belongs to stage 2.
+    -- Unlimited fallback when no Holy Mountain checkpoint remains.
     local x=tonumber(MagicNumbersGetValue("DESIGN_PLAYER_START_POS_X"))
     local y=tonumber(MagicNumbersGetValue("DESIGN_PLAYER_START_POS_Y"))
     if finite(x) and finite(y) then return x,y end
@@ -46,12 +47,18 @@ function R.update_player(player)
         owned[player]=model
     end
     -- Use the native lethal threshold; do not trigger on positive low HP.
-    if hp>0 then return end
+    if hp>0 then
+        checkpoint.observe(player)
+        return
+    end
+    local next_state
+    x,y,next_state=checkpoint.destination(x,y)
     -- Retain the entity and its existing state. Full HP is provisional.
     EntitySetTransform(player,x,y)
     local character=EntityGetFirstComponent(player,"CharacterDataComponent")
     if character then ComponentSetValue2(character,"mVelocity",0,0) end
     ComponentSetValue2(model,"hp",max_hp)
+    checkpoint.commit(next_state)
 end
 function R.update()
     local live={}

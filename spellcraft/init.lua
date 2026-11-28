@@ -74,6 +74,12 @@ function OnPlayerSpawned(player)
     if not graphics_ok then GamePrint("SpellCraft Graphics: " .. graphics_message); return end
 
     lab.report_generation(auto_summary)
+    -- Temporary test card, only on the prototype branch.
+    if not GameHasFlagRun("spellcraft_feather_probe_spawned") then
+        local x, y = EntityGetTransform(player)
+        local card = CreateItemActionEntity("SPELLCRAFT_ANGELIC_FEATHER", x + 25, y)
+        if card and card ~= 0 then GameAddFlagRun("spellcraft_feather_probe_spawned") end
+    end
 end
 
 lab.wrap_spawn()

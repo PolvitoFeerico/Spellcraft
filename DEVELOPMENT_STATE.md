@@ -1,7 +1,7 @@
 # Estado de desarrollo — SpellCraft
 
 Actualizado: 2026-11-28. Rama única de trabajo: main.
-Referencia del último avance de código: 7df910f (lógica aislada de Arcángel). El commit de este protocolo actualiza solo documentación.
+Último avance de código: controlador aislado de Arcángel y revalidación de EXT-002, en el commit que actualiza este estado.
 
 ## Tarea activa
 
@@ -20,12 +20,12 @@ Arcángel (Archangel), perk pasivo. Continuar con su implementación sin repetir
 
 - EXT-001: categorías nativas/Hestiagores ya desarrolladas; no repetir su ingeniería inversa. Pluma angelical y Apoteosis ya incorporadas al catálogo natural; aparición aleatoria real pendiente según su documentación.
 - EXT-002: contrato v1, normalización, secuencias ordenadas y deduplicación; módulo `spellcraft/api/damage.lua`, documentación `docs/DAMAGE_API.md`, sonda aislada `tests/manual_damage_probe/`. No se carga en producción.
-- Arcángel: reglas puras de carga/consumo y límite de curación en `spellcraft/perks/archangel/state.lua`. Pruebas escritas en `tests/archangel_mock.lua`. Sin controlador, aura, iconos ni registro en perk_list.lua.
+- Arcángel: reglas puras de carga/consumo y límite de curación en `spellcraft/perks/archangel/state.lua`. Controlador aislado en `spellcraft/perks/archangel/controller.lua` y `controller.xml`, con carga en VariableStorageComponent y adaptación de HP. Pruebas en `tests/archangel_mock.lua` y `tests/archangel_controller_mock.lua`. Sin aura, iconos, proveedor conectado ni registro en perk_list.lua.
 
 ## Verificación
 
 - EXT-002 etapa 1 (9ee707d): 4 grupos de API y 1 de diagnóstico simulados registrados como PASS; sintaxis Lua/XML comprobada según el registro histórico. No prueba en motor real.
-- Arcángel (7df910f): 5 grupos de pruebas escritos; ejecución NO verificada. Las afirmaciones anteriores de PASS para estos grupos se corrigen en los documentos técnicos.
+- Verificación actual: 15/15 grupos PASS ejecutados con texlua: 5 lógica de Arcángel, 4 API, 1 sonda y 5 controlador. Los siete Lua originales coinciden por hash con los blobs de main; los nuevos Lua pasan texluac -p y XML bien formado. Simulación de recarga Lua y conservación de estado en entidad, no guardado/carga real en Noita.
 - Noita real: diagnóstico EXT-002 y funcionamiento de Arcángel pendientes. No confundir los casos simulados de daño con detección nativa confirmada.
 
 ## Bloqueo técnico (solo integración final)
@@ -34,8 +34,6 @@ El proveedor de daño nativo de EXT-002 no está en el árbol publicado: falta c
 
 ## Próximos pasos, en orden
 
-- [ ] Ejecutar `texlua tests/archangel_mock.lua spellcraft` y las pruebas de EXT-002; registrar resultados reales.
-- [ ] Implementar controlador persistente y adaptación de curación sin activar el perk.
 - [ ] Implementar aura pulsante e iconos originales.
 - [ ] Validar la sonda de EXT-002 en una partida de prueba de Noita; resolver el proveedor con base en resultados.
 - [ ] Integrar proveedor, registrar perk y verificar funcionamiento y regresiones en el juego.

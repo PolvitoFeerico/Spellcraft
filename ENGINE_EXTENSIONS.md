@@ -543,3 +543,7 @@ Se añade API de normalización y consumo ordenado de eventos de daño v1 en spe
 ### Arcángel / lógica aislada
 
 Se implementa `spellcraft/perks/archangel/state.lua` con transición de carga y consumo, curación del 16% del impacto consumidor y límite de HP. `tests/archangel_mock.lua` contiene cinco grupos con el consumidor EXT-002 simulado; su ejecución mediante texlua no se verificó. Se corrige el reporte previo de PASS. Se mantiene el comportamiento existente y no se activa el perk en producción: el proveedor de eventos de daño no aparece en el árbol publicado. El autor indica que ya realizó ingeniería inversa; no se solicita repetirla. Pendientes: ejecutar pruebas escritas, controlador persistente, aura, iconos, validación de sonda, proveedor verificado, registro y prueba física. El estado operativo y el orden actualizado están en DEVELOPMENT_STATE.md.
+
+### Arcángel / etapa 2: controlador aislado
+
+Se incorporan controller.lua, controller.xml y tests/archangel_controller_mock.lua. Se conserva la carga en una entidad hija, se reutilizan las reglas puras y el consumidor EXT-002; la curación se limita al HP máximo, sin revivir. Se ejecutan realmente 15 grupos PASS con texlua (5 lógica, 4 API, 1 sonda, 5 controlador); hashes de los siete Lua previos cotejados, sintaxis de los Lua nuevos con texluac -p y XML bien formado. La recarga de módulo se simula; no se ha probado guardado real ni la curación en Noita. No hay integración de producción ni modificación de otros perks. Próximo paso: aura e iconos, conforme a DEVELOPMENT_STATE.md.

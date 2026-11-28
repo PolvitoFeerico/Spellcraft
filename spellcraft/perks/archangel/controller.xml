@@ -1,0 +1,3 @@
+<Entity name="Arcangel: controlador" tags="spellcraft_archangel_controller,perk_entity">
+    <VariableStorageComponent name="spellcraft_archangel_charged" value_bool="0" />
+</Entity>

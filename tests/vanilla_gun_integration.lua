@@ -117,7 +117,19 @@ for i,cards in ipairs(representatives) do
     for j,state in ipairs(r.states) do for k,v in pairs(state) do assert(v==baseline[i].states[j][k],cards[1]..':'..k) end end
 end
 print('PASS eight original categories: emissions, triggers, state, mana and recoil')
-print('PASS production catalog has no experimental cards or modes')
+print('PASS production catalog has no archived Engine Lab cards or modes')
+local feather='SPELLCRAFT_ANGELIC_FEATHER'
+local carrier=ext..'angelic_feather/carrier.xml'
+local probe=cast({feather,'LIGHT_BULLET'})
+same(probe.paths,{carrier,deckpath..'light_bullet.xml'})
+same(probe.triggers,{'death'})
+assert(probe.mana==baseline[1].mana)
+local modified=cast({feather,'DAMAGE','LIGHT_BULLET'})
+same(modified.paths,{carrier,deckpath..'light_bullet.xml'})
+same(modified.triggers,{'death'})
+assert(modified.mana==baseline[3].mana)
+assert(modified.states[1].damage_projectile_add==baseline[3].states[1].damage_projectile_add)
+print('PASS feather native trigger construction and payload modifier state')
 -- Now inject archived fixtures in the same API context, only for regression tests.
 use_fixtures=true
 loaded[ext..'modes.lua']=nil

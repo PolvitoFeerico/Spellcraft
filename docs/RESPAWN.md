@@ -75,3 +75,7 @@ El autor proporciona tres PNG: Derrotado (calavera roja y texto), Rendición (az
 ## Validación de la etapa 4 — 2026-11-28
 
 El autor confirma «listo, funciona» tras la implementación abd37e73aef2485f2b69392d822457f49dad34dc y la entrega separada del ZIP de recursos gráficos. Se registra como confirmación funcional general en su instalación, no como validación exhaustiva de cada acción, efecto o dato del informe. Las cuatro etapas funcionales quedan completadas. Se conservan los límites técnicos documentados; los PNG todavía no se han publicado en Git, por lo que una copia nueva del repositorio requiere incorporar los recursos del ZIP para reproducir el aspecto completo. No se modifica código ni se ejecutan pruebas adicionales.
+
+### Publicación parcial de recursos
+
+Se incorporan black.png y flame.png con bytes idénticos al ZIP (SHA de blob Git verificado). Quedan pendientes defeated.png, surrender.png, resurrection.png, surrender_glow.png y resurrection_glow.png: el entorno local no dispone de conexión a GitHub y el conector exige el binario en base64 como texto, sin transferencia directa desde el sandbox. No se reduce ni sustituye el arte. No se modifica código ni se ejecutan pruebas.

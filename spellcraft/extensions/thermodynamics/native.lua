@@ -2,8 +2,8 @@
 -- install() is exclusively for mod initialization; attach() never patches.
 local M={}
 local U32=4294967296
-local DATA_SIZE,CODE_SIZE=0x201000,0x1000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V2\0"
+local DATA_SIZE,CODE_SIZE=0x301000,0x1000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V3\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -26,16 +26,16 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=(i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x600 then return nil end
+    if #body~=0x900 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x262,0x403,0x483,0x4c2,0x504,0x5a2}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x262,0x605,0x743,0x802,0x844,0x882}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3}) do if not set(o,0x11223346,storage+72) then return nil end end
-    for i,v in ipairs({0xbf8a6c,0xc0bb90,0xc07bcc,0xc096e0}) do if not set(0x2ac+(i-1)*7,0x33445500+i,base+v) then return nil end end
+    for i,v in ipairs({0xbf8a6c,0xc0bb90,0xc07bcc,0xc096e0}) do if not set(0x2cb+(i-1)*7,0x33445500+i,base+v) then return nil end end
     for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1a3,0x1e3}) do
         local s=sites[i]
         if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
@@ -143,18 +143,20 @@ local function open(allow_install)
         if not restore() then return nil,"patch protection restore failed" end
     end
     local code=storage+DATA_SIZE
-    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t)",code+0x400)
-    local poll=ffi.cast("int (__cdecl *)(void*)",code+0x480)
-    local cancel=ffi.cast("void (__cdecl *)(void)",code+0x4c0)
-    local reset=ffi.cast("void (__cdecl *)(void)",code+0x500)
-    local default_set=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t,uint32_t)",code+0x5a0)
+    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0x600)
+    local poll=ffi.cast("int (__cdecl *)(void*,int)",code+0x740)
+    local cancel=ffi.cast("void (__cdecl *)(void)",code+0x800)
+    local reset=ffi.cast("void (__cdecl *)(void)",code+0x840)
+    local default_set=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t,uint32_t)",code+0x880)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
-    local function request(op,x,y,value)
+    local function request(op,x,y,value,w,h,batch)
         if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
+        if not coordinate(w) or not coordinate(h) or w<1 or w>64 or h<1 or h>64
+            or x+w-1>2147483647 or y+h-1>2147483647 then return nil,"invalid rectangle" end
         if type(value)~="number" or value~=value or math.abs(value)==math.huge or value< -273.15 then return nil,"invalid temperature" end
         local bits=ffi.new("double[1]",value); local words=ffi.cast("uint32_t*",bits)
-        if submit(op,x,y,words[0],words[1])~=1 then return nil,"busy" end
+        if submit(op,x,y,words[0],words[1],w,h,batch)~=1 then return nil,"busy or rejected" end
         return true
     end
     -- Per-material defaults are implicit, not copied into every cell.
@@ -182,13 +184,30 @@ local function open(allow_install)
     end
     function provider.set_material_default(material,celsius) return configure_default(material,1,celsius) end
     function provider.clear_material_default(material) return configure_default(material,0,0) end
-    function provider.set(x,y,celsius) return request(1,x,y,celsius) end
-    function provider.get(x,y) return request(2,x,y,0) end
-    function provider.poll()
-        local result=ffi.new("double[1]"); local state=tonumber(poll(result))
-        if state==2 then return "ok",tonumber(result[0]) end
+    function provider.set(x,y,celsius) return request(1,x,y,celsius,1,1,0) end
+    function provider.get(x,y) return request(2,x,y,0,1,1,0) end
+    function provider.clear(x,y) return request(3,x,y,0,1,1,0) end
+    -- Bounds are inclusive at x,y, and exclusive at x+w,y+h.
+    function provider.set_rect(x,y,w,h,celsius) return request(1,x,y,celsius,w,h,1) end
+    function provider.clear_rect(x,y,w,h) return request(3,x,y,0,w,h,1) end
+    local function collect(finish)
+        local result=ffi.new("uint32_t[7]")
+        local state=tonumber(poll(result,finish and 1 or 0))
+        if state~=0 and result[2]==1 then
+            local stats={remaining=tonumber(result[3]),ok=tonumber(result[4]),
+                capacity=tonumber(result[5]),unsupported=tonumber(result[6])}
+            stats.visited=stats.ok+stats.capacity+stats.unsupported
+            return ({[1]="pending",[2]="complete",[6]="partial"})[state] or "invalid",stats
+        end
+        if state==2 then
+            local value=ffi.new("double[1]")
+            ffi.copy(value,result,8)
+            return "ok",tonumber(value[0])
+        end
         return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported"})[state] or "invalid"
     end
+    function provider.poll() return collect(false) end
+    function provider.finish_batch() return collect(true) end
     function provider.cancel() cancel() end
     function provider.reset() reset() end
     return provider

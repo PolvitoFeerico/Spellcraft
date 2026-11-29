@@ -611,3 +611,8 @@ Se implementa en spellcraft/extensions/thermodynamics/ el puente x86 de visita d
 ### EXT-003 / etapa 4 — perfiles térmicos de material (2026-11-29)
 
 El autor confirma funcionamiento general de Noita con 40337bd; no se acredita instalación efectiva ni comportamiento térmico. V2 añade temperatura implícita por material (1 MiB adicional), con precedencia de override individual y sin asignar memoria por píxel que solo comparte el perfil. Configuración explícita por ID o nombre; se limpia al iniciar mundo. Se mantienen los ocho detours. Se revisaron sus bytes y se ensambló el tramo adicional; bloque y límites documentados en docs/THERMODYNAMICS.md. Reiniciar Noita al actualizar. No hay perfiles predeterminados, efectos térmicos visibles ni cambios de material; etapa 4 sigue en curso.
+
+
+### EXT-003 / etapa 4 — lotes y gestión individual (2026-11-29)
+
+V3 mantiene los ocho detours; añade clear individual, set_rect/clear_rect hasta 64×64, bitmap de posiciones atendidas y contadores de progreso/cierre parcial. Se duplica capacidad teórica individual a 131072 registros con ocho vías por bucket, manteniendo 65535 perfiles de material utilizables y 3 MiB de tablas. Se recompiló todo el fuente x86, se comprobó PE y código de visita y se cotejaron los bytes antes de publicar. Sin efectos térmicos autónomos ni cambios de materia. Compatibilidad general solo confirmada por el autor para V1; V3 pendiente de validación. Detalles en docs/THERMODYNAMICS.md. Siguiente etapa de desarrollo: transferencia térmica, preservando límites de propiedad y concurrencia.

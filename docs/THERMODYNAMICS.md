@@ -1,6 +1,6 @@
 # EXT-003 — Termodinámica nativa
 
-Estado: etapa 1, identificación y reconocimiento estático completados el 2026-11-28. EXT-003 es identificador provisional; todavía no hay implementación de termodinámica.
+Estado: etapa 1 completada; etapa 2 en curso (reconstrucción parcial estática, 2026-11-28). EXT-003 es identificador provisional; todavía no hay implementación de termodinámica.
 
 ## Alcance y decisiones
 
@@ -46,8 +46,55 @@ Los dos últimos campos se leen en una ruta de propiedades de 32 bits; falta ide
 
 En 0x0072A110 se encuentra una rutina que hace referencia en 0x0072A11C a la cadena «Error ERROR ERROR! ReleaseCell hasn't been implemented for GridWorldThreaded». No se la utilizará como punto de liberación de celdas: su cuerpo observado no demuestra una implementación de esa operación. La presencia de GridWorldThreaded obliga a estudiar quién posee las celdas y cuándo se permite mutarlas.
 
-## Límites y próximo paso
+## Límites al cierre de etapa 1 (histórico)
 
 No se ha reconstruido el layout de celdas, su tamaño, el ciclo de vida ni la simulación de temperatura. No se ha demostrado un campo térmico persistente por píxel, un punto de fusión numérico, un API de conversión nativa apto para concurrencia ni compatibilidad con el guardado. Tampoco se ha inspeccionado el proceso del juego en ejecución. No se agregaron parches, hooks, DLLs, scripts ni cambios a init.lua.
 
 Etapa 2: localizar el inicio y llamadores de la rutina que contiene las cuatro lecturas, confirmar identidad de su objeto, tipos de campos y lectores de simulación; reconstruir RTTI/vtables de GridWorld y GridWorldThreaded, localizar representación de celdas, asignación, intercambio, movimiento y destrucción. Distinguir rutas de grid y Box2D. Solo tras identificar el ciclo de vida decidir entre almacenamiento nativo ampliado o almacenamiento lateral nativo por celda/chunk. Documentar evidencia reproducible, no offsets supuestos. No implementar cambios de estado hasta disponer de una vía de mutación compatible con el ciclo de simulación.
+
+
+## Etapa 2 — Reconstrucción parcial verificada (2026-11-28)
+
+Se utilizó la copia de noita.exe recuperada en etapa 1. SHA-256 verificado nuevamente con sha256sum, coincide exactamente. Se extrajeron TypeDescriptors MSVC, CompleteObjectLocators y jerarquías de clases (referencias absolutas de 32 bits en .rdata/.data), y se contrastaron con constructores, asignaciones y accesores desensamblados mediante objdump -d -Mintel. Todas las direcciones son VA preferidas de la compilación de referencia; no son hooks aprobados.
+
+### Clases de celdas y mundo
+
+Los cuatro CompleteObjectLocators tienen offset de subobjeto cero; la jerarquía RTTI de cada uno incluye su clase, ICellBurnable y finalmente ICell (namespace grid).
+
+| Clase | CompleteObjectLocator | Vtable primaria | Bytes de asignación observados | Evidencia de asignación y constructor |
+|---|---|---|---:|---|
+| CSolidCell | 0x01056108 | 0x00FF8A6C | 104 (0x68) | 0x71C017 push 0x68; 0x71C019 llama operator new; 0x71C037 llama constructor base; 0x71C044 instala vtable. |
+| CLiquidCell | 0x0106057C | 0x0100BB90 | 64 (0x40) | 0x70495D push 0x40; 0x704991 llama 0x70AE10. También admite memoria previamente suministrada en 0x704951. |
+| CGasCell | 0x01056C5C | 0x01007BCC | 60 (0x3C) | 0x7049CE push 0x3C; 0x7049FE llama 0x70A4A0. |
+| CFireCell | 0x0105EA18 | 0x010096E0 | 40 (0x28) | 0x70499F push 0x28; 0x7049C0 llama 0x709EF0. |
+
+ICell: vtable 0x00FEF78C; ICellBurnable: 0x00FF2040. GridWorld: COL 0x0105F818, vtable 0x010013BC. GridWorldThreaded: COL 0x01057F2C, vtable 0x01017B24. Ambos últimos derivan de IGridWorld (vtable 0x010249B4), con GridRandomUtility también presente en la jerarquía RTTI. Las asignaciones observadas no prueban que todas las rutas de memoria utilicen el mismo allocator o que admitan ampliación de tamaño.
+
+### Materiales y campos compartidos
+
+La rutina de lectura de propiedades empieza en 0x6FA4E0 (ESI recibe this en 0x6FA50E). Se localizaron candidatos a llamadas directas E8 en 0x91E37A y 0x980C64 por escaneo de rel32; queda confirmar contexto y nombre de los llamadores. La rutina de fábrica 0x7048C0 consulta el DWORD del material +0x38 y discrimina valores 1 (líquido), 2 (gas), 4 (fuego). En 0x704A43 y 0x71B2E8, el índice de material se multiplica por 0x290 y suma a la base de datos obtenida desde +0x18 del contenedor. Stride de registros observado: 656 bytes. Los RTTI incluyen CContainer<PBUCellData@grid@@> y CVarRefDummy<PBUCellData@grid@@>; es consistente con registros CellData, sin afirmar que todos sus campos estén identificados.
+
+El constructor base ICellBurnable en 0x70F450 se utiliza en las cuatro rutas de creación de la tabla. Campos observados:
+
+| Offset desde inicio de celda | Tipo observado | Evidencia |
+|---|---|---|
+| +0x00 | puntero 32 bits | constructor instala vtable; llamadas virtuales. |
+| +0x10 | byte, indicador de combustión | 0x70F5D0 lo devuelve; 0x70F7F0 lo limpia; 0x709F73 lo activa para fuego; 0x70FC18 lo limpia al agotarse el valor térmico. |
+| +0x11 | byte térmico asociado a combustión | inicializado a 50 como parte de WORD 0x3200 en 0x70F493; 0x70F4A0–0x70F4A6 copia el byte bajo de material+0x9C. Getter 0x4AC0E0; 0x70FBAA y 0x70FA0B lo extienden con signo. |
+| +0x14 | puntero 32 bits a registro de material | 0x70F499 almacena el argumento de constructor; vtable slot +0x30 (0x4AC0D0) lo devuelve en las cuatro clases. 0x70D229 actualiza el puntero para CSolidCell en una ruta que actualiza otros campos. |
+
+El campo +0x94 de la definición, autoignition_temperature, se usa en 0x6FE541–0x6FE552 para calcular material+0x98 = 100 - material+0x94. En 0x70F4DC se compara +0x98 con resto de división por 101 del generador pseudoaleatorio. No es evidencia de umbral de fusión en grados Celsius. El campo material+0x9C, temperature_of_fire, alimenta el byte térmico. En 0x70FC04–0x70FC18 se restablece el byte desde material o se decrementa según el resultado de una operación anterior y se apaga la combustión cuando no supera cero (comparación con signo). En 0x70FA0B–0x70FA11 se compara con un resto pseudoaleatorio. Existe estado térmico individual ligado a fuego, no se ha demostrado un campo termodinámico general para cualquier celda. No ampliar, reinterpretar ni sobrescribir este byte para EXT-003.
+
+### Cuadrícula, acceso y destrucción
+
+0x89C0D0 devuelve dirección de un slot de 32 bits. Separa coordenadas usando desplazamiento aritmético 9 y máscara 0x1FF: indexa una tabla de bloques desde +0x08, toma el primer puntero del bloque y devuelve base + 4 * ((y & 511) * 512 + (x & 511)). Esto confirma una ruta de acceso por bloques de 512 por 512, no una garantía de que sean las unidades de trabajo de los hilos. En ausencia de bloque devuelve dirección de un slot global puesto a cero (0x1223D20); no escribir en ese slot. 0x89C140 posee una variante análoga.
+
+GridWorld, ruta 0x71B310, llama a 0x89C0D0 con el subobjeto +0x500 y obtiene el puntero de celda; deriva a 0x71B480. En esta última, tras comprobar identidad de puntero y tipo, la ruta 0x71B4D5 limpia el slot, 0x71B4ED invoca slot virtual +0x9C y 0x71B4F9 llama al destructor virtual con argumento 1. Otras rutas añaden una referencia a un contenedor en GridWorld+0x5A4 (0x71B507) o delegan si tipo 3. Se demuestra que no basta con rastrear solo destrucción inmediata. Los destructores y operator delete están corroborados, por ejemplo CSolidCell 0x70D1F0–0x70D210, ICellBurnable 0x4AC090; los IAT 0xF07500 y 0xF07504 corresponden a operator new y delete respectivamente.
+
+La vtable GridWorldThreaded slot +0x44 apunta a 0x72A110 (ReleaseCell no implementado, ya documentado); otros slots, p. ej. +0x20 (0x72B170) y +0x3C (0x72B510), añaden registros de 16 bytes a contenedores diferentes (+0x49C y +0x4D8); aún falta demostrar significado, consumidor, barrera y propiedad de esos registros. No llamar directamente a estas rutinas ni asumir que la sincronización es segura.
+
+### Decisión de diseño provisional y pendientes
+
+Preservar tamaños/ABI originales en primera implementación. Preferir almacenamiento lateral nativo para temperaturas, con identidad y ciclo de vida verificados; no se decide todavía clave por puntero con generación frente a tabla por bloque. Una tabla solo por coordenadas perdería identidad al mover material si no se replica su movimiento; una tabla solo por puntero reutilizaría datos si no se cubren destrucción/reconstrucción. No añadir campos al objeto original antes de cerrar todas las asignaciones y copias.
+
+Etapa 2 permanece en curso: terminar la reconstrucción de movimiento/intercambio, cambios de material en el mismo objeto y por sustitución, consumo de operaciones diferidas, ciclo de vida completo y distinción entre grid/Box2D. Las barreras de ejecución se verificarán antes de instalar hooks (etapa 3). No se ejecutó el juego, no se modificó código funcional ni se añadieron pruebas/diagnósticos. No se han establecido aún temperaturas de azerita ni formato de almacenamiento definitivo.

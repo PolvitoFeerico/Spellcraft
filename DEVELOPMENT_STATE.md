@@ -4,7 +4,7 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-EXT-003 (identificador provisional): extensión nativa de termodinámica y estados de materia. Etapa 1 completada en su alcance de identificación y reconocimiento estático de la compilación de referencia. Etapa 2 pendiente: reconstrucción de estructuras de materiales y celdas. Ver docs/THERMODYNAMICS.md. No se ha instalado código térmico ni modificado el ejecutable.
+EXT-003 (identificador provisional): extensión nativa de termodinámica y estados de materia. Etapa 1 completada en su alcance de identificación y reconocimiento estático de la compilación de referencia. Etapa 2 en curso: RTTI, asignaciones de cuatro clases, campos de combustión, stride de material, acceso por bloques y una ruta de destrucción reconstruidos estáticamente. Falta cerrar intercambio/movimiento, destrucción diferida, cambios de material y sincronización multihilo. Ver docs/THERMODYNAMICS.md. No se ha instalado código térmico ni modificado el ejecutable.
 
 Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Los siete PNG requeridos están publicados y sus hashes Git coinciden con los del ZIP; la distribución de esta mecánica es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
@@ -59,7 +59,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Las cuatro etapas funcionales de muerte y reaparición están confirmadas por el autor. Distribución de recursos de muerte completada; no se requiere el ZIP separado. Nueva tarea autorizada: EXT-003. Continuar con etapa 2 según docs/THERMODYNAMICS.md, utilizando la compilación ya identificada. No se requieren cambios a reaparición.
+- Las cuatro etapas funcionales de muerte y reaparición están confirmadas por el autor. Distribución de recursos de muerte completada; no se requiere el ZIP separado. Nueva tarea autorizada: EXT-003. Completar etapa 2 según docs/THERMODYNAMICS.md, sin repetir los hallazgos verificados: seguir movimiento/intercambio, destrucción diferida, cambios de material y distinguir grid de cuerpos rígidos; después etapa 3. No se requieren cambios a reaparición.
 
 ## Referencias
 

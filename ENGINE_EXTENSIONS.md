@@ -636,3 +636,8 @@ V6 extiende el contacto horizontal explícito a celdas con perfiles implícitos.
 ### EXT-003 / etapa 5 — contactos verticales acotados (2026-11-29)
 
 V7 añade exchange_pair_vertical para dos celdas del mismo bloque y trabajo, usando la separación de filas de 2048 bytes comprobada en el ejecutable y la reserva conjunta de V6. Nuevo detour en 0x72A150 invalida muestras de ejecuciones anteriores del mismo worker. Nueve puntos con firmas verificadas estáticamente; se ensamblaron y cotejaron los tramos nuevos y el bloque compuesto. No se garantiza exclusión global ni estabilidad del material muestreado, no hay cruces de chunk ni difusión autónoma y no se ejecutó Noita. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 5 — perfiles físicos y contactos recurrentes (2026-11-29)
+
+Se incorpora configuration.lua y scheduler.lua, con perfiles de temperatura, conductividad y capacidad calorífica por celda, y programación circular de fuentes y pares explícitos a través de V7. Se encadena el planificador a OnWorldInitialized y OnWorldPostUpdate. Máximo 256 perfiles y 256 contactos, una solicitud propia en curso, plazo de espera acotado y sin recuperación acumulada de tiempo. Los materiales de los contactos son parámetros declarados, no filtros nativos; la configuración vacía no genera actividad térmica. Nueve detours y código máquina sin cambios. Sintaxis de módulos nuevos comprobada; sin ejecución en Noita. Continúa etapa 5, pendiente de descubrimiento de vecinos y validación de material real. Ver docs/THERMODYNAMICS.md.

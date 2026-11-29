@@ -159,9 +159,28 @@ local thermal_ok,thermal_provider=pcall(function()
     return dofile("mods/spellcraft/extensions/thermodynamics/native.lua").install()
 end)
 if thermal_ok and thermal_provider then
+    local thermal_scheduler
     local previous_thermal_world=OnWorldInitialized
     function OnWorldInitialized()
         if previous_thermal_world then previous_thermal_world() end
+        thermal_scheduler=nil
         thermal_provider.reset()
+        local ok,controller=pcall(function()
+            local config=dofile("mods/spellcraft/extensions/thermodynamics/configuration.lua")
+            local module=dofile("mods/spellcraft/extensions/thermodynamics/scheduler.lua")
+            local instance=module.new(thermal_provider,config)
+            if instance and instance.start() then return instance end
+        end)
+        if ok and controller then
+            thermal_scheduler=controller
+        else
+            -- Discard any partially registered defaults during initialization.
+            thermal_provider.reset()
+        end
+    end
+    local previous_thermal_post=OnWorldPostUpdate
+    function OnWorldPostUpdate()
+        if previous_thermal_post then previous_thermal_post() end
+        if thermal_scheduler then thermal_scheduler.update(GameGetFrameNum()) end
     end
 end

@@ -1,0 +1,12 @@
+-- EXT-003: explicitly configured physical profiles and recurring contacts.
+-- Keys in materials are exact Noita material names. Fields: temperature (C),
+-- conductivity (W/(m K)), heat_capacity (J/K per cell).
+-- contacts is a dense array of at most 256 entries. Common fields: x, y,
+-- seconds (contact duration, not wall time), interval_frames, timeout_frames (optional).
+-- Pair: kind="pair", axis="horizontal" or "vertical", material_a, material_b,
+-- area (m^2), distance (m). A is left/top; B is right/bottom.
+-- Source: kind="source", material, target (C), conductance (W/K),
+-- width and height (optional; each 1..64). Uses the named profile's capacity per cell.
+-- Material names declare the expected physical parameters, NOT a native material filter.
+-- Use only in regions with known contents. No automatic discovery or phase changes.
+return {materials={},contacts={}}

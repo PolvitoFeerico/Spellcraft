@@ -4,7 +4,7 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4: pantalla de muerte, informe y acciones implementados en Lua; recursos gráficos originales preparados en un ZIP separado (no publicados en Git por limitación de transferencia binaria). Pendiente integrar esos PNG en la carpeta instalable y validar jugando. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Los PNG siguen sin publicarse en Git; la distribución desde el repositorio no es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
@@ -13,7 +13,7 @@ Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirma
 3. Tras morir, regresar como alma al checkpoint o inicio; vuelo libre intangible, sin combate ni recogida, filtro etéreo blanco/azul, mano direccional que se reduce al acercarse al cadáver íntegro, E para resucitar.
 4. Pantalla Derrotado con Rendición (izquierda, fuego frío, finalizar partida actual y comenzar otra por menú nativo) y Resurrección (derecha, fuego cálido, cerrar y seguir como alma). Informe cerrable de causa, tipo, hechizo/proyectil y daño letal.
 
-Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 confirmada funcionalmente por el autor; etapa 4 implementada en código, recursos pendientes de incorporación al repositorio y validación manual. La recuperación de HP máximo continúa provisional.
+Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 confirmada funcionalmente por el autor; etapa 4 confirmada funcionalmente por el autor. Las cuatro etapas quedan cerradas en cuanto a funcionamiento general; publicación de recursos gráficos pendiente. La recuperación de HP máximo continúa provisional.
 
 ## Decisiones confirmadas
 
@@ -42,6 +42,8 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Validación y límites
 
+- Etapa 4: el autor confirma «listo, funciona» tras abd37e7 y la entrega del ZIP de recursos. Confirmación funcional general en su instalación, sin resultados individuales ni cobertura exhaustiva comunicados. Se mantienen los límites del informe y del reinicio nativo. Los PNG no están incorporados a Git.
+
 - Etapa 3 (bec08cb): captura del autor muestra acceso inválido en VA 0xB5176E, lectura de 0x130. Análisis estático de noita.exe aportado y SHA-256 coincidente: instrucción mov ecx,[eax+0x130] tras consulta de ControlsComponent habilitado (RTTI comprobado); al suspenderlo se obtiene NULL. Se conserva activo el componente y se bloquea la entrada mediante su campo enabled. No se modifica el ejecutable ni EXT-002. El autor confirma «funciona, podemos continuar» sobre 24a7d98. Confirmación funcional general; no se garantiza ausencia de otras dependencias nativas ni cobertura exhaustiva.
 
 - Etapa 2 original (4c2a298): el autor informa que no se guardó su checkpoint en la Montaña Sagrada. La causa exacta no se confirmó; se elimina la dependencia de la detección por bioma. El reemplazo fue confirmado funcionalmente por el autor en 61a6323; las capturas muestran el contador de texto superpuesto a las varitas. Se sustituye por iconos y se desplaza de GUI (7,32) a (23,48). El autor confirma el funcionamiento del ajuste gráfico publicado en 015b240 («funciona, podemos continuar»). No se garantiza protección ante eliminación explícita por scripts ni montaje exacto del HUD en toda resolución.
@@ -53,7 +55,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Etapa 4: incorporar los recursos gráficos del ZIP en spellcraft/mechanics/death_screen/assets/ y confirmar funcionamiento en Noita. No hay reinicio automático mediante API Lua pública; Rendición abre el fin de partida nativo. Ver límites del informe.
+- Las cuatro etapas funcionales de muerte y reaparición están confirmadas por el autor. Pendiente de distribución: publicar los PNG del ZIP en spellcraft/mechanics/death_screen/assets/ cuando sea posible. No hay otra tarea funcional autorizada; esperar instrucciones del autor.
 
 ## Referencias
 

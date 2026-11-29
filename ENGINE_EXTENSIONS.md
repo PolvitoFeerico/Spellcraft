@@ -711,3 +711,7 @@ Con in_place_gas_conversion habilitado, un contacto puede preparar cambio gas→
 ### EXT-003 / etapa 6 — carga y sustitución por conducción V19 (2026-11-29)
 
 V19 limita Q para cargar exactamente una transición de calor latente positivo líquido↔gas en un par individual, publicando Q/−Q antes de pedir reemplazo V15 sin excedente. Un fallo previo a inserción conserva el intercambio publicado y devuelve phase_charged; reintento elegible de carga completa no vuelve a transferir energía. Sin sustituciones de lotes regionales ni cuerpos rígidos. Opciones desactivadas; trece detours intactos. Parche incremental ensamblado y cotejado, no recompilación independiente del conjunto completo ni ejecución en Noita. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / etapa 6 — investigación previa V20 de cuerpos rígidos (2026-11-29)
+
+Consumidor de retirada +0x59C identificado en 0x71D020 y ruta de exclusión/reconstrucción 0x71E120→0x71D230. El consumidor precede al detour V19; desaparición de slot no demuestra actualización de cuerpo. Creación sólida vía 0x71B140 devuelve cero incluso tras invocar fábrica. Se documentan ABI, referencias, procedimiento reproducible y límites en docs/THERMODYNAMICS.md. Sin cambios funcionales; V19 continúa siendo el código vigente. Noita sin ejecutar.

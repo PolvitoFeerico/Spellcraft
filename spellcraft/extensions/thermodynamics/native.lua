@@ -1,0 +1,172 @@
+-- EXT-003: native cell-local thermal storage for the recorded Windows x86 build.
+-- install() is exclusively for mod initialization; attach() never patches.
+local M={}
+local U32=4294967296
+local DATA_SIZE,CODE_SIZE=0x101000,0x1000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V1\0"
+local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
+local function u32(n)
+    n=n%U32
+    return string.char(n%256,math.floor(n/256)%256,math.floor(n/65536)%256,math.floor(n/16777216)%256)
+end
+local function get32(s,o) local a,b,c,d=s:byte(o+1,o+4); return a+b*256+c*65536+d*16777216 end
+local original_life=hex"55 8b ec f6 45 08 01"
+local original_visit=hex"8b 06 8b ce ff 44 24 2c"
+local sites={
+    {rva=0x30f450,original=hex"55 8b ec 6a ff",after=function(base) return hex"68"..u32(base+0xa434f8)..hex"64 a1 00 00 00 00" end},
+    {rva=0x30d1f0,original=original_life},
+    {rva=0x30af20,original=hex"55 8b ec 56 8b f1",after=function() return hex"e8 55 00 00 00 f6 45 08 01" end},
+    {rva=0x30a570,original=original_life},
+    {rva=0x309f90,original=original_life},
+    {rva=0xac090,original=original_life},
+    {rva=0x32a5d7,original=original_visit,before=hex"ff 74 24 34",after=function() return hex"57 ff 74 24 38 ff 74 24 44 ff 50 54" end},
+    {rva=0x32a691,original=original_visit,before=hex"ff 74 24 34",after=function() return hex"57 ff 74 24 38 ff 74 24 44 ff 50 54" end},
+}
+local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..hex"74 0a" end
+for i=1,#sites do local s=sites[i]; s.slot=(i-1)*0x40; s.after=s.after or life_after end
+local function build(base,storage)
+    local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
+    if #body~=0x540 then return nil end
+    local map={}
+    local function set(o,marker,value)
+        if get32(body,o)~=marker then return false end
+        map[o]=u32(value); return true
+    end
+    for _,o in ipairs({0x22f,0x262,0x403,0x483,0x4c2,0x504}) do if not set(o,0x11223344,storage) then return nil end end
+    for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
+    for _,o in ipairs({0x183,0x1c3}) do if not set(o,0x11223346,storage+72) then return nil end end
+    for i,v in ipairs({0xbf8a6c,0xc0bb90,0xc07bcc,0xc096e0}) do if not set(0x2ac+(i-1)*7,0x33445500+i,base+v) then return nil end end
+    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1a3,0x1e3}) do
+        local s=sites[i]
+        if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
+    end
+    local out={}; local p=0
+    while p<#body do
+        if map[p] then out[#out+1]=map[p]; p=p+4 else out[#out+1]=body:sub(p+1,p+1); p=p+1 end
+    end
+    return table.concat(out)
+end
+local function patch(base,storage,s)
+    return "\233"..u32(storage+DATA_SIZE+s.slot-(base+s.rva+5))..string.rep("\144",#s.original-5)
+end
+local function open(allow_install)
+    local ffi=require("ffi")
+    if ffi.arch~="x86" or ffi.os~="Windows" then return nil,"unsupported platform" end
+    ffi.cdef[[
+        void* __stdcall GetModuleHandleA(const char*);
+        void* __stdcall GetCurrentProcess(void);
+        void* __stdcall VirtualAlloc(void*, size_t, uint32_t, uint32_t);
+        int __stdcall VirtualFree(void*, size_t, uint32_t);
+        int __stdcall VirtualProtect(void*, size_t, uint32_t, uint32_t*);
+        int __stdcall FlushInstructionCache(void*, const void*, size_t);
+        int __stdcall ReadProcessMemory(void*, const void*, void*, size_t, size_t*);
+    ]]
+    local k=ffi.load("kernel32")
+    local module,process=k.GetModuleHandleA(nil),k.GetCurrentProcess()
+    if module==nil then return nil,"module unavailable" end
+    local base=tonumber(ffi.cast("uintptr_t",module))
+    local function ptr(addr) return ffi.cast("uint8_t*",addr) end
+    local function read(addr,n)
+        local buf,count=ffi.new("uint8_t[?]",n),ffi.new("size_t[1]")
+        if k.ReadProcessMemory(process,ptr(addr),buf,n,count)==0 or tonumber(count[0])~=n then return nil end
+        return ffi.string(buf,n)
+    end
+    local dos=read(base,64)
+    if not dos or dos:sub(1,2)~="MZ" or get32(dos,0x3c)~=0x130 then return nil,"unknown PE" end
+    local pe=read(base+0x130,0x60)
+    if not pe or pe:sub(1,6)~=hex"50 45 00 00 4c 01" or get32(pe,8)~=0x6794ee3c
+        or get32(pe,40)~=0x9fd290 or get32(pe,80)~=0xee9000 then return nil,"unknown build" end
+    local storage,original_count=nil,0
+    for _,s in ipairs(sites) do
+        local addr=base+s.rva
+        local after=s.after(base)
+        if (s.before and read(addr-#s.before,#s.before)~=s.before) or read(addr+#s.original,#after)~=after then return nil,"site context mismatch" end
+        local now=read(addr,#s.original)
+        if not now then return nil,"unreadable site" end
+        if now==s.original then original_count=original_count+1
+        else
+            if now:byte(1)~=0xe9 then return nil,"unknown patch" end
+            local candidate=(addr+5+get32(now,1))%U32-DATA_SIZE-s.slot
+            if candidate<=0 or candidate%0x1000~=0 or (storage and candidate~=storage) then return nil,"unknown jump" end
+            storage=candidate
+            if now~=patch(base,storage,s) then return nil,"unknown patch padding" end
+        end
+    end
+    if storage then
+        if original_count~=0 or read(storage,#MAGIC)~=MAGIC then return nil,"partial or foreign installation" end
+        local body=build(base,storage)
+        if not body or read(storage+DATA_SIZE,#body)~=body then return nil,"native code mismatch" end
+    else
+        if not allow_install then return nil,"not installed" end
+        local allocation=k.VirtualAlloc(nil,DATA_SIZE+CODE_SIZE,0x3000,0x04)
+        if allocation==nil then return nil,"allocation failed" end
+        storage=tonumber(ffi.cast("uintptr_t",allocation))
+        local body=build(base,storage)
+        if not body then k.VirtualFree(allocation,0,0x8000); return nil,"native code invalid" end
+        local code=storage+DATA_SIZE
+        ffi.copy(ptr(storage),MAGIC,#MAGIC); ffi.copy(ptr(code),body,#body)
+        local old=ffi.new("uint32_t[1]")
+        if k.VirtualProtect(ptr(code),CODE_SIZE,0x20,old)==0 or k.FlushInstructionCache(process,ptr(code),CODE_SIZE)==0 then
+            k.VirtualFree(allocation,0,0x8000); return nil,"native code protection failed"
+        end
+        local pages,seen={},{}
+        local function restore()
+            local ok=true
+            for i=#pages,1,-1 do local p=pages[i]; if k.VirtualProtect(ptr(p.addr),0x1000,p.old,old)==0 then ok=false end end
+            return ok
+        end
+        -- All pages must be writable before publishing any detour.
+        for _,s in ipairs(sites) do
+            local addr=base+s.rva; local page=addr-addr%0x1000
+            if not seen[page] then
+                if k.VirtualProtect(ptr(page),0x1000,0x40,old)==0 then restore(); k.VirtualFree(allocation,0,0x8000); return nil,"patch page unavailable" end
+                pages[#pages+1]={addr=page,old=tonumber(old[0])}; seen[page]=true
+            end
+        end
+        for _,s in ipairs(sites) do
+            if read(base+s.rva,#s.original)~=s.original then restore(); k.VirtualFree(allocation,0,0x8000); return nil,"site changed before install" end
+        end
+        for _,s in ipairs(sites) do ffi.copy(ptr(base+s.rva),patch(base,storage,s),#s.original) end
+        local ok=true
+        for _,s in ipairs(sites) do if read(base+s.rva,#s.original)~=patch(base,storage,s) then ok=false end end
+        for _,p in ipairs(pages) do if k.FlushInstructionCache(process,ptr(p.addr),0x1000)==0 then ok=false end end
+        if not ok then
+            for _,s in ipairs(sites) do ffi.copy(ptr(base+s.rva),s.original,#s.original) end
+            local rolled_back=true
+            for _,s in ipairs(sites) do if read(base+s.rva,#s.original)~=s.original then rolled_back=false end end
+            for _,p in ipairs(pages) do if k.FlushInstructionCache(process,ptr(p.addr),0x1000)==0 then rolled_back=false end end
+            restore()
+            if rolled_back then k.VirtualFree(allocation,0,0x8000) end
+            return nil,"patch publication failed"
+        end
+        -- Never free memory reachable from a published native jump.
+        if not restore() then return nil,"patch protection restore failed" end
+    end
+    local code=storage+DATA_SIZE
+    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t)",code+0x400)
+    local poll=ffi.cast("int (__cdecl *)(void*)",code+0x480)
+    local cancel=ffi.cast("void (__cdecl *)(void)",code+0x4c0)
+    local reset=ffi.cast("void (__cdecl *)(void)",code+0x500)
+    local provider={}
+    local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
+    local function request(op,x,y,value)
+        if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
+        if type(value)~="number" or value~=value or math.abs(value)==math.huge or value< -273.15 then return nil,"invalid temperature" end
+        local bits=ffi.new("double[1]",value); local words=ffi.cast("uint32_t*",bits)
+        if submit(op,x,y,words[0],words[1])~=1 then return nil,"busy" end
+        return true
+    end
+    function provider.set(x,y,celsius) return request(1,x,y,celsius) end
+    function provider.get(x,y) return request(2,x,y,0) end
+    function provider.poll()
+        local result=ffi.new("double[1]"); local state=tonumber(poll(result))
+        if state==2 then return "ok",tonumber(result[0]) end
+        return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported"})[state] or "invalid"
+    end
+    function provider.cancel() cancel() end
+    function provider.reset() reset() end
+    return provider
+end
+function M.install() return open(true) end
+function M.attach() return open(false) end
+return M

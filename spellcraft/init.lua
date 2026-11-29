@@ -151,3 +151,17 @@ function OnWorldPostUpdate()
     spirit_hud.draw(modal)
     death_screen.draw(respawn.surrender)
 end
+
+
+-- EXT-003: native thermal storage; no default heat sources or material changes.
+-- A conflicting or unsupported executable leaves existing mechanics intact.
+local thermal_ok,thermal_provider=pcall(function()
+    return dofile("mods/spellcraft/extensions/thermodynamics/native.lua").install()
+end)
+if thermal_ok and thermal_provider then
+    local previous_thermal_world=OnWorldInitialized
+    function OnWorldInitialized()
+        if previous_thermal_world then previous_thermal_world() end
+        thermal_provider.reset()
+    end
+end

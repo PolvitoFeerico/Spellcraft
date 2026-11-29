@@ -601,3 +601,8 @@ Se confirma que 0x726340 (que contiene 0x728457) es llamado por GridWorld en 0x7
 ### EXT-003 / etapa 3 — desvinculación y vida de celdas (2026-11-29)
 
 Se verifica de nuevo el SHA-256 de noita.exe. En la ruta 0x740E70 el bloque se retira del índice activo mediante 0x89C3F0 (llamada 0x741959) antes de entregar su puntero a 0x740250 (0x741AB8), que programa o ejecuta destrucción. Se identifican las cuatro referencias directas al constructor ICellBurnable 0x70F450 y los cuatro destructores virtuales, incluido el tratamiento adicional de líquidos. La fase 0x71A7C4 continúa como candidata acotada. Se propone primera entrega funcional conjunta de fase y almacenamiento de temperatura, sin mutar la cuadrícula ni introducir diagnóstico. Falta cerrar cobertura de vida y concurrencia y no existe hook instalado. Detalles y límites en docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapas 3–4 — primer puente funcional acotado (2026-11-29)
+
+Se implementa en spellcraft/extensions/thermodynamics/ el puente x86 de visita de celda y registro lateral double Celsius, integrado en init.lua. Ocho puntos comprobados estáticamente en el ejecutable exacto (constructor, cinco destructores, dos rutas de actualización). Se evita la intervención global 0x71A7C4: las solicitudes internas solo se resuelven al visitar una celda ordinaria, con memoria lateral protegida por lock nativo. Se ensambló el código y comprobó el bloque y los contextos. Sin mutación de materiales, sin fuente de calor o transferencia ni persistencia. Pendiente validación del autor, rendimiento y cobertura exhaustiva. Contrato interno y límites en docs/THERMODYNAMICS.md.

@@ -519,104 +519,7 @@ pair_find_done:
  ret
 .org 0x940
 pair_visit:
- mov ebp,0x11223344
- cmp dword ptr [ebp+72],1
- jne pair_done
- cmp edx,[ebp+84]
- jne pair_done
- mov ebx,eax
- mov esi,ecx
- sub ecx,[ebp+80]
- cmp ecx,1
- ja pair_done
- call acquire
- cmp dword ptr [ebp+72],1
- jne pair_release
- cmp dword ptr [ebp+76],5
- jne pair_release
- cmp edx,[ebp+84]
- jne pair_release
- sub esi,[ebp+80]
- cmp esi,1
- ja pair_release
- # Same native row and same loaded slot as the current visit.
- mov eax,[esp+8]
- sub eax,[esp+4]
- cmp [eax],ebx
- jne pair_release
- push eax
- # Only inspect the current visited object, never a retained object pointer.
- mov eax,[ebx]
- cmp eax,0x33445501
- je pair_type
- cmp eax,0x33445502
- je pair_type
- cmp eax,0x33445503
- je pair_type
- cmp eax,0x33445504
- jne pair_unsupported
-pair_type:
- mov eax,ebx
- call pair_find
- test edx,edx
- jz pair_unset
- cmp dword ptr [ebp+152],0
- je pair_sample
- cmp [ebp+160],edi
- jne pair_sample
- cmp [ebp+164],esi
- je pair_sample
- cmp [ebp+152],ebx
- je pair_sample
- # The preceding slot must be the opposite coordinate in this row.
- mov eax,[esp]
- sub eax,[esp+8]
- cmp eax,[ebp+156]
- jne pair_sample
- mov ecx,[ebp+152]
- cmp [eax],ecx
- jne pair_sample
- # First object is not dereferenced. Its side record must still exist.
- push edx
- mov eax,ecx
- call pair_find
- pop eax
- test edx,edx
- jz pair_sample
- test esi,esi
- jnz pair_current_right
- mov esi,eax
- mov edi,edx
- jmp pair_commit
-pair_current_right:
- mov esi,edx
- mov edi,eax
-pair_commit:
- add esp,4
- call pair_compute
- mov [ebp+72],eax
- mov dword ptr [ebp+152],0
- jmp pair_release
-pair_sample:
- mov [ebp+152],ebx
- pop eax
- mov [ebp+156],eax
- mov [ebp+160],edi
- mov [ebp+164],esi
- jmp pair_release
-pair_unsupported:
- mov eax,5
- jmp pair_fail
-pair_unset:
- mov eax,3
-pair_fail:
- add esp,4
- mov [ebp+72],eax
- mov dword ptr [ebp+152],0
-pair_release:
- call release
-pair_done:
- ret
+ jmp pair_v6
 .org 0xb00
 # ESI and EDI point to two distinct existing side records. Lock held.
 # Return 2 on joint success, 7 on numeric failure. Never partially write.
@@ -718,3 +621,218 @@ pair_submit_done:
  pop ebp
  ret
 .org 0xd40
+# V6: two sampled temperatures, two reserved destinations, one commit.
+# Sample profile pointer +184 (zero for override), temperature bits +188/+192.
+# Scratch +0x400/+0x410 (identity, source record, result double),
+# destinations +0x420/+0x424; current source/profile +0x428/+0x42c.
+pair_v6:
+ mov ebp,0x11223344
+ cmp dword ptr [ebp+72],1
+ jne v6_done
+ cmp edx,[ebp+84]
+ jne v6_done
+ mov ebx,eax
+ mov esi,ecx
+ sub ecx,[ebp+80]
+ cmp ecx,1
+ ja v6_done
+ call acquire
+ cmp dword ptr [ebp+72],1
+ jne v6_release
+ cmp dword ptr [ebp+76],5
+ jne v6_release
+ cmp edx,[ebp+84]
+ jne v6_release
+ sub esi,[ebp+80]
+ cmp esi,1
+ ja v6_release
+ mov eax,[esp+8]
+ sub eax,[esp+4]
+ cmp [eax],ebx
+ jne v6_release
+ push eax
+ mov eax,[ebx]
+ cmp eax,0x33445501
+ je v6_type
+ cmp eax,0x33445502
+ je v6_type
+ cmp eax,0x33445503
+ je v6_type
+ cmp eax,0x33445504
+ jne v6_unsupported
+v6_type:
+ mov eax,ebx
+ call pair_find
+ xor ecx,ecx
+ test edx,edx
+ jnz v6_source
+ call profile
+ test edx,edx
+ jz v6_unset
+ mov ecx,edx
+v6_source:
+ mov [ebp+0x428],edx
+ mov [ebp+0x42c],ecx
+ cmp dword ptr [ebp+152],0
+ je v6_sample
+ cmp [ebp+160],edi
+ jne v6_sample
+ cmp [ebp+164],esi
+ je v6_sample
+ cmp [ebp+152],ebx
+ je v6_sample
+ mov eax,[esp]
+ sub eax,[esp+8]
+ cmp eax,[ebp+156]
+ jne v6_sample
+ mov ecx,[ebp+152]
+ cmp [eax],ecx
+ jne v6_sample
+ # Revalidate the first sample without dereferencing the retained cell.
+ mov eax,ecx
+ call pair_find
+ cmp dword ptr [ebp+184],0
+ je v6_first_override
+ test edx,edx
+ jnz v6_sample
+ mov edx,[ebp+184]
+ cmp dword ptr [edx],1
+ jne v6_sample
+ jmp v6_first_value
+v6_first_override:
+ test edx,edx
+ jz v6_sample
+v6_first_value:
+ mov eax,[edx+8]
+ cmp eax,[ebp+188]
+ jne v6_sample
+ mov eax,[edx+12]
+ cmp eax,[ebp+192]
+ jne v6_sample
+ # Copy both sources to private scratch records ordered left/right.
+ mov ecx,esi
+ shl ecx,4
+ lea edi,[ebp+ecx+0x400]
+ mov [edi],ebx
+ mov eax,[ebp+0x428]
+ mov [edi+4],eax
+ mov ecx,[eax+8]
+ mov [edi+8],ecx
+ mov ecx,[eax+12]
+ mov [edi+12],ecx
+ xor esi,1
+ shl esi,4
+ lea edi,[ebp+esi+0x400]
+ mov eax,[ebp+152]
+ mov [edi],eax
+ mov [edi+4],edx
+ mov eax,[edx+8]
+ mov [edi+8],eax
+ mov eax,[edx+12]
+ mov [edi+12],eax
+ lea esi,[ebp+0x400]
+ lea edi,[ebp+0x410]
+ call pair_compute
+ cmp eax,2
+ jne v6_fail
+ # Reserve without writing any real record. Sentinel 1 means unchanged.
+ xor edi,edi
+ call v6_reserve
+ test eax,eax
+ jz v6_full
+ mov [ebp+0x420],eax
+ mov edi,eax
+ lea esi,[ebp+0x410]
+ call v6_reserve
+ test eax,eax
+ jz v6_full
+ mov [ebp+0x424],eax
+ # Both destinations now known and disjoint; commit while still locked.
+ lea esi,[ebp+0x400]
+ mov edx,[ebp+0x420]
+ call v6_write
+ lea esi,[ebp+0x410]
+ mov edx,[ebp+0x424]
+ call v6_write
+ mov eax,2
+ jmp v6_fail
+v6_sample:
+ mov [ebp+152],ebx
+ pop eax
+ mov [ebp+156],eax
+ mov [ebp+160],edi
+ mov [ebp+164],esi
+ mov eax,[ebp+0x42c]
+ mov [ebp+184],eax
+ mov edx,[ebp+0x428]
+ mov eax,[edx+8]
+ mov [ebp+188],eax
+ mov eax,[edx+12]
+ mov [ebp+192],eax
+ jmp v6_release
+v6_full:
+ mov eax,4
+ jmp v6_fail
+v6_unsupported:
+ mov eax,5
+ jmp v6_fail
+v6_unset:
+ mov eax,3
+v6_fail:
+ add esp,4
+ mov [ebp+72],eax
+ mov dword ptr [ebp+152],0
+v6_release:
+ call release
+v6_done:
+ ret
+# ESI scratch, EDI excluded slot; EAX=destination, 1 unchanged, 0 full.
+# Does not mutate the table. Preserves ESI/EDI/EBP/EBX.
+v6_reserve:
+ mov edx,[esi+4]
+ mov eax,[esi+8]
+ cmp eax,[edx+8]
+ jne v6_changed
+ mov eax,[esi+12]
+ cmp eax,[edx+12]
+ jne v6_changed
+ mov eax,1
+ ret
+v6_changed:
+ push ebx
+ mov ebx,[esi]
+ mov eax,ebx
+ call bucket
+ xor eax,eax
+ mov ecx,8
+v6_search:
+ cmp [edx],ebx
+ je v6_found
+ cmp dword ptr [edx],0
+ jne v6_next
+ cmp edx,edi
+ je v6_next
+ test eax,eax
+ cmovz eax,edx
+v6_next:
+ add edx,16
+ loop v6_search
+ pop ebx
+ ret
+v6_found:
+ mov eax,edx
+ pop ebx
+ ret
+# ESI scratch, EDX reserved destination. Skip unchanged result.
+v6_write:
+ cmp edx,1
+ je v6_write_done
+ mov eax,[esi+8]
+ mov [edx+8],eax
+ mov eax,[esi+12]
+ mov [edx+12],eax
+ mov eax,[esi]
+ mov [edx],eax
+v6_write_done:
+ ret
+.org 0x1100

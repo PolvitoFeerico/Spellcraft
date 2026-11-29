@@ -626,3 +626,8 @@ V4 añade operación nativa de relajación hacia una fuente fija por celda o lot
 ### EXT-003 / etapa 5 — contacto horizontal explícito (2026-11-29)
 
 V5 añade intercambio conjunto de dos registros térmicos individuales de celdas horizontales visitadas por el mismo worker; verifica slots e identidades, invalida candidato en construcción/destrucción y no desreferencia el primer objeto retenido. Conserva ocho detours y reutiliza el lock; el cálculo conserva energía en aritmética exacta. No se garantiza exclusión global ni difusión autónoma; no cubre verticales, cruces de chunk, perfiles sin override ni Box2D. Se ensambló y revisó el bloque completo y verificó sintaxis del módulo matemático. Sin ejecución de Noita ni validación específica V5. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 5 — reserva conjunta de temperaturas implícitas (2026-11-29)
+
+V6 extiende el contacto horizontal explícito a celdas con perfiles implícitos. Calcula ambos resultados en registros temporales, reserva destinos disjuntos sin escribir y aplica cambios bajo un único lock o devuelve capacity sin alterar temperaturas. No ocupa un registro si su valor no cambia. Mantiene los ocho detours y las limitaciones de contacto muestreado; no garantiza que el material de la primera muestra permanezca sin cambios. No se introducen contactos verticales ni difusión automática. Se ensambló el tramo nuevo y se verificó su composición con el bloque V5 y los marcadores. Sin validación en juego. Detalles en docs/THERMODYNAMICS.md.

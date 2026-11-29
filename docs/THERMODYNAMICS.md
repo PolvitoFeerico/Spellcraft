@@ -1,6 +1,6 @@
 # EXT-003 — Termodinámica nativa
 
-Estado: etapas 1/2 completadas en reconocimiento básico; etapas 3/4/5 con base funcional acotada. Compatibilidad general confirmada de V1 y V9 con activación regional, no mediciones térmicas. Etapa 6 en curso: V14 añade elegibilidad previa líquido↔gas y conserva gas→gas opcional; sin sustitución entre clases.
+Estado: etapas 1/2 completadas en reconocimiento básico; etapas 3/4/5 con base funcional acotada. Compatibilidad general confirmada de V1, V9 con activación regional y V14 (incluida prueba de estrés del autor), no mediciones térmicas. Etapa 6 en curso: V14 añade elegibilidad previa líquido↔gas y conserva gas→gas opcional; sin sustitución entre clases.
 
 ## Alcance y decisiones
 
@@ -578,3 +578,10 @@ En el coordinador 0x726340, las llamadas 0x728433 a 0x72A8F0 preceden al bucle d
 ### Verificación
 
 Se ensambló un parche incremental de los saltos en 0x2200, puerta en 0x2600 y entrada en 0x2800 con GNU as --32, ld -m elf_i386 -Ttext=0 y objcopy. objdump -r no muestra relocaciones pendientes; se inspeccionaron ramas y ABI. Parche de 10304 bytes con padding SHA-256 b320c5a004cac0ab7fef3048b5d9581661b322fdd85efab177327e61a7f22bdb, FNV-1a 87f28aa7. Se cotejó el bloque V13 FNV cd39a75d y se verificó la composición V14 (FNV b5e9c823) y los marcadores, incluidos 0x262D,0x2634,0x268A,0x26A4. Datos y reserva de código 12 KiB intactos, doce detours existentes sin cambios. No se recompiló de forma independiente el fuente combinado V13/V14 ni se comprobó el instalador Lua completo con intérprete. No se ejecutó Noita. No se añade infraestructura de pruebas, sondas ni diagnósticos. El cambio entre clases sigue pendiente.
+
+
+### Validación manual comunicada por el autor — V14 (2026-11-29)
+
+Sobre la entrega 922f653, el autor confirma que todo funciona como debería y marca las ocho comprobaciones de compatibilidad de la lista: partida nueva, agua/lava, combustión, explosiones, desplazamiento entre biomas, muerte/resurrección, guardado/carga y ausencia de pérdidas apreciables de rendimiento. Comunica además dos observaciones: una bola de fuego pequeña prende madera sin tocarla (según su comparación, en el juego base requería colisión o un hilo de fuego), y una bola de fuego grande enciende material combustible en un arco mayor. En una prueba de estrés extrema lanzó unas siete veces un hechizo que genera gran cantidad de lava y no percibió pérdida de rendimiento. Se registran como observaciones del autor, no mediciones instrumentadas ni comparación controlada.
+
+La configuración publicada en 922f653 mantiene materials={}, contacts={}, automatic.enabled=false, phase_transitions={} e in_place_gas_conversion=false. No se ha confirmado que se modificara localmente, que los detours se instalaran efectivamente o que existieran solicitudes térmicas activas durante la prueba. Por tanto, la ignición observada no se atribuye causalmente a EXT-003 y la prueba de estrés confirma compatibilidad/rendimiento percibido de la instalación bajo esa carga, no rendimiento medido de conducción/latencia con perfiles activos. No quedan acreditados por esta prueba los valores de temperatura por celda, conservación de energía, calor latente, conversiones gas→gas ni elegibilidad líquido↔gas. No se declaran cerradas las etapas térmicas pendientes ni se cambia código o configuración. Se conserva el próximo paso de transacción entre líquido y gas.

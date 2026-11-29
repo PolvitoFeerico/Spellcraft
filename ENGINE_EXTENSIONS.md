@@ -715,3 +715,7 @@ V19 limita Q para cargar exactamente una transición de calor latente positivo l
 ### EXT-003 / etapa 6 — investigación previa V20 de cuerpos rígidos (2026-11-29)
 
 Consumidor de retirada +0x59C identificado en 0x71D020 y ruta de exclusión/reconstrucción 0x71E120→0x71D230. El consumidor precede al detour V19; desaparición de slot no demuestra actualización de cuerpo. Creación sólida vía 0x71B140 devuelve cero incluso tras invocar fábrica. Se documentan ABI, referencias, procedimiento reproducible y límites en docs/THERMODYNAMICS.md. Sin cambios funcionales; V19 continúa siendo el código vigente. Noita sin ejecutar.
+
+### EXT-003 / etapa 6 — investigación V20, ciclo de vida y estado térmico (2026-11-29)
+
+Se identifica destrucción ordinaria de excluidos en 0x71DFD8, reasociación de instancias en 0x71DDBD y rama de destrucción/recreación por matriz de IDs en 0x71DBAB. El hook existente de destructor invalida registros por identidad; una sustitución debe conservar el estado independientemente del puntero liberado. 0x71BD10/0x71BDB0 retorna cuerpo, no celda. Se documentan ABI, evidencia, comandos y restricciones en docs/THERMODYNAMICS.md; sin cambios funcionales ni ejecución en Noita. V19 vigente.

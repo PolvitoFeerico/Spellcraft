@@ -621,3 +621,8 @@ V3 mantiene los ocho detours; añade clear individual, set_rect/clear_rect hasta
 ### EXT-003 / etapa 5 — intercambio con fuente fija (2026-11-29)
 
 V4 añade operación nativa de relajación hacia una fuente fija por celda o lote, con G, C e intervalo explícitos, preservando los ocho detours y las tablas existentes. physics.lua calcula fracción térmica, conductancia de interfaz y conducción conservativa de un par como cálculo aislado; aún no conecta pares a la cuadrícula. Se recompila el fuente x86, se revisan contextos/relocaciones y se verifica sintaxis del módulo matemático. No se ejecuta Noita ni se configuran fuentes automáticas o cambios de estado. Etapa 5 en curso; condiciones y límites en docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 5 — contacto horizontal explícito (2026-11-29)
+
+V5 añade intercambio conjunto de dos registros térmicos individuales de celdas horizontales visitadas por el mismo worker; verifica slots e identidades, invalida candidato en construcción/destrucción y no desreferencia el primer objeto retenido. Conserva ocho detours y reutiliza el lock; el cálculo conserva energía en aritmética exacta. No se garantiza exclusión global ni difusión autónoma; no cubre verticales, cruces de chunk, perfiles sin override ni Box2D. Se ensambló y revisó el bloque completo y verificó sintaxis del módulo matemático. Sin ejecución de Noita ni validación específica V5. Ver docs/THERMODYNAMICS.md.

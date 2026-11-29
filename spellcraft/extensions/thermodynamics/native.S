@@ -6,7 +6,8 @@
 # Header: lock +64, active +68, state +72, op +76, x/y +80/+84,
 # source/value +88/+92, width/height +96/+100, remaining +104, ok +108,
 # capacity +112, unsupported +116, batch +120, unset +124, numeric +128,
-# fraction double +136, visited bitmap +256. Overrides +0x1000; profiles +0x201000.
+# fraction double +136, pair result B +144, candidate pointer/slot/worker/index +152..164,
+# pair fractions +168/+176, visited bitmap +256. Overrides +0x1000; profiles +0x201000.
 .macro life offset, continuation, kind
 .org \offset
  pushfd
@@ -37,7 +38,7 @@ life 0x080,0x55667703,2
 life 0x0c0,0x55667704,1
 life 0x100,0x55667705,1
 life 0x140,0x55667706,1
-.macro visit_hook offset, continuation
+.macro visit_hook offset, continuation, direction
 .org \offset
  pushfd
  cmp dword ptr [0x11223346],1
@@ -46,7 +47,10 @@ life 0x140,0x55667706,1
  mov eax,esi
  mov ecx,ebx
  mov edx,[esp+0x4c]
- call visit
+ push dword ptr [esp+0x6c]
+ push \direction
+ call dispatch_visit
+ add esp,8
  popad
 1:
  popfd
@@ -56,8 +60,8 @@ life 0x140,0x55667706,1
  .byte 0xe9
  .long \continuation
 .endm
-visit_hook 0x180,0x55667707
-visit_hook 0x1c0,0x55667708
+visit_hook 0x180,0x55667707,-4
+visit_hook 0x1c0,0x55667708,4
 .org 0x200
 bucket:
  mov edx,eax
@@ -83,6 +87,10 @@ invalidate:
  je inv_done
  mov ebx,eax
  call acquire
+ cmp [ebp+152],ebx
+ jne inv_bucket
+ mov dword ptr [ebp+152],0
+inv_bucket:
  mov eax,ebx
  call bucket
  mov ecx,8
@@ -112,6 +120,8 @@ visit:
  call acquire
  cmp dword ptr [ebp+72],1
  jne visit_release
+ cmp dword ptr [ebp+76],4
+ ja visit_release
  sub esi,[ebp+80]
  cmp esi,[ebp+96]
  jae visit_release
@@ -420,6 +430,10 @@ poll_copy:
  mov [edx+28],eax
  mov eax,[ebp+128]
  mov [edx+32],eax
+ mov eax,[ebp+144]
+ mov [edx+36],eax
+ mov eax,[ebp+148]
+ mov [edx+40],eax
  cmp ebx,2
  jb poll_end
  mov dword ptr [ebp+72],0
@@ -434,6 +448,7 @@ poll_end:
  mov ebp,0x11223344
  call acquire
  mov dword ptr [ebp+72],0
+ mov dword ptr [ebp+152],0
  call release
  pop ebp
  ret
@@ -445,6 +460,7 @@ poll_end:
  call acquire
  mov dword ptr [ebp+72],0
  mov dword ptr [ebp+68],0
+ mov dword ptr [ebp+152],0
  lea edi,[ebp+4096]
  xor eax,eax
  mov ecx,786432
@@ -483,3 +499,222 @@ default_bad:
  pop ebp
  ret
 .org 0x900
+# Dispatch with original worker EDI, x ECX, y EDX, cell EAX.
+# Caller passes direction and next slot, derived from the original scan.
+dispatch_visit:
+ cmp dword ptr [0x11223347],5
+ je pair_visit
+ jmp visit
+# find an existing override by identity; EAX pointer, EDX record or zero.
+pair_find:
+ call bucket
+ mov ecx,8
+pair_find_loop:
+ cmp [edx],eax
+ je pair_find_done
+ add edx,16
+ loop pair_find_loop
+ xor edx,edx
+pair_find_done:
+ ret
+.org 0x940
+pair_visit:
+ mov ebp,0x11223344
+ cmp dword ptr [ebp+72],1
+ jne pair_done
+ cmp edx,[ebp+84]
+ jne pair_done
+ mov ebx,eax
+ mov esi,ecx
+ sub ecx,[ebp+80]
+ cmp ecx,1
+ ja pair_done
+ call acquire
+ cmp dword ptr [ebp+72],1
+ jne pair_release
+ cmp dword ptr [ebp+76],5
+ jne pair_release
+ cmp edx,[ebp+84]
+ jne pair_release
+ sub esi,[ebp+80]
+ cmp esi,1
+ ja pair_release
+ # Same native row and same loaded slot as the current visit.
+ mov eax,[esp+8]
+ sub eax,[esp+4]
+ cmp [eax],ebx
+ jne pair_release
+ push eax
+ # Only inspect the current visited object, never a retained object pointer.
+ mov eax,[ebx]
+ cmp eax,0x33445501
+ je pair_type
+ cmp eax,0x33445502
+ je pair_type
+ cmp eax,0x33445503
+ je pair_type
+ cmp eax,0x33445504
+ jne pair_unsupported
+pair_type:
+ mov eax,ebx
+ call pair_find
+ test edx,edx
+ jz pair_unset
+ cmp dword ptr [ebp+152],0
+ je pair_sample
+ cmp [ebp+160],edi
+ jne pair_sample
+ cmp [ebp+164],esi
+ je pair_sample
+ cmp [ebp+152],ebx
+ je pair_sample
+ # The preceding slot must be the opposite coordinate in this row.
+ mov eax,[esp]
+ sub eax,[esp+8]
+ cmp eax,[ebp+156]
+ jne pair_sample
+ mov ecx,[ebp+152]
+ cmp [eax],ecx
+ jne pair_sample
+ # First object is not dereferenced. Its side record must still exist.
+ push edx
+ mov eax,ecx
+ call pair_find
+ pop eax
+ test edx,edx
+ jz pair_sample
+ test esi,esi
+ jnz pair_current_right
+ mov esi,eax
+ mov edi,edx
+ jmp pair_commit
+pair_current_right:
+ mov esi,edx
+ mov edi,eax
+pair_commit:
+ add esp,4
+ call pair_compute
+ mov [ebp+72],eax
+ mov dword ptr [ebp+152],0
+ jmp pair_release
+pair_sample:
+ mov [ebp+152],ebx
+ pop eax
+ mov [ebp+156],eax
+ mov [ebp+160],edi
+ mov [ebp+164],esi
+ jmp pair_release
+pair_unsupported:
+ mov eax,5
+ jmp pair_fail
+pair_unset:
+ mov eax,3
+pair_fail:
+ add esp,4
+ mov [ebp+72],eax
+ mov dword ptr [ebp+152],0
+pair_release:
+ call release
+pair_done:
+ ret
+.org 0xb00
+# ESI and EDI point to two distinct existing side records. Lock held.
+# Return 2 on joint success, 7 on numeric failure. Never partially write.
+pair_compute:
+ sub esp,128
+ movdqu [esp],xmm0
+ movdqu [esp+16],xmm1
+ movdqu [esp+32],xmm2
+ movdqu [esp+48],xmm3
+ movdqu [esp+64],xmm4
+ movdqu [esp+80],xmm5
+ stmxcsr [esp+96]
+ mov dword ptr [esp+100],0x1f80
+ ldmxcsr [esp+100]
+ mov dword ptr [esp+104],0
+ mov dword ptr [esp+108],0x3ff00000
+ movsd xmm0,[esi+8]
+ movsd xmm1,[edi+8]
+ movsd xmm2,[ebp+168]
+ movsd xmm3,[esp+104]
+ subsd xmm3,xmm2
+ mulsd xmm3,xmm0
+ mulsd xmm2,xmm1
+ addsd xmm3,xmm2
+ movsd xmm2,[ebp+176]
+ movsd xmm4,[esp+104]
+ subsd xmm4,xmm2
+ mulsd xmm4,xmm1
+ mulsd xmm2,xmm0
+ addsd xmm4,xmm2
+ # Reject nonfinite outputs before clamping finite rounding excursions.
+ movsd [esp+112],xmm3
+ movsd [esp+120],xmm4
+ mov eax,[esp+116]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pair_bad_numeric
+ mov eax,[esp+124]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pair_bad_numeric
+ movsd xmm5,xmm0
+ minsd xmm5,xmm1
+ maxsd xmm3,xmm5
+ maxsd xmm4,xmm5
+ maxsd xmm0,xmm1
+ minsd xmm3,xmm0
+ minsd xmm4,xmm0
+ movsd [esi+8],xmm3
+ movsd [edi+8],xmm4
+ movsd [ebp+88],xmm3
+ movsd [ebp+144],xmm4
+ mov eax,2
+ jmp pair_restore
+pair_bad_numeric:
+ mov eax,7
+pair_restore:
+ ldmxcsr [esp+96]
+ movdqu xmm0,[esp]
+ movdqu xmm1,[esp+16]
+ movdqu xmm2,[esp+32]
+ movdqu xmm3,[esp+48]
+ movdqu xmm4,[esp+64]
+ movdqu xmm5,[esp+80]
+ add esp,128
+ ret
+.org 0xc80
+# int pair_submit(int32 x,int32 y,uint32 fa_lo,uint32 fa_hi,uint32 fb_lo,uint32 fb_hi)
+ push ebp
+ mov ebp,0x11223344
+ call acquire
+ xor eax,eax
+ cmp dword ptr [ebp+72],0
+ jne pair_submit_done
+ mov ecx,[esp+8]
+ mov edx,ecx
+ and edx,511
+ cmp edx,511
+ je pair_submit_done
+ mov [ebp+80],ecx
+ mov ecx,[esp+12]
+ mov [ebp+84],ecx
+ mov ecx,[esp+16]
+ mov [ebp+168],ecx
+ mov ecx,[esp+20]
+ mov [ebp+172],ecx
+ mov ecx,[esp+24]
+ mov [ebp+176],ecx
+ mov ecx,[esp+28]
+ mov [ebp+180],ecx
+ mov dword ptr [ebp+152],0
+ mov dword ptr [ebp+120],2
+ mov dword ptr [ebp+76],5
+ mov dword ptr [ebp+68],1
+ mov dword ptr [ebp+72],1
+ mov eax,1
+pair_submit_done:
+ call release
+ pop ebp
+ ret
+.org 0xd40

@@ -27,21 +27,29 @@ local function mix(a,b,f)
     return math.max(math.min(a,b),math.min(math.max(a,b),t))
 end
 
--- Two isolated thermal bodies, held in contact with constant properties.
--- Returns new temperatures, not a write transaction on game cells.
-function M.exchange_pair(a,b,ca,cb,G,seconds)
-    if not temperature(a) or not temperature(b) or not positive(ca) or not positive(cb) then
-        return nil,"invalid temperatures or heat capacities"
-    end
+-- Weights for one contact interval between two isolated bodies.
+-- Both weights are derived from the same relaxation factor.
+function M.pair_fractions(ca,cb,G,seconds)
+    if not positive(ca) or not positive(cb) then return nil,"invalid heat capacities" end
     if not nonnegative(G) or not nonnegative(seconds) then return nil,"invalid thermal parameters" end
-    if a==b or G==0 or seconds==0 then return a,b end
+    if G==0 or seconds==0 then return 0,0 end
     local scale=math.max(ca,cb)
     local na,nb=ca/scale,cb/scale
     local effective=math.min(ca,cb)/(1+math.min(na,nb))
     if effective==0 then return nil,"effective heat capacity underflow" end
     local f,err=M.source_fraction(G,effective,seconds)
     if f==nil then return nil,err end
-    return mix(a,b,f*nb/(na+nb)),mix(b,a,f*na/(na+nb))
+    local fa,fb=f*(nb/(na+nb)),f*(na/(na+nb))
+    if f>0 and (fa==0 or fb==0) then return nil,"pair fraction underflow" end
+    return fa,fb
+end
+
+-- Returns new temperatures, not a write transaction on game cells.
+function M.exchange_pair(a,b,ca,cb,G,seconds)
+    if not temperature(a) or not temperature(b) then return nil,"invalid temperatures" end
+    local fa,fb=M.pair_fractions(ca,cb,G,seconds)
+    if fa==nil then return nil,fb end
+    return mix(a,b,fa),mix(b,a,fb)
 end
 
 -- Equal half-distances on each side of an interface. k: W/(m K), A: m^2, d: m.

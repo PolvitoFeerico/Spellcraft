@@ -1,8 +1,12 @@
--- EXT-003: recurring contacts and bounded neighbor discovery over V8.
+-- EXT-003: recurring contacts and bounded regional batches over V9.
 -- The scheduler owns the provider's single mailbox while active.
 local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local LIMIT=256
+local REGION_BATCH=64
+local SAMPLE_EDGES=256
+local SAMPLE_FRAMES=180
+local BATCH_FRAMES=240
 local function finite(v)
     return type(v)=="number" and v==v and math.abs(v)<math.huge
 end
@@ -115,25 +119,52 @@ function M.new(provider,config)
                 return task
             end
         elseif j.kind=="region" then
-            -- Visit one edge per turn, not all edges in a frame.
-            local edge=j.edge
-            j.edge=(edge+1)%j.edges
-            local x,y,axis
-            if edge<j.horizontal then
-                x=j.x+edge%(j.w-1)
-                y=j.y+math.floor(edge/(j.w-1))
-                axis="horizontal"
-                if x%512==511 then return end
-            else
-                edge=edge-j.horizontal
-                x=j.x+edge%j.w
-                y=j.y+math.floor(edge/j.w)
-                axis="vertical"
-                if y%512==511 then return end
+            if not j.samples or frame>=j.sample_until or j.sample_edges<=0 then
+                j.samples=nil
+                if provider.scan_materials(j.x,j.y,j.w,j.h) then
+                    task.phase="scan"
+                    return task
+                end
+                return
             end
-            if provider.get(x,y) then
-                task.phase="sample_a"
-                task.x,task.y,task.axis=x,y,axis
+            local entries={}
+            -- Inspect a bounded run of edges; one native batch per turn.
+            local count=math.min(REGION_BATCH,j.edges-j.edge,j.sample_edges)
+            for _=1,count do
+                local edge=j.edge
+                j.edge=j.edge+1
+                j.sample_edges=j.sample_edges-1
+                local x,y,axis,ai,bi
+                if edge<j.horizontal then
+                    x=edge%(j.w-1)
+                    y=math.floor(edge/(j.w-1))
+                    axis=0
+                    ai=y*j.w+x
+                    bi=ai+1
+                else
+                    edge=edge-j.horizontal
+                    x=edge%j.w
+                    y=math.floor(edge/j.w)
+                    axis=1
+                    ai=y*j.w+x
+                    bi=ai+j.w
+                end
+                local a,b=by_id[tonumber(j.samples[ai])],by_id[tonumber(j.samples[bi])]
+                x,y=j.x+x,j.y+y
+                local along=axis==1 and y or x
+                if a and b and along%512~=511 then
+                    local G=physics.interface_conductance(a.conductivity,b.conductivity,j.area,j.distance)
+                    if G and G>0 then
+                        entries[#entries+1]={x=x,y=y,axis=axis,a=a.id,b=b.id,
+                            ca=a.heat_capacity,cb=b.heat_capacity,G=G}
+                    end
+                end
+            end
+            if j.edge>=j.edges then j.edge=0; j.samples=nil end
+            if #entries>0 and provider.exchange_batch(entries,j.seconds) then
+                task.phase="batch"
+                task.remaining=#entries
+                task.limit=frame+math.max(j.timeout,math.min(BATCH_FRAMES,j.timeout*#entries))
                 return task
             end
         elseif exchange(j.kind,j.x,j.y,j.a,j.b,j.G,j.seconds) then
@@ -148,35 +179,38 @@ function M.new(provider,config)
         if #jobs==0 or not integer(frame,0,2147483647) or frame==last then return end
         if last and frame<last then
             if active then provider.cancel(); active=nil end
-            for _,j in ipairs(jobs) do j.due=frame end
+            for _,j in ipairs(jobs) do j.due=frame; j.samples=nil end
         end
         last=frame
         if active then
-            local status,_,id=provider.poll()
-            if status=="pending" then
-                if frame<active.deadline then return end
-                if active.job.kind=="source" then provider.finish_batch() else provider.cancel() end
+            local j=active.job
+            if active.phase=="scan" then
+                local status,ids=provider.scan_poll(frame>=active.deadline)
+                if status=="pending" then return end
+                if status=="complete" or status=="partial" then
+                    j.samples=ids
+                    j.sample_until=frame+SAMPLE_FRAMES
+                    j.sample_edges=SAMPLE_EDGES
+                end
+                finish(frame)
+                return
+            elseif active.phase=="batch" then
+                local skip=frame>=active.deadline and active.remaining or 0
+                local status,stats=provider.batch_poll(frame>=active.limit,skip)
+                if status=="pending" then
+                    if stats.remaining~=active.remaining then
+                        active.remaining=stats.remaining
+                        active.deadline=frame+j.timeout
+                    end
+                    return
+                end
                 finish(frame)
                 return
             end
-            local j=active.job
-            if active.phase=="sample_a" and status=="ok" and by_id[id] then
-                active.a=by_id[id]
-                local bx=active.x+(active.axis=="horizontal" and 1 or 0)
-                local by=active.y+(active.axis=="vertical" and 1 or 0)
-                if provider.get(bx,by) then
-                    active.phase="sample_b"
-                    active.deadline=frame+j.timeout
-                    return
-                end
-            elseif active.phase=="sample_b" and status=="ok" and by_id[id] then
-                local a,b=active.a,by_id[id]
-                local G=physics.interface_conductance(a.conductivity,b.conductivity,j.area,j.distance)
-                if G and G>0 and exchange(active.axis,active.x,active.y,a,b,G,j.seconds) then
-                    active.phase="exchange"
-                    active.deadline=frame+j.timeout
-                    return
-                end
+            local status=provider.poll()
+            if status=="pending" then
+                if frame<active.deadline then return end
+                if j.kind=="source" then provider.finish_batch() else provider.cancel() end
             end
             finish(frame)
             return

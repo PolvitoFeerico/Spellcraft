@@ -120,8 +120,8 @@ visit:
  call acquire
  cmp dword ptr [ebp+72],1
  jne visit_release
- cmp dword ptr [ebp+76],4
- ja visit_release
+ cmp dword ptr [ebp+76],5
+ je visit_release
  sub esi,[ebp+80]
  cmp esi,[ebp+96]
  jae visit_release
@@ -325,8 +325,10 @@ source_ok:
  mov eax,[esp+20]
  cmp eax,1
  jb submit_end
- cmp eax,4
+ cmp eax,6
  ja submit_end
+ cmp eax,5
+ je submit_end
  mov ecx,[esp+40]
  mov edx,[esp+44]
  cmp ecx,1
@@ -342,6 +344,8 @@ source_ok:
  ja submit_end
  test edi,edi
  jnz submit_batch
+ cmp eax,6
+ je submit_end
  cmp ecx,1
  jne submit_end
  cmp edx,1
@@ -403,6 +407,14 @@ submit_end:
  mov ebp,0x11223344
  call acquire
  mov ebx,[ebp+72]
+ cmp dword ptr [ebp+76],6
+ je poll_other
+ cmp dword ptr [ebp+120],3
+ jne poll_normal
+poll_other:
+ xor ebx,ebx
+ jmp poll_end
+poll_normal:
  test ebx,ebx
  jz poll_end
  cmp ebx,1
@@ -468,7 +480,7 @@ poll_end:
  mov dword ptr [ebp+152],0
  lea edi,[ebp+4096]
  xor eax,eax
- mov ecx,786432
+ mov ecx,789504
  cld
  rep stosd
  call release
@@ -826,8 +838,7 @@ v6_unset:
  mov eax,3
 v6_fail:
  add esp,4
- mov [ebp+72],eax
- mov dword ptr [ebp+152],0
+ call pair_complete
 v6_release:
  call release
 v6_done:
@@ -921,6 +932,8 @@ material_missing:
 material_visit:
  call material_id
  mov [ebp+200],eax
+ cmp dword ptr [ebp+76],6
+ je scan_material
  cmp dword ptr [ebp+76],4
  jne material_visit_continue
  cmp dword ptr [ebp+204],0
@@ -938,6 +951,13 @@ submit_filter:
  mov [ebp+204],eax
  mov dword ptr [ebp+200],0
  xor eax,eax
+ cmp dword ptr [ebp+76],6
+ jne submit_filter_done
+ lea edi,[ebp+0x301000]
+ mov ecx,2048
+ cld
+ rep stosd
+submit_filter_done:
  mov [ebp+108],eax
  jmp submit_resume
 poll_material:
@@ -1020,3 +1040,252 @@ common_release:
  .byte 0xe9
  .long 0x5566770c
 .org 0x1440
+# Scan collects IDs only, not pointers or thermal records. EDI = local index.
+scan_material:
+ test eax,eax
+ jz scan_unset
+ mov [ebp+edi*2+0x301000],ax
+ jmp visit_ok
+scan_unset:
+ jmp visit_unset
+.org 0x1480
+# int scan_collect(uint16_t *ids, uint32_t *stats, int finish)
+# stats: remaining, valid, unsupported, unset. 0 idle/other, 1 pending,
+# 2 complete, 6 partial. Copy only a terminal result under lock.
+ push ebp
+ push ebx
+ push esi
+ push edi
+ pushfd
+ mov ebp,0x11223344
+ call acquire
+ xor ebx,ebx
+ cmp dword ptr [ebp+76],6
+ jne scan_collect_end
+ mov ebx,[ebp+72]
+ test ebx,ebx
+ jz scan_collect_end
+ mov edx,[esp+28]
+ mov eax,[ebp+104]
+ mov [edx],eax
+ mov eax,[ebp+108]
+ mov [edx+4],eax
+ mov eax,[ebp+116]
+ mov [edx+8],eax
+ mov eax,[ebp+124]
+ mov [edx+12],eax
+ cmp ebx,1
+ jne scan_copy
+ cmp dword ptr [esp+32],0
+ je scan_collect_end
+ mov ebx,6
+scan_copy:
+ lea esi,[ebp+0x301000]
+ mov edi,[esp+24]
+ mov ecx,2048
+ cld
+ rep movsd
+ mov dword ptr [ebp+72],0
+scan_collect_end:
+ call release
+ mov eax,ebx
+ popfd
+ pop edi
+ pop esi
+ pop ebx
+ pop ebp
+ ret
+.org 0x1540
+# Pair batch: 64 records of 36 bytes at +0x303000.
+# x,y,axis,expected A/B, fraction A low/high, fraction B low/high.
+# header +212 skipped, +216 total. Existing counters and remaining reused.
+# Pair result codes: 2 success, 3 unset, 4 capacity, 5 unsupported, 7 numeric, 8 timeout.
+pair_complete:
+ mov dword ptr [ebp+152],0
+ cmp dword ptr [ebp+120],3
+ je batch_result
+ mov [ebp+72],eax
+ ret
+batch_result:
+ cmp eax,2
+ jne batch_not_ok
+ inc dword ptr [ebp+108]
+ jmp batch_next
+batch_not_ok:
+ cmp eax,3
+ jne batch_not_unset
+ inc dword ptr [ebp+124]
+ jmp batch_next
+batch_not_unset:
+ cmp eax,4
+ jne batch_not_full
+ inc dword ptr [ebp+112]
+ jmp batch_next
+batch_not_full:
+ cmp eax,5
+ jne batch_not_unsupported
+ inc dword ptr [ebp+116]
+ jmp batch_next
+batch_not_unsupported:
+ cmp eax,8
+ jne batch_numeric
+ inc dword ptr [ebp+212]
+ jmp batch_next
+batch_numeric:
+ inc dword ptr [ebp+128]
+batch_next:
+ dec dword ptr [ebp+104]
+ jnz batch_load
+ mov dword ptr [ebp+72],2
+ ret
+batch_load:
+ mov eax,[ebp+216]
+ sub eax,[ebp+104]
+ imul eax,eax,36
+ lea edx,[ebp+eax+0x303000]
+ mov eax,[edx]
+ mov [ebp+80],eax
+ mov eax,[edx+4]
+ mov [ebp+84],eax
+ mov eax,[edx+8]
+ mov [ebp+196],eax
+ mov eax,[edx+12]
+ mov [ebp+204],eax
+ mov eax,[edx+16]
+ mov [ebp+208],eax
+ mov eax,[edx+20]
+ mov [ebp+168],eax
+ mov eax,[edx+24]
+ mov [ebp+172],eax
+ mov eax,[edx+28]
+ mov [ebp+176],eax
+ mov eax,[edx+32]
+ mov [ebp+180],eax
+ ret
+.org 0x1680
+# int batch_submit(const void* entries, uint32_t count). One mailbox.
+ push ebp
+ push ebx
+ push esi
+ push edi
+ pushfd
+ mov ebp,0x11223344
+ call acquire
+ xor ebx,ebx
+ cmp dword ptr [ebp+72],0
+ jne batch_submit_end
+ mov ecx,[esp+28]
+ cmp ecx,1
+ jb batch_submit_end
+ cmp ecx,64
+ ja batch_submit_end
+ mov esi,[esp+24]
+ mov edi,esi
+ # Validate all axes, boundaries and nonzero material IDs before publishing.
+batch_validate:
+ mov eax,[edi+8]
+ cmp eax,1
+ ja batch_submit_end
+ mov edx,[edi+eax*4]
+ and edx,511
+ cmp edx,511
+ je batch_submit_end
+ mov edx,[edi+12]
+ test edx,edx
+ jz batch_submit_end
+ cmp edx,65535
+ ja batch_submit_end
+ mov edx,[edi+16]
+ test edx,edx
+ jz batch_submit_end
+ cmp edx,65535
+ ja batch_submit_end
+ add edi,36
+ loop batch_validate
+ mov ecx,[esp+28]
+ mov [ebp+216],ecx
+ mov [ebp+104],ecx
+ imul ecx,ecx,9
+ lea edi,[ebp+0x303000]
+ cld
+ rep movsd
+ xor eax,eax
+ mov [ebp+108],eax
+ mov [ebp+112],eax
+ mov [ebp+116],eax
+ mov [ebp+124],eax
+ mov [ebp+128],eax
+ mov [ebp+152],eax
+ mov [ebp+212],eax
+ mov dword ptr [ebp+120],3
+ mov dword ptr [ebp+76],5
+ mov dword ptr [ebp+68],1
+ call batch_load
+ mov dword ptr [ebp+72],1
+ mov ebx,1
+batch_submit_end:
+ call release
+ mov eax,ebx
+ popfd
+ pop edi
+ pop esi
+ pop ebx
+ pop ebp
+ ret
+.org 0x1780
+# int batch_collect(uint32_t* stats,int finish,uint32_t skip_remaining).
+# skip_remaining only expires the same pending entry, never a later one.
+ push ebp
+ push ebx
+ mov ebp,0x11223344
+ call acquire
+ xor ebx,ebx
+ cmp dword ptr [ebp+76],5
+ jne batch_collect_end
+ cmp dword ptr [ebp+120],3
+ jne batch_collect_end
+ mov ebx,[ebp+72]
+ test ebx,ebx
+ jz batch_collect_end
+ cmp ebx,1
+ jne batch_collect_copy
+ cmp dword ptr [esp+16],0
+ je batch_collect_skip
+ mov ebx,6
+ jmp batch_collect_copy
+batch_collect_skip:
+ mov eax,[esp+20]
+ test eax,eax
+ jz batch_collect_copy
+ cmp eax,[ebp+104]
+ jne batch_collect_copy
+ mov eax,8
+ call pair_complete
+ mov ebx,[ebp+72]
+batch_collect_copy:
+ mov edx,[esp+12]
+ mov eax,[ebp+104]
+ mov [edx],eax
+ mov eax,[ebp+108]
+ mov [edx+4],eax
+ mov eax,[ebp+112]
+ mov [edx+8],eax
+ mov eax,[ebp+116]
+ mov [edx+12],eax
+ mov eax,[ebp+124]
+ mov [edx+16],eax
+ mov eax,[ebp+128]
+ mov [edx+20],eax
+ mov eax,[ebp+212]
+ mov [edx+24],eax
+ cmp ebx,1
+ je batch_collect_end
+ mov dword ptr [ebp+72],0
+ mov dword ptr [ebp+152],0
+batch_collect_end:
+ call release
+ mov eax,ebx
+ pop ebx
+ pop ebp
+ ret
+.org 0x1840

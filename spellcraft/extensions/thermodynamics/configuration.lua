@@ -8,6 +8,7 @@
 -- Source: kind="source", material, target (C), conductance (W/K),
 -- width and height (optional; 1..64). Native material filter required.
 -- Region: kind="region", width, height (1..64, at least two cells), area, distance.
--- Discovers adjacent profiles by sampled material IDs; skips cross-chunk edges.
--- Region processing is incremental, not a simultaneous or global simulation.
+-- Samples material IDs in a region, then submits up to 64 filtered contacts per batch.
+-- Samples are not a world snapshot; each contact revalidates materials. Cross-chunk edges skipped.
+-- Region processing is incremental, not simultaneous or global.
 return {materials={},contacts={}}

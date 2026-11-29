@@ -646,3 +646,8 @@ Se incorpora configuration.lua y scheduler.lua, con perfiles de temperatura, con
 ### EXT-003 / etapa 5 — filtrado de materiales y descubrimiento regional (2026-11-29)
 
 V8 identifica materiales reales, filtra fuentes/pares y añade tres detours de setters in situ verificados (doce en total). Planificador descubre contactos de regiones configuradas hasta 64×64 mediante dos lecturas y una solicitud filtrada. Un buzón, sin cruces de chunk ni difusión global. Configuración vacía. Se verificaron firmas, se ensambló y enlazó tramo nuevo y se comprobó sintaxis del planificador. Sin validación en juego; cobertura global, rendimiento y recompilación completa pendientes. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 5 — muestreo regional y lotes nativos (2026-11-29)
+
+V9 añade lectura de hasta 4096 IDs por solicitud y cola de hasta 64 intercambios filtrados, sucesivos dentro de visitas, con progreso, caducidad y cierre parcial. El planificador reutiliza mapas acotados y entrega lotes; no escribe desde Lua en la cuadrícula. Doce detours sin cambios y configuración vacía. Se recompiló completamente V8 (bloque idéntico al publicado) y V9, se revisaron ABI/firmas y se comprobó sintaxis del planificador. Sin validación en juego ni difusión global. Ver docs/THERMODYNAMICS.md.

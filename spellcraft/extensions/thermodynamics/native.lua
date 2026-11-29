@@ -3,8 +3,8 @@
 local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
-local DATA_SIZE,CODE_SIZE=0x301000,0x2000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V8\0"
+local DATA_SIZE,CODE_SIZE=0x304000,0x2000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V9\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -31,13 +31,13 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x1440 then return nil end
+    if #body~=0x1840 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3,0x1203}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
@@ -158,6 +158,9 @@ local function open(allow_install)
     local reset=ffi.cast("void (__cdecl *)(void)",code+0x840)
     local default_set=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t,uint32_t)",code+0x880)
     local pair_submit=ffi.cast("int (__cdecl *)(int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0xc80)
+    local scan_collect=ffi.cast("int (__cdecl *)(void*,void*,int)",code+0x1480)
+    local batch_submit=ffi.cast("int (__cdecl *)(const void*,uint32_t)",code+0x1680)
+    local batch_collect=ffi.cast("int (__cdecl *)(void*,int,uint32_t)",code+0x1780)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction,expected)
@@ -236,6 +239,58 @@ local function open(allow_install)
     end
     function provider.exchange_pair_vertical(x,y,ca,cb,G,seconds,expected_a,expected_b)
         return exchange_pair(x,y,ca,cb,G,seconds,1,expected_a,expected_b)
+    end
+    -- Material scan: read IDs on native visits, not direct world memory from Lua.
+    function provider.scan_materials(x,y,w,h) return request(6,x,y,0,w,h,1,0) end
+    function provider.scan_poll(finish)
+        local ids=ffi.new("uint16_t[4096]")
+        local stats=ffi.new("uint32_t[4]")
+        local state=tonumber(scan_collect(ids,stats,finish and 1 or 0))
+        local status=({[0]="idle",[1]="pending",[2]="complete",[6]="partial"})[state] or "invalid"
+        local result={remaining=tonumber(stats[0]),valid=tonumber(stats[1]),
+            unsupported=tonumber(stats[2]),unset=tonumber(stats[3])}
+        if state==2 or state==6 then return status,ids,result end
+        return status,nil,result
+    end
+    -- A batch is a bounded sequence of independently validated pair transactions.
+    function provider.exchange_batch(entries,seconds)
+        if type(entries)~="table" or #entries<1 or #entries>64 then return nil,"invalid batch size" end
+        local count=#entries
+        local buf=ffi.new("uint32_t[?]",count*9)
+        local function valid_id(id)
+            return coordinate(id) and id>=1 and id<=65535
+        end
+        for i=1,count do
+            local j=entries[i]
+            if type(j)~="table" or not coordinate(j.x) or not coordinate(j.y)
+                or (j.axis~=0 and j.axis~=1) or not valid_id(j.a) or not valid_id(j.b) then
+                return nil,"invalid batch entry"
+            end
+            local along=j.axis==1 and j.y or j.x
+            if along==2147483647 or along%512==511 then return nil,"cross-chunk pair" end
+            local fa,fb=physics.pair_fractions(j.ca,j.cb,j.G,seconds)
+            if fa==nil then return nil,fb end
+            local a,b=ffi.new("double[1]",fa),ffi.new("double[1]",fb)
+            local aw,bw=ffi.cast("uint32_t*",a),ffi.cast("uint32_t*",b)
+            local o=(i-1)*9
+            buf[o],buf[o+1],buf[o+2]=j.x%U32,j.y%U32,j.axis
+            buf[o+3],buf[o+4]=j.a,j.b
+            buf[o+5],buf[o+6],buf[o+7],buf[o+8]=aw[0],aw[1],bw[0],bw[1]
+        end
+        if batch_submit(buf,count)~=1 then return nil,"busy or rejected" end
+        return true
+    end
+    function provider.batch_poll(finish,skip_remaining)
+        skip_remaining=skip_remaining or 0
+        if not coordinate(skip_remaining) or skip_remaining<0 or skip_remaining>64 then
+            return "invalid"
+        end
+        local stats=ffi.new("uint32_t[7]")
+        local state=tonumber(batch_collect(stats,finish and 1 or 0,skip_remaining))
+        return ({[0]="idle",[1]="pending",[2]="complete",[6]="partial"})[state] or "invalid",
+            {remaining=tonumber(stats[0]),ok=tonumber(stats[1]),capacity=tonumber(stats[2]),
+                unsupported=tonumber(stats[3]),unset=tonumber(stats[4]),numeric=tonumber(stats[5]),
+                skipped=tonumber(stats[6])}
     end
     local function collect(finish)
         local result=ffi.new("uint32_t[13]")

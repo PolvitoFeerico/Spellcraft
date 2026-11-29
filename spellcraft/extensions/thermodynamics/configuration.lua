@@ -15,14 +15,16 @@
 -- (default 1), area, distance, seconds, interval_frames, timeout_frames (optional).
 -- At least one physical material profile is required. No world-wide activation.
 -- Automatically selected windows share the existing mailbox and work budgets.
--- Phase rules: immutable native registration at world start; opt-in same-class gas conversion only.
+-- Phase rules: immutable native registration at world start; opt-in gas->gas and liquid<->gas conversions.
 -- phase_transitions: dense array; from/to are names of configured materials.
 -- direction="heating" or "cooling", threshold (C), latent_heat (J per cell, >=0).
 -- One outgoing rule per source/direction. Reverse thresholds may differ.
 -- Contact kind="energy": x,y,material,heat_j (signed J per application, nonzero),
--- interval_frames, timeout_frames (optional); no seconds required. Stops before conversion.
+-- interval_frames, timeout_frames (optional); no seconds required. Conversion is opt-in.
 -- Configured sources for phase-managed materials require width=height=1 and use a
 -- phase-aware reservoir step. Ordinary native sources/pairs still reject those materials.
--- A transition_required result is a proposal only; opt-in gas conversion revalidates it.
+-- A transition_required result is a proposal only; opt-in conversions revalidate it.
 -- in_place_gas_conversion=true permits only compatible gas->gas rules, no allocation.
-return {materials={},contacts={},automatic={enabled=false},phase_transitions={},in_place_gas_conversion=false}
+-- cross_class_conversion=true enables bounded experimental liquid<->gas conversion.
+-- Both options may be enabled together. The world-update phase processes one request.
+return {materials={},contacts={},automatic={enabled=false},phase_transitions={},in_place_gas_conversion=false,cross_class_conversion=false}

@@ -686,3 +686,8 @@ Primera ruta de cambio de material escrita, limitada a dos gases compatibles de 
 ### EXT-003 / etapa 6 — elegibilidad líquido↔gas V14 (2026-11-29)
 
 Se añade un paso nativo de elegibilidad previa de una propuesta revalidada. Reconoce clases y coordenadas, comprueba material y excluye fuentes con asociaciones/efectos de retirada y destinos con creación condicional. Devuelve clases, sin reserva, construcción ni sustitución; no es autorización persistente. Se conserva V13 y los doce detours. Parche incremental ensamblado y cotejado. Noita sin ejecutar; sigue pendiente transacción en ventana propietaria. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — sustitución diferida líquido↔gas V15 (2026-11-29)
+
+V15 incorpora una transacción experimental opt-in entre clases 1 y 2. Prepara el destino con fábrica nativa, revalida original y reserva override, inserta y notifica en la fase 0x71A7C4 tras consolidación y antes de programar nueva física. Conserva gas→gas; 13 detours, opciones desactivadas por defecto. Fuente V14 recompilado idéntico y V15 compilado completo, sin ejecución Windows. No se demuestra exclusión global ni reversión de efectos laterales del constructor/inserción; estado posterior incierto se distingue de conversión confirmada. Sin sólido/Box2D ni conducción con fase. Ver docs/THERMODYNAMICS.md.

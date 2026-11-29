@@ -3,8 +3,8 @@
 local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
-local DATA_SIZE,CODE_SIZE=0x904000,0x3000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V14\0"
+local DATA_SIZE,CODE_SIZE=0x904000,0x4000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V15\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -27,19 +27,20 @@ sites[#sites+1]={rva=0x32a150,slot=0x1200,original=hex"55 8b ec 83 e4 f8",after=
 sites[#sites+1]={rva=0x30d229,slot=0x1380,original=hex"89 4e 14 85 c9",before=hex"8b 4d 0c",after=function() return hex"74 24 8a 81 a4 01 00 00" end}
 sites[#sites+1]={rva=0x30d0cc,slot=0x13c0,original=hex"89 4e 14 8b ce",before=hex"8b 06",after=function() return hex"ff 50 30 85 c0" end}
 sites[#sites+1]={rva=0xac0c3,slot=0x1400,original=hex"8b 45 0c 89 41 14",before=hex"55 8b ec",after=function() return hex"5d c2 08 00" end}
+sites[#sites+1]={rva=0x31a7c4,slot=0x2880,original=hex"8b 8f 30 05 00 00",before=hex"e8 4c 25 00 00",after=function() return hex"b0 01 81 c1 d8 91 01 00" end}
 local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..hex"74 0a" end
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x2840 then return nil end
+    if #body~=0x3400 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03,0x2513}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03,0x2513,0x288c}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
-    for _,o in ipairs({0x183,0x1c3,0x1203}) do if not set(o,0x11223346,storage+72) then return nil end end
+    for _,o in ipairs({0x183,0x1c3,0x1203,0x2883}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
     for i,v in ipairs({0xbf8a6c,0xc0bb90,0xc07bcc,0xc096e0}) do
         if not set(0x2e7+(i-1)*7,0x33445500+i,base+v)
@@ -48,11 +49,14 @@ local function build(base,storage)
     if not set(0x2218,0x33445503,base+0xc07bcc)
         or not set(0x2250,0x33445505,base+0xc17b24)
         or not set(0x226a,0x33445506,base+0xc013bc) then return nil end
-    if not set(0x262d,0x33445502,base+0xc0bb90)
-        or not set(0x2634,0x33445503,base+0xc07bcc)
-        or not set(0x268a,0x33445505,base+0xc17b24)
-        or not set(0x26a4,0x33445506,base+0xc013bc) then return nil end
-    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241,0x13bb,0x13fb,0x143c}) do
+    for _,o in ipairs({0x263f,0x29e4,0x2cb2}) do if not set(o,0x33445502,base+0xc0bb90) then return nil end end
+    for _,o in ipairs({0x2646,0x29eb,0x2ce2}) do if not set(o,0x33445503,base+0xc07bcc) then return nil end end
+    if not set(0x269c,0x33445505,base+0xc17b24)
+        or not set(0x26b6,0x33445506,base+0xc013bc)
+        or not set(0x2904,0x33445506,base+0xc013bc)
+        or not set(0x2c6c,0x66778801,base+0x3048c0)
+        or not set(0x2d56,0x66778802,base+0x31b080) then return nil end
+    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241,0x13bb,0x13fb,0x143c,0x28cc}) do
         local s=sites[i]
         if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
     end
@@ -92,6 +96,8 @@ local function open(allow_install)
     local pe=read(base+0x130,0x60)
     if not pe or pe:sub(1,6)~=hex"50 45 00 00 4c 01" or get32(pe,8)~=0x6794ee3c
         or get32(pe,40)~=0x9fd290 or get32(pe,80)~=0xee9000 then return nil,"unknown build" end
+    if read(base+0x3048c0,5)~=hex"55 8b ec 6a ff"
+        or read(base+0x31b080,8)~=hex"55 8b ec 51 8b c1 53 8b" then return nil,"factory or insertion signature mismatch" end
     local storage,original_count=nil,0
     for _,s in ipairs(sites) do
         local addr=base+s.rva
@@ -172,6 +178,8 @@ local function open(allow_install)
     local revalidate_submit=ffi.cast("int (__cdecl *)(void)",code+0x2100)
     local gas_submit=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2500)
     local cross_submit=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2800)
+    local commit_cross=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2840)
+    local commit_both=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2860)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction,expected,capacity)
@@ -350,6 +358,16 @@ local function open(allow_install)
         if cross_submit(0,0)~=1 then return nil,"no eligible transition proposal" end
         return true
     end
+    -- Deferred cross-class conversion at the world-update phase, opt-in.
+    -- Use only from the exclusive main-thread mailbox owner.
+    function provider.commit_cross_transition(capacity,allow_gas)
+        if not finite(capacity) or capacity<=0 then return nil,"invalid destination capacity" end
+        local bits=ffi.new("double[1]",capacity)
+        local words=ffi.cast("uint32_t*",bits)
+        local submitter=allow_gas and commit_both or commit_cross
+        if submitter(words[0],words[1])~=1 then return nil,"no eligible transition proposal" end
+        return true
+    end
     local function collect(finish)
         local result=ffi.new("uint32_t[16]")
         local state=tonumber(poll(result,finish and 1 or 0))
@@ -370,6 +388,7 @@ local function open(allow_install)
             stats.visited=stats.ok+stats.capacity+stats.unsupported+stats.unset+stats.numeric
             return ({[1]="pending",[2]="complete",[6]="partial"})[state] or "invalid",stats
         end
+        if state==14 then return "converted_unconfirmed" end
         if state==13 then
             return "cross_class_eligible",{from=tonumber(result[12]),to=tonumber(result[11]),
                 from_class=tonumber(result[9]),to_class=tonumber(result[10])}

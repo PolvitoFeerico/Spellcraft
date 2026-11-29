@@ -78,6 +78,10 @@ function M.new(provider,config)
         names[#names+1]=name
     end
     table.sort(names)
+    local cross_class=config.cross_class_conversion
+    if cross_class~=nil and type(cross_class)~="boolean" then
+        return nil,"invalid cross-class conversion setting"
+    end
     local in_place_gas=config.in_place_gas_conversion
     if in_place_gas~=nil and type(in_place_gas)~="boolean" then
         return nil,"invalid in-place gas conversion setting"
@@ -339,11 +343,19 @@ function M.new(provider,config)
                 return
             end
             local status,proposal=provider.poll()
-            if status=="transition_required" and in_place_gas and active.phase~="conversion"
+            if status=="transition_required" and (in_place_gas or cross_class) and active.phase~="conversion"
                 and (j.kind=="energy" or j.kind=="phase_source") then
                 local prepared=phase_rules.prepare_conversion(proposal)
                 local destination=prepared and by_id[prepared.material]
-                if destination and provider.commit_gas_transition(destination.heat_capacity) then
+                local accepted
+                if destination then
+                    if cross_class then
+                        accepted=provider.commit_cross_transition(destination.heat_capacity,in_place_gas)
+                    else
+                        accepted=provider.commit_gas_transition(destination.heat_capacity)
+                    end
+                end
+                if accepted then
                     active.phase="conversion"
                     active.deadline=frame+j.timeout
                     return

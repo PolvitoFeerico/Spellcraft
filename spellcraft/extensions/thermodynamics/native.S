@@ -1998,7 +1998,12 @@ cross_gate:
  cmp dword ptr [ebp+0x458],1
  je gas_check
  cmp dword ptr [ebp+0x458],2
+ je cross_visit
+ cmp dword ptr [ebp+0x458],3
+ je cross_visit
+ cmp dword ptr [ebp+0x458],5
  jne gas_revalidate
+cross_visit:
  # Verify the current scan slot before inspecting the object.
  mov eax,[esp+8]
  sub eax,[esp+4]
@@ -2049,9 +2054,6 @@ cross_world:
  jne gas_stale
  cmp [ecx+0x38],edi
  jne gas_unsupported
- # No material-defined removal effect allowed in initial cross-class scope.
- cmp dword ptr [ecx+0x204],0
- jne gas_unsupported
  mov esi,[ebp+196]
  test esi,esi
  jz gas_unsupported
@@ -2061,6 +2063,15 @@ cross_world:
  add esi,[eax+0x18]
  mov eax,[esi+0x30]
  cmp eax,[ebp+196]
+ jne gas_unsupported
+ cmp dword ptr [ebp+0x458],5
+ jne cross_opposite
+ cmp edi,2
+ jne cross_opposite
+ cmp dword ptr [esi+0x38],2
+ je gas_check
+cross_opposite:
+ cmp dword ptr [ecx+0x204],0
  jne gas_unsupported
  mov eax,edi
  xor eax,3
@@ -2072,6 +2083,14 @@ cross_world:
  # Return only classes, no object pointers and no writes to the grid.
  mov [ebp+144],edi
  mov [ebp+148],eax
+ cmp dword ptr [ebp+0x458],2
+ je cross_preflight_done
+ mov eax,[esp+12]
+ mov eax,[eax+0x458]
+ mov [ebp+0x468],eax
+ mov dword ptr [ebp+0x458],4
+ jmp visit_release
+cross_preflight_done:
  inc dword ptr [ebp+108]
  mov eax,13
  jmp ticket_finish
@@ -2080,3 +2099,433 @@ cross_world:
  mov edx,2
  jmp ticket_submit_shared
 .org 0x2840
+# Mode 3 validates during a normal visit, then mode 4 is owned by world update.
+ mov edx,3
+ jmp ticket_submit_shared
+.org 0x2860
+ mov edx,5
+ jmp ticket_submit_shared
+.org 0x2880
+# World update after consolidation, before the next physics job is scheduled.
+world_phase:
+ pushfd
+ cmp dword ptr [0x11223346],1
+ jne world_resume
+ pushad
+ mov ebp,0x11223344
+ cmp dword ptr [ebp+76],9
+ jne world_saved
+ cmp dword ptr [ebp+0x458],4
+ jne world_saved
+ mov esi,edi
+ cmp esi,[ebp+0x468]
+ jne world_saved
+ mov ebx,esp
+ and esp,-16
+ sub esp,512
+ fxsave [esp]
+ call cross_apply
+ fxrstor [esp]
+ mov esp,ebx
+world_saved:
+ popad
+world_resume:
+ popfd
+ mov ecx,[edi+0x530]
+ .byte 0xe9
+ .long 0x5566770d
+.org 0x2900
+# Fresh slot, current world in ESI. No retained slot is dereferenced.
+# Returns EAX slot or zero, clobbers ECX, EDX, EDI.
+cross_slot:
+ xor eax,eax
+ cmp dword ptr [esi],0x33445506
+ jne slot_done
+ cmp dword ptr [esi+0x4f8],0
+ jne slot_done
+ mov ecx,[ebp+80]
+ mov edx,[ebp+84]
+ cmp ecx,[esi+0x520]
+ jl slot_done
+ cmp ecx,[esi+0x528]
+ jge slot_done
+ cmp edx,[esi+0x524]
+ jl slot_done
+ cmp edx,[esi+0x52c]
+ jge slot_done
+ mov edi,ecx
+ sar edi,9
+ sub edi,256
+ and edi,511
+ mov eax,edx
+ sar eax,9
+ sub eax,256
+ and eax,511
+ shl eax,9
+ add eax,edi
+ mov edi,[esi+0x508]
+ test edi,edi
+ jz slot_missing
+ mov eax,[edi+eax*4]
+ test eax,eax
+ jz slot_done
+ mov eax,[eax]
+ test eax,eax
+ jz slot_done
+ and ecx,511
+ and edx,511
+ shl edx,9
+ add edx,ecx
+ lea eax,[eax+edx*4]
+ ret
+slot_missing:
+ xor eax,eax
+slot_done:
+ ret
+# Side lock held. Revalidate material/identity/state/class; EDI destination.
+cross_validate:
+ cmp dword ptr [ebp+72],1
+ jne cv_fail
+ cmp dword ptr [ebp+76],9
+ jne cv_fail
+ cmp dword ptr [ebp+0x458],4
+ jne cv_fail
+ cmp esi,[ebp+0x468]
+ jne cv_fail
+ call cross_slot
+ test eax,eax
+ jz cv_fail
+ mov ebx,[eax]
+ test ebx,ebx
+ jz cv_fail
+ cmp ebx,[ebp+152]
+ jne cv_fail
+ mov eax,[ebx]
+ cmp eax,0x33445502
+ je cv_liquid
+ cmp eax,0x33445503
+ jne cv_fail
+ mov eax,[ebx+0x20]
+ cmp eax,[ebp+80]
+ jne cv_fail
+ mov eax,[ebx+0x24]
+ cmp eax,[ebp+84]
+ jne cv_fail
+ mov edi,2
+ jmp cv_class
+cv_liquid:
+ mov eax,[ebx+0x18]
+ cmp eax,[ebp+80]
+ jne cv_fail
+ mov eax,[ebx+0x1c]
+ cmp eax,[ebp+84]
+ jne cv_fail
+ cmp dword ptr [ebx+0x3c],0
+ jne cv_fail
+ mov edi,1
+cv_class:
+ cmp edi,[ebp+144]
+ jne cv_fail
+ mov eax,[esi+0x53c]
+ test eax,eax
+ jz cv_fail
+ mov ecx,[ebp+204]
+ cmp ecx,[eax+0x24]
+ jae cv_fail
+ imul ecx,ecx,0x290
+ add ecx,[eax+0x18]
+ cmp ecx,[ebx+0x14]
+ jne cv_fail
+ cmp [ecx+0x38],edi
+ jne cv_fail
+ mov edx,[ecx+0x30]
+ cmp edx,[ebp+204]
+ jne cv_fail
+ cmp dword ptr [ecx+0x204],0
+ jne cv_fail
+ mov edx,[ebp+196]
+ test edx,edx
+ jz cv_fail
+ cmp edx,[eax+0x24]
+ jae cv_fail
+ imul edx,edx,0x290
+ add edx,[eax+0x18]
+ mov eax,edi
+ xor eax,3
+ cmp eax,[ebp+148]
+ jne cv_fail
+ cmp [edx+0x38],eax
+ jne cv_fail
+ mov eax,[edx+0x30]
+ cmp eax,[ebp+196]
+ jne cv_fail
+ cmp byte ptr [edx+0x8c],0
+ jne cv_fail
+ mov edi,edx
+ mov eax,ebx
+ call pair_find
+ test edx,edx
+ jnz cv_record
+ call profile
+ test edx,edx
+ jz cv_fail
+cv_record:
+ cmp edx,[ebp+0x440]
+ jne cv_fail
+ mov eax,[edx+4]
+ cmp eax,[ebp+0x444]
+ jne cv_fail
+ mov ecx,[edx+8]
+ cmp ecx,[ebp+0x448]
+ jne cv_fail
+ mov ecx,[edx+12]
+ cmp ecx,[ebp+0x44c]
+ jne cv_fail
+ test eax,eax
+ jz cv_ok
+ mov ecx,[edx+0x303000]
+ cmp ecx,[ebp+0x450]
+ jne cv_fail
+ mov ecx,[edx+0x303004]
+ cmp ecx,[ebp+0x454]
+ jne cv_fail
+cv_ok:
+ mov eax,1
+ ret
+cv_fail:
+ xor eax,eax
+ ret
+# Compute Tdest in XMM1; side lock, no world change.
+cross_temperature:
+ movsd xmm0,[ebp+0x460]
+ pxor xmm1,xmm1
+ ucomisd xmm0,xmm1
+ jbe ct_fail
+ mov eax,[ebp+0x464]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je ct_fail
+ mov eax,[ebp+196]
+ shl eax,6
+ lea edx,[ebp+eax+0x504000]
+ cmp dword ptr [edx],0
+ je ct_cool
+ ucomisd xmm0,[edx+24]
+ jne ct_fail
+ct_cool:
+ cmp dword ptr [edx+32],0
+ je ct_value
+ ucomisd xmm0,[edx+56]
+ jne ct_fail
+ct_value:
+ movsd xmm1,[ebp+224]
+ divsd xmm1,xmm0
+ addsd xmm1,[ebp+88]
+ sub esp,8
+ movsd [esp],xmm1
+ mov eax,[esp+4]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je ct_stack_fail
+ mov dword ptr [esp],0x66666666
+ mov dword ptr [esp+4],0xc0711266
+ ucomisd xmm1,[esp]
+ jb ct_stack_fail
+ add esp,8
+ cmp dword ptr [ebp+232],1
+ jne ct_cool_limit
+ cmp dword ptr [edx],0
+ je ct_ok
+ ucomisd xmm1,[edx+8]
+ ja ct_fail
+ jmp ct_ok
+ct_cool_limit:
+ cmp dword ptr [ebp+232],-1
+ jne ct_fail
+ cmp dword ptr [edx+32],0
+ je ct_ok
+ ucomisd xmm1,[edx+40]
+ jb ct_fail
+ct_ok:
+ mov eax,1
+ ret
+ct_stack_fail:
+ add esp,8
+ct_fail:
+ xor eax,eax
+ ret
+# ESI current world. Preserve caller's EBX stack anchor.
+# Only the main-thread owner may submit/cancel/reset (existing exclusive mailbox).
+cross_apply:
+ push ebx
+ push edi
+ sub esp,16
+ # locals +0 new object, +4 scratch, +8 destination T.
+ mov dword ptr [esp],0
+ call acquire
+ call cross_validate
+ test eax,eax
+ jz ca_stale
+ mov dword ptr [esp+4],0x1f80
+ ldmxcsr [esp+4]
+ call cross_temperature
+ test eax,eax
+ jz ca_numeric
+ movsd [esp+8],xmm1
+ # Destination material EDI still current; constructor reenters lifecycle hooks.
+ call release
+ push 0
+ push edi
+ push dword ptr [ebp+84]
+ push dword ptr [ebp+80]
+ mov ecx,esi
+ mov eax,0x66778801
+ call eax
+ mov [esp],eax
+ test eax,eax
+ jz ca_alloc_fail
+ call acquire
+ call cross_validate
+ test eax,eax
+ jz ca_cleanup_stale
+ mov eax,[esp]
+ cmp eax,[ebp+152]
+ je ca_stale
+ cmp [eax+0x14],edi
+ jne ca_cleanup_unsupported
+ cmp dword ptr [ebp+148],1
+ jne ca_new_gas
+ cmp dword ptr [eax],0x33445502
+ jne ca_cleanup_unsupported
+ cmp dword ptr [eax+0x3c],0
+ jne ca_cleanup_unsupported
+ mov ecx,[eax+0x18]
+ cmp ecx,[ebp+80]
+ jne ca_cleanup_unsupported
+ mov ecx,[eax+0x1c]
+ cmp ecx,[ebp+84]
+ jne ca_cleanup_unsupported
+ jmp ca_reserve
+ca_new_gas:
+ cmp dword ptr [eax],0x33445503
+ jne ca_cleanup_unsupported
+ mov ecx,[eax+0x20]
+ cmp ecx,[ebp+80]
+ jne ca_cleanup_unsupported
+ mov ecx,[eax+0x24]
+ cmp ecx,[ebp+84]
+ jne ca_cleanup_unsupported
+ca_reserve:
+ # New object is not yet in grid. Reserve the thermal record before insertion.
+ mov ebx,eax
+ call bucket
+ xor edi,edi
+ mov ecx,8
+ca_find:
+ cmp [edx],ebx
+ je ca_cleanup_unsupported
+ cmp dword ptr [edx],0
+ jne ca_next
+ test edi,edi
+ cmovz edi,edx
+ca_next:
+ add edx,16
+ loop ca_find
+ test edi,edi
+ jz ca_cleanup_capacity
+ movsd xmm1,[esp+8]
+ movsd [edi+8],xmm1
+ mov dword ptr [edi+4],0
+ mov [edi],ebx
+ # Native insertion owns the new object, including cleanup on bounds failure.
+ # Lock must not be held across old-cell destruction.
+ call release
+ push 0
+ push ebx
+ push dword ptr [ebp+84]
+ push dword ptr [ebp+80]
+ mov ecx,esi
+ mov eax,0x66778802
+ call eax
+ test al,al
+ jz ca_insert_fail
+ # Same notification as ordinary creation.
+ push 1
+ push dword ptr [ebp+84]
+ push dword ptr [ebp+80]
+ mov ecx,esi
+ mov eax,[esi]
+ call dword ptr [eax+0x14]
+ call acquire
+ # No old object access after insertion. Confirm destination is current.
+ call cross_slot
+ test eax,eax
+ jz ca_post_fail
+ mov ebx,[esp]
+ cmp [eax],ebx
+ jne ca_post_fail
+ mov eax,ebx
+ call pair_find
+ test edx,edx
+ jz ca_post_fail
+ mov eax,[esp+8]
+ mov [ebp+88],eax
+ mov eax,[esp+12]
+ mov [ebp+92],eax
+ mov dword ptr [ebp+224],0
+ mov dword ptr [ebp+228],0
+ mov dword ptr [ebp+232],0
+ inc dword ptr [ebp+108]
+ mov eax,12
+ jmp ca_finish
+ca_cleanup_stale:
+ mov edi,11
+ jmp ca_cleanup
+ca_cleanup_capacity:
+ mov edi,4
+ jmp ca_cleanup
+ca_cleanup_unsupported:
+ mov edi,5
+ca_cleanup:
+ # Free only the still-uninserted factory object, using native cleanup contract.
+ call release
+ mov ebx,[esp]
+ mov ecx,ebx
+ mov eax,[ebx]
+ call dword ptr [eax+0x9c]
+ mov ecx,ebx
+ mov eax,[ebx]
+ push 1
+ call dword ptr [eax]
+ call acquire
+ mov eax,edi
+ jmp ca_finish
+ca_alloc_fail:
+ call acquire
+ mov eax,4
+ jmp ca_finish
+ca_insert_fail:
+ call acquire
+ mov eax,5
+ jmp ca_finish
+ca_post_fail:
+ # Insertion reported success; do not retry energy or destroy any object.
+ mov eax,14
+ jmp ca_finish
+ca_stale:
+ mov eax,11
+ jmp ca_finish
+ca_numeric:
+ mov eax,7
+ca_finish:
+ mov dword ptr [ebp+152],0
+ mov dword ptr [ebp+0x458],0
+ mov dword ptr [ebp+0x468],0
+ mov dword ptr [ebp+104],0
+ mov [ebp+72],eax
+ call release
+ add esp,16
+ pop edi
+ pop ebx
+ ret
+.org 0x3400

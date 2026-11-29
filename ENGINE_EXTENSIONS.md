@@ -723,3 +723,7 @@ Se identifica destrucción ordinaria de excluidos en 0x71DFD8, reasociación de 
 ### EXT-003 / etapa 6 — investigación V20, retirada del último píxel (2026-11-29)
 
 Matriz sin supervivientes deriva a virtual mundo+0x7C = 0x71C780; elimina registro, celdas y asociación, y llama a 0x9BF200, cuyo resultado no comprueba. Limpieza 0x70D260 comprueba identidad del slot. Se identifica una alternativa de inserción de líquido precreado antes de eliminar cuerpo exacto; aún no se prueba seguridad de la ventana física ni recuperación ante fallo. Método y condiciones en docs/THERMODYNAMICS.md. V19 vigente, sin cambios funcionales ni ejecución de Noita.
+
+### EXT-003 / etapa 6 — investigación V20, ventana y callbacks (2026-11-29)
+
+Se precisa que cell+0x18 es directamente el cuerpo; se identifican flags de física antes de 0x71A7D2, notificaciones por regiones 0x725A30 y callbacks de destrucción. Se delimita preflight 3→1 y resultado parcial sin reintento; la recuperación tras inserción y eliminación fallida sigue sin demostrarse. Método reproducible en docs/THERMODYNAMICS.md. Sin cambios funcionales; V19 vigente.

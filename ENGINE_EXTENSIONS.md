@@ -581,3 +581,8 @@ El autor autoriza las ocho etapas de ingeniería inversa y extensión nativa par
 ### EXT-003 / etapa 2 — reconstrucción parcial (2026-11-28)
 
 Se vuelve a verificar SHA-256 del ejecutable aportado. RTTI confirma cuatro clases derivadas de ICellBurnable/ICell; se identifican asignaciones nativas de 104, 64, 60 y 40 bytes para sólido, líquido, gas y fuego respectivamente, stride de material de 656 bytes, puntero común a material y byte térmico de combustión. Se verifica una ruta de acceso por bloques de 512×512 y destrucción de celdas inmediata/diferida. No se confunde el byte térmico con temperatura Celsius; almacenamiento lateral nativo es preferencia provisional. Consultar docs/THERMODYNAMICS.md para evidencia, direcciones y límites. Etapa 2 en curso: completar movimiento, cambios de material y ciclo de vida diferido; sin hooks ni código nuevo.
+
+
+### EXT-003 / etapa 2 — continuación y cierre de reconocimiento básico (2026-11-29)
+
+El análisis estático del mismo noita.exe confirma intercambio de punteros en las rutas de fuego, gas y líquido, sustitución con creación de objeto y cambio de material in situ en sólido y líquido. Se identifican productores/consumidores de operaciones diferidas y rutas distintas para cuerpos rígidos Box2D. Se elige provisionalmente almacenamiento lateral por puntero y generación. Se cierra la reconstrucción básica de cuadrícula para iniciar etapa 3, sin afirmar cobertura exhaustiva de guardado/descarga, cuerpos rígidos ni ciclo de vida. Antes de instalar hooks verificar barreras, ABI, cobertura de asignación/destrucción y versionado. Evidencia y direcciones en docs/THERMODYNAMICS.md. No se modificó código funcional ni se ejecutó el juego.

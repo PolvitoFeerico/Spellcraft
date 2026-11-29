@@ -1,6 +1,6 @@
 # EXT-003 — Termodinámica nativa
 
-Estado: etapa 1 completada; etapa 2 en curso (reconstrucción parcial estática, 2026-11-28). EXT-003 es identificador provisional; todavía no hay implementación de termodinámica.
+Estado: etapas 1 y 2 completadas en el alcance de identificación y reconstrucción estática básica de cuadrícula; etapa 3 pendiente. Persisten requisitos de cobertura y sincronización antes de instalar hooks. EXT-003 es identificador provisional; todavía no hay implementación de termodinámica.
 
 ## Alcance y decisiones
 
@@ -97,4 +97,54 @@ La vtable GridWorldThreaded slot +0x44 apunta a 0x72A110 (ReleaseCell no impleme
 
 Preservar tamaños/ABI originales en primera implementación. Preferir almacenamiento lateral nativo para temperaturas, con identidad y ciclo de vida verificados; no se decide todavía clave por puntero con generación frente a tabla por bloque. Una tabla solo por coordenadas perdería identidad al mover material si no se replica su movimiento; una tabla solo por puntero reutilizaría datos si no se cubren destrucción/reconstrucción. No añadir campos al objeto original antes de cerrar todas las asignaciones y copias.
 
-Etapa 2 permanece en curso: terminar la reconstrucción de movimiento/intercambio, cambios de material en el mismo objeto y por sustitución, consumo de operaciones diferidas, ciclo de vida completo y distinción entre grid/Box2D. Las barreras de ejecución se verificarán antes de instalar hooks (etapa 3). No se ejecutó el juego, no se modificó código funcional ni se añadieron pruebas/diagnósticos. No se han establecido aún temperaturas de azerita ni formato de almacenamiento definitivo.
+En este checkpoint histórico, etapa 2 permanecía en curso: terminar la reconstrucción de movimiento/intercambio, cambios de material en el mismo objeto y por sustitución, consumo de operaciones diferidas, ciclo de vida completo y distinción entre grid/Box2D. Las barreras de ejecución se verificarán antes de instalar hooks (etapa 3). No se ejecutó el juego, no se modificó código funcional ni se añadieron pruebas/diagnósticos. No se han establecido aún temperaturas de azerita ni formato de almacenamiento definitivo.
+
+
+## Etapa 2 — continuación: movimiento, sustitución y operaciones diferidas (2026-11-29)
+
+Se volvió a calcular el SHA-256 de la copia de noita.exe: 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd. Se leyeron las tablas virtuales directamente en las secciones PE y se contrastaron las rutinas mediante objdump -d -Mintel. Las direcciones son VA preferidas para esta compilación; no se ejecutó el binario.
+
+### Movimiento sin recreación del objeto
+
+El slot virtual +0x48 de las vtables de CFireCell, CGasCell y CLiquidCell identifica tres rutas que escriben los punteros directamente en la cuadrícula. El slot +0x4C se invoca después con las coordenadas, y la ruta puede solicitar tratamiento del objeto desplazado si este no acepta el cambio de posición.
+
+| Clase | Entrada de movimiento | Escritura destino: this | Escritura origen: puntero anterior | Posición previa leída |
+|---|---|---|---|---|
+| CFireCell | 0x70A3B0 | 0x70A3E5 | 0x70A3F2 | +0x18, +0x1C |
+| CGasCell | 0x70AAD0 | 0x70AB10 | 0x70AB20 | +0x20, +0x24 |
+| CLiquidCell | 0x70CB40 | 0x70CB75 | 0x70CB82 | +0x18, +0x1C |
+
+El puntero de la celda desplazada se conserva temporalmente antes de ambas escrituras. Si el desplazamiento de esa segunda celda falla, se limpia su slot (0x70A41C, 0x70AB4B, 0x70CBAC) y se llama al slot +0x48 de IGridWorld (no confundir con el mismo índice en ICell). En GridWorld apunta a 0x71F750; en GridWorldThreaded a 0x72B320. El primero comprueba una propiedad virtual de la celda antes de añadirla a GridWorld+0x5B0; el segundo encola un registro de ocho bytes en +0x4F0. El movimiento normal conserva la identidad del objeto y no requiere copiar su temperatura a otro puntero. La temperatura no debe pertenecer exclusivamente a la coordenada. No se afirma que todas las formas de traslado, en particular guardado/recarga o cuerpos físicos, conserven el objeto.
+
+### Sustitución y cambio de material en el mismo objeto
+
+- GridWorld slot +0x20, 0x71B2D0: obtiene el registro de material (ID por stride 0x290 o NULL para ID 0) y delega a 0x71B140. Esta última valida coordenadas y bloque, obtiene el puntero anterior y según el cuarto argumento llama al slot +0x44 para liberarlo (0x71B1F7); si no se autoriza sobrescribir y el slot está ocupado, no procede. Para materiales no nulos y de tipo distinto de 3, crea mediante fábrica 0x7048C0 (llamada 0x71B28D), almacena el nuevo puntero en 0x71B2A5, llama al slot +0x14 con las coordenadas y devuelve el puntero. El tipo 3 sigue la ruta separada 0x71BD10 y no devuelve una celda ordinaria por esta rama. El ID 0 puede retirar la celda previa sin crear otra.
+- GridWorld slot +0x28, 0x71A860: compara el ID actual (material+0x30) con IDs fuente y destino, y llama a 0x71B140 con reemplazo habilitado en 0x71A931/0x71A94D si coincide la fuente y no coincide el destino.
+- 0x71B080: ruta alternativa que acepta un puntero ya creado y lo instala en el slot (0x71B107), tras liberar la celda previa si existe; en coordenadas inválidas o bloque ausente llama a limpieza y destructor del puntero suministrado (0x71B119/0x71B125). No se puede asumir que solo la fábrica de 0x71B140 inserta objetos.
+- Vtable de CSolidCell slot +0x34: 0x70D220 escribe material+0x14 de la celda en 0x70D229 (puntero al nuevo registro) y actualiza otros campos. Vtable CLiquidCell slot +0x34: 0x70D0B0 compara el material, lo sustituye en 0x70D0CC y recalcula propiedades. Son rutas de mutación en el mismo objeto; no implican cambio universal de clase ni de estado.
+
+La conversión termodinámica futura deberá conservar explícitamente temperatura/energía cuando sustituya un objeto por otro, solo si se confirma la conversión y la identidad de la celda original. En modificación in situ se conserva la identidad pero se deben recalcular las propiedades dependientes del material. Las sustituciones de material ajenas a EXT-003 requieren política explícita; no se define aún su semántica energética.
+
+### Colas diferidas y consumidores
+
+0x72ABF0 recorre y reproduce varias colas de GridWorldThreaded sobre la interfaz apuntada por +0x458. Se corroboran los índices virtuales con las dos vtables de mundo ya documentadas.
+
+| Cola desde GridWorldThreaded | Tamaño registro | Productor | Consumidor en 0x72ABF0 | Destino virtual en GridWorld |
+|---|---:|---|---|---|
+| +0x49C | 16 bytes | 0x72B170 | 0x72AC60–0x72ACA5 | +0x20 / 0x71B2D0 |
+| +0x4A8 | 16 bytes | slot +0x28 / 0x72B210 | 0x72ACC0–0x72ACFD | +0x28 / 0x71A860 |
+| +0x4D8 | 16 bytes | 0x72B510 | 0x72AF00–0x72AF3F | +0x3C / 0x71F3C0 |
+
+En +0x49C, los tres primeros DWORD representan los argumentos de posición/material y el cuarto se reproduce como byte; el productor escribe ese byte en 0x72B192. Tras procesar cada vector, el final se reasigna al inicio. El llamador observado en 0x728457 recorre una colección de objetos de trabajo tras otro recorrido que llama a 0x72A8F0 (0x728433) y pone a cero el flag +0x46E (0x72843C). Es candidato a límite de sincronización; el orden observado por sí solo no demuestra que todos los hilos hayan terminado. En la ruta por píxel 0x72A5E8/0x72A6A2 se llama al slot +0x54 de ICell (implementaciones fuego 0x709FC0, gas 0x70A670, líquido 0x70C6E0, sólido 0x70E060). No instrumentarlo todavía.
+
+El consumidor diferido de GridWorld es 0x71FDE0, llamado en 0x71A780 desde la rutina 0x71A6B0. Procesa los vectores de punteros +0x5A4 y +0x5B0. La ruta 0x71FF21/0x71FF2E limpia y destruye una celda retirada de +0x5B0; la ruta 0x71FFF2/0x71FFFE también destruye al superar el límite de 100000 elementos. En 0x72007A llama a 0x71FBA0 sobre cada elemento de +0x5A4 y si devuelve falso añade el puntero a +0x5B0 en 0x7200CE–0x7200D0. No son exclusivamente colas de destrucción: hay comprobaciones y posible tratamiento adicional; no invalidar indiscriminadamente los punteros al encolar. Otra ruta recorre +0x5A4 y destruye objetos en 0x718416/0x718422. Las rutas de guardado y descarga están identificadas como superficie adicional por los nombres RTTI DeleteCellsJob y DeleteCellsPartJob internos a IMPL_SaveWorldChunk_Thread, pero no se ha reconstruido su implementación.
+
+### Distinción con Box2D
+
+0x71B140 discrimina material+0x38 == 3 y llama a 0x71BD10 en lugar de crear una celda por 0x7048C0. La rama tipo 3 de 0x71B480 delega al slot GridWorld +0x1C (0x71D170); este retira el puntero del slot si coincide y lo registra en una estructura +0x59C, sin invocar el destructor allí. Además, la rutina 0x720CF0 contiene referencia comprobada a la cadena «GridWorld::Box2D_ConvertBodyToBody() - phys_bridge = NULL» en 0x720D0C; obtiene el puntero de puente físico desde el argumento +0x11C y recorre la colección en +0x04/+0x08 del puente, con llamadas virtuales +0x98 en 0x720D4F. Esto confirma una ruta distinta de conversión de cuerpos, no su contrato completo. El material rígido puede tener relaciones con la cuadrícula; no se excluye definitivamente del alcance, pero no se tratará como una celda móvil ordinaria sin reconstruir su propiedad y transformación.
+
+### Resultado y preparación de etapa 3
+
+Se considera completada la reconstrucción estática básica de las estructuras y operaciones de cuadrícula necesarias para iniciar la investigación de sincronización de etapa 3. No equivale a reconstrucción exhaustiva de todas las rutas ni a validación en juego. Se selecciona provisionalmente almacenamiento lateral nativo disperso, indexado por puntero y generación de vida, no por coordenada sola. No alterar tamaños/ABI ni el byte de combustión. Si no es posible instrumentar todas las asignaciones y destrucciones relevantes de manera fiable, reconsiderar la clave y la reconciliación al finalizar la simulación; no publicar temperaturas persistentes sin resolver ese problema.
+
+Siguiente paso: reconstruir llamadores de 0x71A6B0 y de la ruta que llama a 0x72ABF0; verificar la barrera efectiva de trabajos, propietarios, ABI real y ubicación segura para aplicar conversiones y mantener identidad, con guardas de versión/firmas. Examinar los caminos de guardado/descarga, reutilización y Box2D antes de habilitar almacenamiento para sus objetos. Ninguna dirección queda aprobada como hook hasta verificar estos requisitos. No se ejecutó Noita, no se modificó el ejecutable ni se añadió código funcional, pruebas o diagnóstico al mod.

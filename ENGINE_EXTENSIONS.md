@@ -571,3 +571,8 @@ El autor entrega noita.exe; su SHA-256 coincide exactamente con la compilación 
 ### EXT-002 / Arcángel — validación manual del autor (2026-11-28)
 
 El autor confirma «comprobe y funciona» sobre la integración publicada en cfbbfd8710fbfd442f26de3ff76a0c37d7772eda. Se considera completada esta etapa, con confirmación funcional general en Noita; no se comunicaron resultados individuales ni cobertura exhaustiva. Se conservan los límites documentados en docs/DAMAGE_API.md. No se modifica código ni se introducen pruebas. Próximo paso sujeto a instrucciones explícitas del autor.
+
+
+### EXT-003 — Termodinámica / etapa 1 (2026-11-28)
+
+El autor autoriza las ocho etapas de ingeniería inversa y extensión nativa para termodinámica numérica, exclusivamente en el mod existente y main. Se recupera la copia previamente aportada de noita.exe y se comprueba su SHA-256, idéntico al de EXT-001 y EXT-002. Análisis PE32 x86, secciones/importaciones, cadenas y desensamblado estático de referencias de propiedades térmicas y estructuras del mundo; evidencia y límites en [docs/THERMODYNAMICS.md](docs/THERMODYNAMICS.md). No se instala ningún hook, no se añade código ni se ejecuta Noita. El método histórico de laboratorio separado queda sustituido para esta extensión por la decisión expresa del autor: solo SpellCraft y main, sin mod auxiliar. Siguiente etapa: reconstruir estructuras de materiales y celdas y seguir sus referencias de uso. EXT-003 es un identificador provisional, no una capacidad disponible.

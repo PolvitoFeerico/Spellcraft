@@ -1,0 +1,4 @@
+<Sprite filename="mods/spellcraft/mechanics/spirit/soul.png" offset_x="12" offset_y="12" default_animation="idle">
+    <RectAnimation name="idle" pos_x="0" pos_y="0" frame_width="24" frame_height="24"
+        frame_count="12" frames_per_row="4" frame_wait="0.1" loop="1" />
+</Sprite>

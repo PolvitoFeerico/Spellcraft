@@ -4,16 +4,16 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3: pendiente de decisión del autor sobre la mecánica complementaria. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3: recuperación del cadáver mediante estado espiritual implementada; pendiente de validación manual. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
 1. Hacer funcional la reaparición en el mismo mundo.
 2. Estatua de checkpoint junto al corazón de cada Montaña Sagrada, activación por interacción E, cinco vidas; quinta muerte devuelve al inicio y desactiva el checkpoint. Estatua con física e indestructibilidad prevista. HUD pequeño de corazones debajo de las varitas; cinco slots consumibles o un corazón infinito en inicio. Inicio ilimitado.
-3. Según la decisión anterior, decidir recuperación del cadáver u otra mecánica complementaria.
+3. Tras morir, regresar como alma al checkpoint o inicio; vuelo libre intangible, sin combate ni recogida, filtro etéreo blanco/azul, mano direccional que se reduce al acercarse al cadáver íntegro, E para resucitar.
 4. Interfaz cerrable con entidad causante, tipo de daño/hechizo y pantalla de muerte original estilo soulslike; diseñar al llegar a esa etapa.
 
-Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 pendiente de decisión; etapa 4 pendiente. La recuperación de HP máximo continúa provisional.
+Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 implementada, pendiente de validación; etapa 4 pendiente. La recuperación de HP máximo continúa provisional.
 
 ## Decisiones confirmadas
 
@@ -26,6 +26,8 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 - Trabajar exclusivamente en el mod principal y main. El autor prueba manualmente jugando. No añadir automatizaciones de prueba, sondas, diagnósticos, scripts de test ni modificaciones de laboratorio sin petición explícita.
 
 ## Estado del código
+
+- Etapa 3: spirit.lua conserva la entidad jugador, suspende componentes y restaura los previamente activos al revivir. Cadáver visual intacto independiente, coordenadas guardadas, arte de alma GIF convertido a 12 fotogramas de 24x24 y mano direccional, filtro shader privado. Consumo de una vida solo al entrar al estado espiritual, sin devolución al recuperar cuerpo. Movimiento WASD a 4 unidades/frame y radio 14 provisionales. No se confirma cobertura de IA por scripts, efectos de eliminación directa, guardado/carga ni visibilidad a través de terreno. Si no puede comenzar, conserva retorno directo previo. Ver docs/RESPAWN.md.
 
 - Reaparición etapa 2: checkpoint.lua v2 elimina detección por bioma. Estatua junto a spawn_hp (corazón), con InteractableComponent, material Box2D protegido y sin DamageModelComponent. Se guardan identidad de origen, posición móvil y cinco vidas. Se integra HUD de corazones (arte aportado por el autor) y migración de montañas ya generadas si conservan el marcador coop_respawn. Primera a cuarta muerte retornan junto a la estatua, quinta vuelve al inicio. Misma estatua activa no recarga. Ver docs/RESPAWN.md.
 
@@ -47,7 +49,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Etapa 3: decidir con el autor si se incorpora recuperación del cadáver u otra mecánica complementaria. No implementar sin su decisión. La interfaz de muerte se mantiene para la etapa 4.
+- Etapa 3: el autor comprobará funcionamiento jugando; corregir únicamente según sus observaciones. No avanzar a interfaz de muerte (etapa 4) sin confirmación.
 
 ## Referencias
 

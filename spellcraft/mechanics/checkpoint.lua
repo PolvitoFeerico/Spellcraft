@@ -64,7 +64,8 @@ function C.ensure_existing()
 end
 function C.activate(player,statue)
     if not alive(player) or not EntityHasTag(player,"player_unit")
-        or EntityHasTag(player,"polymorphed_player") then return false end
+        or EntityHasTag(player,"polymorphed_player")
+        or EntityHasTag(player,"spellcraft_spirit") then return false end
     local model=EntityGetFirstComponent(player,"DamageModelComponent")
     if not model then return false end
     local hp=ComponentGetValue2(model,"hp")

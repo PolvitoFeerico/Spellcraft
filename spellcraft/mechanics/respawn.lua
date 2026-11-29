@@ -1,8 +1,9 @@
--- Logical death and immediate return in the same world.
+-- Logical death, checkpoint return and spiritual recovery in the same world.
 -- Keep the original player entity until the respawn is complete; no native
 -- binary patch, new player, inventory transfer or world restart.
 local R = {}
 local checkpoint = dofile("mods/spellcraft/mechanics/checkpoint.lua")
+local spirit = dofile("mods/spellcraft/mechanics/spirit.lua")
 local function finite(n)
     return type(n)=="number" and n==n and math.abs(n)<math.huge
 end
@@ -20,6 +21,7 @@ local function get_model(player)
     return EntityGetFirstComponent(player,"DamageModelComponent")
 end
 function R.update_player(player)
+    if spirit.active(player) then spirit.update(player); return end
     local model=get_model(player)
     if not model then return end
     -- Respect explicit native/scripted kills and the normal completed ending.
@@ -50,6 +52,10 @@ function R.update_player(player)
     if hp>0 then return end
     local next_state
     x,y,next_state=checkpoint.destination(x,y)
+    if spirit.enter(player,model,x,y) then
+        checkpoint.commit(next_state)
+        return
+    end
     -- Retain the entity and its existing state. Full HP is provisional.
     EntitySetTransform(player,x,y)
     local character=EntityGetFirstComponent(player,"CharacterDataComponent")

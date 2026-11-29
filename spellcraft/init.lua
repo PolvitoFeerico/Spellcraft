@@ -61,7 +61,7 @@ if damage_provider then
         for _,event in ipairs(events) do
             local player=event.attacker
             if event.holy_amount>0 and player>0 and EntityGetIsAlive(player)
-                and EntityHasTag(player,"player_unit") then
+                and EntityHasTag(player,"player_unit") and not EntityHasTag(player,"spellcraft_spirit") then
                 if not sessions[player] then sessions[player]=archangel.new_session(player) end
                 sessions[player](event)
             end
@@ -111,12 +111,14 @@ end
 
 lab.wrap_spawn()
 
--- Respawn, stage 1. Compose existing callbacks instead of replacing their work.
+-- Respawn and spiritual recovery. Compose existing callbacks.
+dofile("mods/spellcraft/mechanics/spirit/filter.lua")
 ModMaterialsFileAdd("mods/spellcraft/mechanics/checkpoint/materials.xml")
 ModLuaFileAppend("data/scripts/biomes/temple_altar.lua","mods/spellcraft/mechanics/checkpoint/temple_append.lua")
 local respawn = dofile("mods/spellcraft/mechanics/respawn.lua")
 local checkpoint = dofile("mods/spellcraft/mechanics/checkpoint.lua")
 local lives_hud = dofile("mods/spellcraft/mechanics/checkpoint/hud.lua")
+local spirit_hud = dofile("mods/spellcraft/mechanics/spirit.lua")
 local last_statue_scan = -60
 local previous_respawn_spawn = OnPlayerSpawned
 function OnPlayerSpawned(player)
@@ -138,4 +140,5 @@ function OnWorldPostUpdate()
         last_statue_scan=frame
     end
     lives_hud.draw()
+    spirit_hud.draw()
 end

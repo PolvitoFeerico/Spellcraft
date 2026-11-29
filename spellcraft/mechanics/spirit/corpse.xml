@@ -1,0 +1,4 @@
+<Entity name="Cuerpo del jugador" tags="spellcraft_spirit_corpse,teleportable_NOT,polymorphable_NOT">
+    <SpriteComponent image_file="mods/spellcraft/mechanics/spirit/corpse_sprite.xml"
+        rect_animation="rest" offset_x="6" offset_y="10" alpha="1" z_index="0.5" />
+</Entity>

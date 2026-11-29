@@ -801,8 +801,9 @@ v6_first_value:
  lea esi,[ebp+0x400]
  lea edi,[ebp+0x410]
  call phase_pair_compute
- cmp eax,2
- jne v6_fail
+ jmp v19_pair_gate
+ .fill 4,1,0x90
+v19_pair_resume:
  xor edi,edi
  call phase_pair_reserve
  test eax,eax
@@ -846,7 +847,7 @@ v6_unset:
  mov eax,3
 v6_fail:
  add esp,4
- call pair_complete
+ call v19_pair_finish
 v6_release:
  call release
 v6_done:
@@ -2514,7 +2515,9 @@ ca_stale:
 ca_numeric:
  mov eax,7
 ca_finish:
- mov dword ptr [ebp+152],0
+ jmp v19_ca_finish
+ .fill 5,1,0x90
+v19_ca_resume:
  mov dword ptr [ebp+0x458],0
  mov dword ptr [ebp+0x468],0
  mov dword ptr [ebp+104],0
@@ -2617,8 +2620,9 @@ pp_first_managed:
  je pp_zero
  mov dword ptr [esp+120],8
 pp_attempt:
- mov dword ptr [ebp+0x4a0],0
- mov dword ptr [ebp+0x4b0],0
+ jmp v19_attempt_reset
+ .fill 15,1,0x90
+v19_attempt_resume:
  # Restore scratch temperatures before retrying. Actual records stay untouched.
  lea esi,[ebp+0x400]
  lea edi,[ebp+0x410]
@@ -2652,8 +2656,8 @@ pp_attempt:
  jmp pp_restore
 pp_maybe_reduce:
  # Only phase boundary rejections get retried; numeric/capacity errors do not.
- cmp eax,5
- jne pp_restore
+ jmp v19_reduce_gate
+v19_reduce_resume:
  cmp dword ptr [esp+120],0
  je pp_restore
  dec dword ptr [esp+120]
@@ -2873,7 +2877,7 @@ pp_validate:
  mov eax,2
  jmp pp_advance_done
 pp_try_convert:
- call pp_convert_gas
+ call v19_convert
  jmp pp_advance_done
 pp_transition:
  # No partial pair commit if either side requires conversion.
@@ -3166,3 +3170,485 @@ pg_reject_direct:
  mov eax,5
  ret
 .org 0x4000
+# V19: a pair may charge one cross-class transition exactly to its latent limit.
+# Transfer is committed before a zero-excess V15 replacement is requested.
+# No factory call from a worker; failure to replace does not undo heat transfer.
+# Cross conversion is restricted to explicitly submitted (batch=2) contacts.
+# Scratch +a4 destination ID, +a8 source class, +ac destination class.
+# +4c0 signed cap for A, +4c8 selected scratch on already-charged retry.
+# ID zero capacity-table high DWORD is the cross-pair opt-in.
+# int pair_cross_enable(int enabled)
+pair_cross_enable:
+ push ebp
+ mov ebp,0x11223344
+ call acquire
+ xor eax,eax
+ cmp dword ptr [ebp+72],0
+ jne pc_enable_done
+ mov edx,[esp+8]
+ cmp edx,1
+ ja pc_enable_done
+ mov [ebp+0x904004],edx
+ mov eax,1
+pc_enable_done:
+ call release
+ pop ebp
+ ret
+v19_attempt_reset:
+ mov dword ptr [ebp+0x4a0],0
+ mov dword ptr [ebp+0x4b0],0
+ mov dword ptr [ebp+0x4a4],0
+ mov dword ptr [ebp+0x4b4],0
+ jmp v19_attempt_resume
+v19_reduce_gate:
+ cmp eax,15
+ jne pc_reduce_ordinary
+ cmp dword ptr [esp+120],0
+ je pc_reduce_fail
+ dec dword ptr [esp+120]
+ movsd xmm0,[ebp+0x4c0]
+ movsd [esp+112],xmm0
+ jmp pp_attempt
+pc_reduce_fail:
+ mov eax,5
+ jmp pp_restore
+pc_reduce_ordinary:
+ cmp eax,5
+ jne pp_restore
+ jmp v19_reduce_resume
+# Active rule EDI, sign EBX, scratch ESI, available E in XMM3.
+# Caller pp_advance stores signed Q at [esp+4] on entry to this wrapper.
+v19_convert:
+ call pp_convert_gas
+ cmp eax,5
+ jne pc_return
+ cmp dword ptr [ebp+0x904004],1
+ jne pc_return
+ cmp dword ptr [ebp+120],2
+ jne pc_return
+ push ebx
+ push edi
+ sub esp,32
+ mov [esp],edi
+ mov [esp+4],ebx
+ # Locals +8/+12 source/dest classes, +16 target ID, +20 cell.
+ mov eax,[esi]
+ mov [esp+20],eax
+ mov ecx,[ebp+80]
+ mov edx,[ebp+84]
+ lea edi,[ebp+0x400]
+ cmp esi,edi
+ je pc_coords
+ cmp dword ptr [ebp+196],1
+ je pc_y
+ inc ecx
+ jmp pc_coords
+pc_y:
+ inc edx
+pc_coords:
+ cmp dword ptr [eax],0x33445502
+ je pc_liquid
+ cmp dword ptr [eax],0x33445503
+ jne pc_reject
+ cmp [eax+0x20],ecx
+ jne pc_reject
+ cmp [eax+0x24],edx
+ jne pc_reject
+ mov dword ptr [esp+8],2
+ jmp pc_world
+pc_liquid:
+ cmp [eax+0x18],ecx
+ jne pc_reject
+ cmp [eax+0x1c],edx
+ jne pc_reject
+ cmp dword ptr [eax+0x3c],0
+ jne pc_reject
+ mov dword ptr [esp+8],1
+pc_world:
+ mov eax,[ebp+160]
+ test eax,eax
+ jz pc_reject
+ cmp dword ptr [eax],0x33445505
+ jne pc_reject
+ mov eax,[eax+0x458]
+ test eax,eax
+ jz pc_reject
+ cmp dword ptr [eax],0x33445506
+ jne pc_reject
+ mov eax,[eax+0x53c]
+ test eax,eax
+ jz pc_reject
+ mov ecx,[ebp+0x470]
+ lea edx,[ebp+0x400]
+ cmp esi,edx
+ je pc_source_id
+ mov ecx,[ebp+0x474]
+pc_source_id:
+ test ecx,ecx
+ jz pc_reject
+ cmp ecx,[eax+0x24]
+ jae pc_reject
+ imul ebx,ecx,0x290
+ add ebx,[eax+0x18]
+ mov edx,[esp+20]
+ cmp [edx+0x14],ebx
+ jne pc_reject
+ cmp [ebx+0x30],ecx
+ jne pc_reject
+ mov ecx,[esp+8]
+ cmp [ebx+0x38],ecx
+ jne pc_reject
+ cmp dword ptr [ebx+0x204],0
+ jne pc_reject
+ xor ecx,3
+ mov [esp+12],ecx
+ mov edi,[esp]
+ mov edx,[edi]
+ test edx,edx
+ jz pc_reject
+ cmp edx,65535
+ ja pc_reject
+ cmp edx,[eax+0x24]
+ jae pc_reject
+ mov [esp+16],edx
+ imul edi,edx,0x290
+ add edi,[eax+0x18]
+ cmp [edi+0x30],edx
+ jne pc_reject
+ cmp [edi+0x38],ecx
+ jne pc_reject
+ cmp byte ptr [edi+0x8c],0
+ jne pc_reject
+ mov eax,edx
+ call pp_capacity
+ test eax,eax
+ jz pc_reject
+ movsd xmm0,[eax]
+ pxor xmm2,xmm2
+ ucomisd xmm0,xmm2
+ jbe pc_reject
+ mov edx,[eax+4]
+ and edx,0x7ff00000
+ cmp edx,0x7ff00000
+ je pc_reject
+ # Require positive latent heat and incoming energy in the active direction.
+ mov edi,[esp]
+ mov ebx,[esp+4]
+ ucomisd xmm2,[edi+16]
+ jae pc_reject
+ movsd xmm4,[esp+44]
+ cmp ebx,1
+ jne pc_q_cool
+ ucomisd xmm4,xmm2
+ jbe pc_reject
+ jmp pc_next_rule
+pc_q_cool:
+ cmp ebx,-1
+ jne pc_reject
+ ucomisd xmm4,xmm2
+ jae pc_reject
+pc_next_rule:
+ # At zero excess, destination must not already cross its next threshold.
+ mov eax,[esp+16]
+ shl eax,6
+ lea edx,[ebp+eax+0x504000]
+ movsd xmm0,[edi+8]
+ cmp ebx,1
+ jne pc_next_cool
+ cmp dword ptr [edx],0
+ je pc_ready_check
+ ucomisd xmm0,[edx+8]
+ ja pc_reject
+ jmp pc_ready_check
+pc_next_cool:
+ cmp dword ptr [edx+32],0
+ je pc_ready_check
+ ucomisd xmm0,[edx+40]
+ jb pc_reject
+pc_ready_check:
+ # If a previous factory attempt failed, the charged original may still exist.
+ # Request replacement with no additional debit from either endpoint.
+ mov edx,[esi+4]
+ cmp [edx+4],ebx
+ jne pc_exact
+ ucomisd xmm0,[edx+8]
+ jne pc_exact
+ movsd xmm1,[edx+0x303000]
+ ucomisd xmm1,[edi+16]
+ jne pc_exact
+ mov eax,[esp+16]
+ mov [esi+0xa4],eax
+ mov eax,[esp+8]
+ mov [esi+0xa8],eax
+ mov eax,[esp+12]
+ mov [esi+0xac],eax
+ mov [ebp+0x4c8],esi
+ mov eax,16
+ jmp pc_done
+pc_exact:
+ # Exact completion in the current evaluation: stage the full latent state.
+ ucomisd xmm3,[edi+16]
+ jne pc_cap
+ mov eax,[esp+16]
+ mov [esi+0xa4],eax
+ mov eax,[esp+8]
+ mov [esi+0xa8],eax
+ mov eax,[esp+12]
+ mov [esi+0xac],eax
+ movsd [esi+8],xmm0
+ mov [esi+0x80],ebx
+ movsd xmm1,[edi+16]
+ movsd [esi+0x88],xmm1
+ mov eax,2
+ jmp pc_done
+pc_cap:
+ # Q_required = sign*(L-progress) - C*(T-threshold).
+ # Re-run the two endpoints with the same reduced signed Q; never write here.
+ movsd xmm5,[edi+16]
+ cmp dword ptr [edx+4],0
+ je pc_cap_sign
+ subsd xmm5,[edx+0x303000]
+pc_cap_sign:
+ cmp ebx,1
+ je pc_cap_sensible
+ pxor xmm1,xmm1
+ subsd xmm1,xmm5
+ movapd xmm5,xmm1
+pc_cap_sensible:
+ movsd xmm1,[edx+8]
+ subsd xmm1,[edi+8]
+ mulsd xmm1,[edi+24]
+ subsd xmm5,xmm1
+ movsd [esp+24],xmm5
+ mov eax,[esp+28]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pc_reject
+ cmp ebx,1
+ jne pc_cap_cool
+ ucomisd xmm5,xmm2
+ jbe pc_reject
+ ucomisd xmm5,xmm4
+ jae pc_reject
+ jmp pc_cap_axis
+pc_cap_cool:
+ ucomisd xmm5,xmm2
+ jae pc_reject
+ ucomisd xmm5,xmm4
+ jbe pc_reject
+pc_cap_axis:
+ lea eax,[ebp+0x400]
+ cmp esi,eax
+ je pc_cap_store
+ subsd xmm2,xmm5
+ movapd xmm5,xmm2
+pc_cap_store:
+ movsd [ebp+0x4c0],xmm5
+ mov eax,15
+ jmp pc_done
+pc_reject:
+ mov eax,5
+pc_done:
+ add esp,32
+ pop edi
+ pop ebx
+pc_return:
+ ret
+# Gate before either record is reserved/written. Reject two cross-class
+# completions in one contact, or a second in-place conversion with one cross.
+v19_pair_gate:
+ cmp eax,2
+ jne v6_fail
+ cmp dword ptr [ebp+0x478],1
+ jne v19_pair_resume
+ cmp dword ptr [ebp+0x4a4],0
+ je pc_gate_b
+ cmp dword ptr [ebp+0x4b4],0
+ jne pc_gate_reject
+ cmp dword ptr [ebp+0x4b0],0
+ jne pc_gate_reject
+ jmp v19_pair_resume
+pc_gate_b:
+ cmp dword ptr [ebp+0x4b4],0
+ je v19_pair_resume
+ cmp dword ptr [ebp+0x4a0],0
+ je v19_pair_resume
+pc_gate_reject:
+ mov eax,5
+ jmp v6_fail
+# Called after pair commit (2) or already-ready retry (16), under side lock.
+# Convert only a fully charged, current override; no further energy is taken.
+v19_pair_finish:
+ push eax
+ cmp dword ptr [ebp+120],2
+ jne pc_finish_fallback
+ cmp eax,16
+ je pc_finish_retry
+ cmp eax,2
+ jne pc_finish_fallback
+ cmp dword ptr [ebp+0x478],1
+ jne pc_finish_fallback
+ lea esi,[ebp+0x400]
+ cmp dword ptr [esi+0xa4],0
+ jne pc_finish_select
+ lea esi,[ebp+0x410]
+ cmp dword ptr [esi+0xa4],0
+ je pc_finish_fallback
+ jmp pc_finish_select
+pc_finish_retry:
+ mov esi,[ebp+0x4c8]
+ lea eax,[ebp+0x400]
+ cmp esi,eax
+ je pc_finish_select
+ lea eax,[ebp+0x410]
+ cmp esi,eax
+ jne pc_finish_fallback
+pc_finish_select:
+ mov ebx,[esi]
+ mov eax,ebx
+ call pair_find
+ test edx,edx
+ jz pc_finish_fallback
+ mov eax,[edx+4]
+ cmp eax,1
+ je pc_finish_dir
+ cmp eax,-1
+ jne pc_finish_fallback
+pc_finish_dir:
+ mov ecx,[ebp+0x470]
+ lea edi,[ebp+0x400]
+ cmp esi,edi
+ je pc_finish_id
+ mov ecx,[ebp+0x474]
+pc_finish_id:
+ test ecx,ecx
+ jz pc_finish_fallback
+ cmp ecx,65535
+ ja pc_finish_fallback
+ mov edi,[ebx+0x14]
+ test edi,edi
+ jz pc_finish_fallback
+ cmp [edi+0x30],ecx
+ jne pc_finish_fallback
+ shl ecx,6
+ lea edi,[ebp+ecx+0x504000]
+ cmp eax,1
+ je pc_finish_rule
+ add edi,32
+pc_finish_rule:
+ mov ecx,[edi]
+ test ecx,ecx
+ jz pc_finish_fallback
+ cmp ecx,[esi+0xa4]
+ jne pc_finish_fallback
+ mov eax,[edx+8]
+ cmp eax,[edi+8]
+ jne pc_finish_fallback
+ mov eax,[edx+12]
+ cmp eax,[edi+12]
+ jne pc_finish_fallback
+ mov eax,[edx+0x303000]
+ cmp eax,[edi+16]
+ jne pc_finish_fallback
+ mov eax,[edx+0x303004]
+ cmp eax,[edi+20]
+ jne pc_finish_fallback
+ # Save the source record across capacity/world resolution; nothing committed yet.
+ push edx
+ mov eax,ecx
+ call pp_capacity
+ test eax,eax
+ jz pc_finish_stack_fail
+ mov ecx,[eax]
+ mov edx,[eax+4]
+ mov [ebp+0x460],ecx
+ mov [ebp+0x464],edx
+ mov eax,[ebp+160]
+ test eax,eax
+ jz pc_finish_stack_fail
+ cmp dword ptr [eax],0x33445505
+ jne pc_finish_stack_fail
+ mov eax,[eax+0x458]
+ test eax,eax
+ jz pc_finish_stack_fail
+ cmp dword ptr [eax],0x33445506
+ jne pc_finish_stack_fail
+ mov [ebp+0x468],eax
+ pop edx
+ # Set V15 ticket to the selected charged cell, with zero excess energy.
+ mov eax,[ebp+0x470]
+ lea ecx,[ebp+0x400]
+ cmp esi,ecx
+ je pc_finish_coord_done
+ mov eax,[ebp+0x474]
+ cmp dword ptr [ebp+196],1
+ je pc_finish_y
+ inc dword ptr [ebp+80]
+ jmp pc_finish_coord_done
+pc_finish_y:
+ inc dword ptr [ebp+84]
+pc_finish_coord_done:
+ mov [ebp+200],eax
+ mov [ebp+204],eax
+ mov eax,[esi+0xa4]
+ mov [ebp+196],eax
+ mov eax,[esi+0xa8]
+ mov [ebp+144],eax
+ mov eax,[esi+0xac]
+ mov [ebp+148],eax
+ mov [ebp+152],ebx
+ mov [ebp+0x440],edx
+ mov eax,[edx+4]
+ mov [ebp+0x444],eax
+ mov [ebp+232],eax
+ mov eax,[edx+8]
+ mov [ebp+0x448],eax
+ mov [ebp+88],eax
+ mov eax,[edx+12]
+ mov [ebp+0x44c],eax
+ mov [ebp+92],eax
+ mov eax,[edx+0x303000]
+ mov [ebp+0x450],eax
+ mov eax,[edx+0x303004]
+ mov [ebp+0x454],eax
+ mov dword ptr [ebp+224],0
+ mov dword ptr [ebp+228],0
+ mov dword ptr [ebp+96],1
+ mov dword ptr [ebp+100],1
+ mov dword ptr [ebp+104],1
+ mov dword ptr [ebp+108],0
+ mov dword ptr [ebp+112],0
+ mov dword ptr [ebp+116],0
+ mov dword ptr [ebp+124],0
+ mov dword ptr [ebp+128],0
+ # Mark the single coordinate visited so no worker consumes this ticket.
+ mov dword ptr [ebp+256],1
+ mov dword ptr [ebp+120],4
+ mov dword ptr [ebp+0x458],4
+ mov dword ptr [ebp+76],9
+ add esp,4
+ ret
+pc_finish_stack_fail:
+ pop edx
+pc_finish_fallback:
+ pop eax
+ cmp eax,16
+ jne pc_finish_ordinary
+ mov eax,5
+pc_finish_ordinary:
+ jmp pair_complete
+# If the V15 replacement fails before insertion, distinguish the charged pair
+# from a rejected transfer. Post-insertion uncertainty is still state 14.
+v19_ca_finish:
+ cmp dword ptr [ebp+120],4
+ jne pc_ca_clear
+ cmp eax,12
+ je pc_ca_clear
+ cmp eax,14
+ je pc_ca_clear
+ mov [ebp+124],eax
+ mov eax,15
+pc_ca_clear:
+ mov dword ptr [ebp+152],0
+ jmp v19_ca_resume
+.org 0x4800

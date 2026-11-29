@@ -236,7 +236,9 @@ function M.new(provider,config)
         end
         local ok,err=phase_rules.install(provider)
         if not ok then return nil,err end
-        return provider.enable_pair_gas_conversion(in_place_gas==true)
+        ok,err=provider.enable_pair_gas_conversion(in_place_gas==true)
+        if not ok then return nil,err end
+        return provider.enable_pair_cross_conversion(cross_class==true)
     end
     local function exchange(axis,x,y,a,b,G,seconds)
         local fn=axis=="vertical" and provider.exchange_pair_vertical or provider.exchange_pair

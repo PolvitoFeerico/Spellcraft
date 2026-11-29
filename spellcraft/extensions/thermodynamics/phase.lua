@@ -94,7 +94,7 @@ function M.compile(profiles,definitions)
         return {material=r.to,temperature=value,latent_j=0}
     end
     -- state = {material,temperature,latent_j?,direction?}; direction is required
-    -- only for an unfinished phase transition (positive latent_j).
+    -- for an incomplete or fully charged phase transition (positive latent_j).
     -- heat_j is signed energy delivered to the cell, not a temperature delta.
     -- Returns a NEW state, and an optional conversion proposal. Caller must
     -- publish it only if the corresponding native transaction succeeds.
@@ -113,7 +113,7 @@ function M.compile(profiles,definitions)
             if state.direction~=1 and state.direction~=-1 then return nil,"missing phase direction" end
             sign=state.direction
             r=rules[id] and rules[id][sign]
-            if not r or t~=r.threshold or progress>=r.latent then return nil,"invalid partial transition" end
+            if not r or t~=r.threshold or progress>r.latent then return nil,"invalid partial transition" end
         elseif state.direction~=nil then
             return nil,"unexpected phase direction"
         elseif heat_j~=0 then

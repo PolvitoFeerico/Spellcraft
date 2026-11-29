@@ -706,3 +706,8 @@ Capacidad calorífica inmutable por material, incluidos perfiles sin fase. Pares
 ### EXT-003 / etapa 6 — conversión in situ por conducción V18 (2026-11-29)
 
 Con in_place_gas_conversion habilitado, un contacto puede preparar cambio gas→gas compatible de uno o ambos extremos y contabilizar calor latente y sobrante en el destino. Se revalidan IDs y se reservan los dos registros antes de escribir; se conserva backoff y Q/−Q. Sin creación o eliminación de instancia, sin pares líquido↔gas ni sólidos. Opción desactivada por defecto, 13 detours intactos, núcleo completo ensamblado y cotejado; Noita sin ejecutar. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — carga y sustitución por conducción V19 (2026-11-29)
+
+V19 limita Q para cargar exactamente una transición de calor latente positivo líquido↔gas en un par individual, publicando Q/−Q antes de pedir reemplazo V15 sin excedente. Un fallo previo a inserción conserva el intercambio publicado y devuelve phase_charged; reintento elegible de carga completa no vuelve a transferir energía. Sin sustituciones de lotes regionales ni cuerpos rígidos. Opciones desactivadas; trece detours intactos. Parche incremental ensamblado y cotejado, no recompilación independiente del conjunto completo ni ejecución en Noita. Ver docs/THERMODYNAMICS.md.

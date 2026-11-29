@@ -800,26 +800,26 @@ v6_first_value:
  mov [edi+12],eax
  lea esi,[ebp+0x400]
  lea edi,[ebp+0x410]
- call pair_compute
+ call phase_pair_compute
  cmp eax,2
  jne v6_fail
  xor edi,edi
- call v6_reserve
+ call phase_pair_reserve
  test eax,eax
  jz v6_full
  mov [ebp+0x420],eax
  mov edi,eax
  lea esi,[ebp+0x410]
- call v6_reserve
+ call phase_pair_reserve
  test eax,eax
  jz v6_full
  mov [ebp+0x424],eax
  lea esi,[ebp+0x400]
  mov edx,[ebp+0x420]
- call v6_write
+ call phase_pair_write
  lea esi,[ebp+0x410]
  mov edx,[ebp+0x424]
- call v6_write
+ call phase_pair_write
  mov eax,2
  jmp v6_fail
 v6_sample:
@@ -1666,11 +1666,7 @@ pair_filter_submit:
  jmp pair_submit_resume
 pair_material:
  call material_id
- push eax
- call phase_managed
- test eax,eax
- pop eax
- jne pair_material_reject
+ mov [ebp+esi*4+0x470],eax
  mov ecx,[ebp+esi*4+204]
  test ecx,ecx
  jz pair_material_continue
@@ -2529,3 +2525,307 @@ ca_finish:
  pop ebx
  ret
 .org 0x3400
+# Phase-aware pair exchange. Both materials must have registered phase rules;
+# mixed contacts remain unsupported. All computation takes place in scratch.
+phase_pair_compute:
+ mov dword ptr [ebp+0x478],0
+ mov eax,[ebp+0x470]
+ call phase_managed
+ mov ebx,eax
+ mov eax,[ebp+0x474]
+ call phase_managed
+ test ebx,ebx
+ jnz pp_first_managed
+ test eax,eax
+ jnz pp_unsupported
+ jmp pair_compute
+pp_first_managed:
+ test eax,eax
+ jz pp_unsupported
+ mov eax,[ebp+204]
+ cmp eax,[ebp+0x470]
+ jne pp_unsupported
+ mov eax,[ebp+208]
+ cmp eax,[ebp+0x474]
+ jne pp_unsupported
+ # Verify both capacities and derive a single signed exchange Q.
+ push ebx
+ push esi
+ push edi
+ sub esp,120
+ movdqu [esp],xmm0
+ movdqu [esp+16],xmm1
+ movdqu [esp+32],xmm2
+ movdqu [esp+48],xmm3
+ movdqu [esp+64],xmm4
+ movdqu [esp+80],xmm5
+ stmxcsr [esp+96]
+ mov dword ptr [esp+100],0x1f80
+ ldmxcsr [esp+100]
+ mov eax,[ebp+0x470]
+ call pp_capacity
+ test eax,eax
+ jz pp_bad
+ movsd xmm0,[eax+24]
+ mulsd xmm0,[ebp+168]
+ mov eax,[ebp+0x474]
+ call pp_capacity
+ test eax,eax
+ jz pp_bad
+ movsd xmm1,[eax+24]
+ mulsd xmm1,[ebp+176]
+ # The two effective conductance weights must agree within relative 1e-12.
+ # Check finite nonnegative weights, allowing both exactly zero.
+ movsd [esp+104],xmm0
+ mov eax,[esp+108]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pp_bad
+ movsd [esp+104],xmm1
+ mov eax,[esp+108]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pp_bad
+ pxor xmm2,xmm2
+ ucomisd xmm0,xmm2
+ jb pp_bad
+ ucomisd xmm1,xmm2
+ jb pp_bad
+ movapd xmm3,xmm0
+ maxsd xmm3,xmm1
+ movapd xmm4,xmm0
+ minsd xmm4,xmm1
+ ucomisd xmm3,xmm2
+ je pp_zero
+ # ratio of smaller to larger must be >= 1 - 1e-12.
+ divsd xmm4,xmm3
+ mov dword ptr [esp+104],0xffffdcd1
+ mov dword ptr [esp+108],0x3fefffff
+ ucomisd xmm4,[esp+104]
+ jb pp_bad
+ # Q = (Tb - Ta) * effective weight. Use same Q for both sides.
+ movsd xmm0,[edi+8]
+ subsd xmm0,[esi+8]
+ mulsd xmm0,xmm3
+ movsd [esp+112],xmm0
+ mov eax,[esp+116]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pp_bad
+ ucomisd xmm0,xmm2
+ je pp_zero
+ mov eax,[ebp+0x470]
+ call pp_advance
+ cmp eax,2
+ jne pp_restore
+ # Second cell receives the negative of the exact same computed Q.
+ movsd xmm0,[esp+112]
+ pxor xmm1,xmm1
+ subsd xmm1,xmm0
+ movapd xmm0,xmm1
+ lea esi,[ebp+0x410]
+ mov eax,[ebp+0x474]
+ call pp_advance
+ cmp eax,2
+ jne pp_restore
+ mov dword ptr [ebp+0x478],1
+ movsd xmm0,[ebp+0x408]
+ movsd [ebp+88],xmm0
+ movsd xmm0,[ebp+0x418]
+ movsd [ebp+144],xmm0
+ mov eax,2
+ jmp pp_restore
+pp_zero:
+ # No energy transfer: keep both original scratch temperatures and latent state.
+ movsd xmm0,[esi+8]
+ movsd [ebp+88],xmm0
+ movsd xmm0,[edi+8]
+ movsd [ebp+144],xmm0
+ mov eax,2
+ jmp pp_restore
+pp_bad:
+ mov eax,7
+pp_restore:
+ ldmxcsr [esp+96]
+ movdqu xmm0,[esp]
+ movdqu xmm1,[esp+16]
+ movdqu xmm2,[esp+32]
+ movdqu xmm3,[esp+48]
+ movdqu xmm4,[esp+64]
+ movdqu xmm5,[esp+80]
+ add esp,120
+ pop edi
+ pop esi
+ pop ebx
+ ret
+pp_unsupported:
+ mov eax,5
+ ret
+# EAX material ID => EAX pointer to one registered directional rule or zero.
+pp_capacity:
+ shl eax,6
+ lea eax,[ebp+eax+0x504000]
+ cmp dword ptr [eax],0
+ jne pp_cap_done
+ add eax,32
+ cmp dword ptr [eax],0
+ jne pp_cap_done
+ xor eax,eax
+pp_cap_done:
+ ret
+# EAX material ID, ESI scratch record, XMM0 signed Q. Return status;
+# write scratch temperature, direction and latent only on success.
+pp_advance:
+ push edi
+ push ebx
+ sub esp,16
+ movsd [esp],xmm0
+ shl eax,6
+ lea edi,[ebp+eax+0x504000]
+ mov edx,[esi+4]
+ mov ebx,[edx+4]
+ cmp ebx,0
+ jne pp_active
+ mov ebx,1
+ test dword ptr [esp+4],0x80000000
+ jz pp_choose
+ mov ebx,-1
+ jmp pp_choose
+pp_active:
+ cmp ebx,1
+ je pp_choose
+ cmp ebx,-1
+ jne pp_advance_bad
+pp_choose:
+ cmp ebx,1
+ je pp_rule
+ add edi,32
+pp_rule:
+ cmp dword ptr [edi],0
+ jne pp_has_rule
+ # No rule in this direction, but known C from opposite rule.
+ cmp dword ptr [edx+4],0
+ jne pp_advance_bad
+ mov eax,edi
+ cmp ebx,1
+ jne pp_other_heat
+ add eax,32
+ jmp pp_other
+pp_other_heat:
+ sub eax,32
+pp_other:
+ cmp dword ptr [eax],0
+ je pp_advance_bad
+ movsd xmm1,[esp]
+ divsd xmm1,[eax+24]
+ addsd xmm1,[edx+8]
+ pxor xmm2,xmm2
+ xor ebx,ebx
+ jmp pp_validate
+pp_has_rule:
+ movsd xmm3,[edx+8]
+ subsd xmm3,[edi+8]
+ mulsd xmm3,[edi+24]
+ addsd xmm3,[esp]
+ cmp ebx,1
+ je pp_progress
+ pxor xmm2,xmm2
+ subsd xmm2,xmm3
+ movapd xmm3,xmm2
+pp_progress:
+ cmp dword ptr [edx+4],0
+ je pp_available
+ addsd xmm3,[edx+0x303000]
+pp_available:
+ movsd [esp+8],xmm3
+ mov eax,[esp+12]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pp_advance_bad
+ pxor xmm2,xmm2
+ ucomisd xmm3,xmm2
+ jb pp_sensible
+ ucomisd xmm3,[edi+16]
+ jae pp_transition
+ movsd xmm1,[edi+8]
+ movapd xmm2,xmm3
+ pxor xmm3,xmm3
+ ucomisd xmm2,xmm3
+ jne pp_validate
+ xor ebx,ebx
+ jmp pp_validate
+pp_sensible:
+ divsd xmm3,[edi+24]
+ movsd xmm1,[edi+8]
+ cmp ebx,1
+ jne pp_sensible_cool
+ addsd xmm1,xmm3
+ jmp pp_reverse
+pp_sensible_cool:
+ subsd xmm1,xmm3
+pp_reverse:
+ # Reject a reversal that crosses the other threshold within this step.
+ cmp dword ptr [edx+4],0
+ je pp_sensible_done
+ cmp ebx,1
+ jne pp_reverse_heat
+ cmp dword ptr [edi+32],0
+ je pp_sensible_done
+ ucomisd xmm1,[edi+40]
+ jbe pp_transition
+ jmp pp_sensible_done
+pp_reverse_heat:
+ cmp dword ptr [edi-32],0
+ je pp_sensible_done
+ ucomisd xmm1,[edi-24]
+ jae pp_transition
+pp_sensible_done:
+ pxor xmm2,xmm2
+ xor ebx,ebx
+pp_validate:
+ movsd [esp+8],xmm1
+ mov eax,[esp+12]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pp_advance_bad
+ mov dword ptr [esp+8],0x66666666
+ mov dword ptr [esp+12],0xc0711266
+ ucomisd xmm1,[esp+8]
+ jb pp_advance_bad
+ movsd [esi+8],xmm1
+ mov [esi+0x80],ebx
+ movsd [esi+0x88],xmm2
+ mov eax,2
+ jmp pp_advance_done
+pp_transition:
+ # No partial pair commit if either side requires conversion.
+ mov eax,5
+ jmp pp_advance_done
+pp_advance_bad:
+ mov eax,7
+pp_advance_done:
+ add esp,16
+ pop ebx
+ pop edi
+ ret
+phase_pair_reserve:
+ cmp dword ptr [ebp+0x478],1
+ je v6_changed
+ jmp v6_reserve
+phase_pair_write:
+ cmp dword ptr [ebp+0x478],1
+ jne v6_write
+ mov eax,[esi+8]
+ mov [edx+8],eax
+ mov eax,[esi+12]
+ mov [edx+12],eax
+ mov eax,[esi+0x80]
+ mov [edx+4],eax
+ mov eax,[esi+0x88]
+ mov [edx+0x303000],eax
+ mov eax,[esi+0x8c]
+ mov [edx+0x303004],eax
+ mov eax,[esi]
+ mov [edx],eax
+ ret
+.org 0x3900

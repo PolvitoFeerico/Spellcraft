@@ -284,7 +284,7 @@ function M.new(provider,config)
                 local along=axis==1 and y or x
                 local owned=not (axis==0 and j.skip_top and y==j.y)
                     and not (axis==1 and j.skip_left and x==j.x)
-                if owned and a and b and not phase_rules.manages(a.id) and not phase_rules.manages(b.id) and along%512~=511 then
+                if owned and a and b and phase_rules.manages(a.id)==phase_rules.manages(b.id) and along%512~=511 then
                     local G=physics.interface_conductance(a.conductivity,b.conductivity,j.area,j.distance)
                     if G and G>0 then
                         entries[#entries+1]={x=x,y=y,axis=axis,a=a.id,b=b.id,

@@ -691,3 +691,8 @@ Se añade un paso nativo de elegibilidad previa de una propuesta revalidada. Rec
 ### EXT-003 / etapa 6 — sustitución diferida líquido↔gas V15 (2026-11-29)
 
 V15 incorpora una transacción experimental opt-in entre clases 1 y 2. Prepara el destino con fábrica nativa, revalida original y reserva override, inserta y notifica en la fase 0x71A7C4 tras consolidación y antes de programar nueva física. Conserva gas→gas; 13 detours, opciones desactivadas por defecto. Fuente V14 recompilado idéntico y V15 compilado completo, sin ejecución Windows. No se demuestra exclusión global ni reversión de efectos laterales del constructor/inserción; estado posterior incierto se distingue de conversión confirmada. Sin sólido/Box2D ni conducción con fase. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — conducción con calor latente V16 (2026-11-29)
+
+Se añade cálculo conjunto de Q y −Q para dos materiales con reglas de fase, incluyendo progreso latente y reversión. Se reservan y escriben ambos estados bajo el lock; se rechaza el contacto completo si requiere una conversión o falla la capacidad. Pares mixtos aún excluidos; contactos regionales entre dos perfiles de fase permitidos. Conserva conversiones V15 experimentales y 13 detours. Se documentan construcción y retirada de tipo 3 vinculadas a cuerpo físico, sin habilitar fusión/solidificación. Núcleo completo ensamblado y cotejado, sin ejecución de Noita. Ver docs/THERMODYNAMICS.md.

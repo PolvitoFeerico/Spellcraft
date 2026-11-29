@@ -696,3 +696,8 @@ V15 incorpora una transacción experimental opt-in entre clases 1 y 2. Prepara e
 ### EXT-003 / etapa 6 — conducción con calor latente V16 (2026-11-29)
 
 Se añade cálculo conjunto de Q y −Q para dos materiales con reglas de fase, incluyendo progreso latente y reversión. Se reservan y escriben ambos estados bajo el lock; se rechaza el contacto completo si requiere una conversión o falla la capacidad. Pares mixtos aún excluidos; contactos regionales entre dos perfiles de fase permitidos. Conserva conversiones V15 experimentales y 13 detours. Se documentan construcción y retirada de tipo 3 vinculadas a cuerpo físico, sin habilitar fusión/solidificación. Núcleo completo ensamblado y cotejado, sin ejecución de Noita. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — conducción mixta y paso adaptativo V17 (2026-11-29)
+
+Capacidad calorífica inmutable por material, incluidos perfiles sin fase. Pares mixtos admitidos con IDs y capacidades registrados, incluidos lotes regionales. Hasta ocho reducciones de Q al rechazar un cruce de umbral; ambos extremos reciben Q reducido y −Q, sin conversión por contacto ni garantía de completar fase. Mantiene ruta convencional, conversiones V15 experimentales y 13 detours. Núcleo completo ensamblado/cotejado, sin ejecución de Noita. Fusión/solidificación pendientes de contrato de cuerpo rígido. Ver docs/THERMODYNAMICS.md.

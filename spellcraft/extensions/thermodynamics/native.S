@@ -488,7 +488,7 @@ poll_end:
  mov dword ptr [ebp+152],0
  lea edi,[ebp+4096]
  xor eax,eax
- mov ecx,0x240c00
+ mov ecx,0x260c00
  cld
  rep stosd
  call release
@@ -2525,8 +2525,8 @@ ca_finish:
  pop ebx
  ret
 .org 0x3400
-# Phase-aware pair exchange. Both materials must have registered phase rules;
-# mixed contacts remain unsupported. All computation takes place in scratch.
+# Phase-aware pair exchange. Mixed contacts require registered capacities.
+# All computation takes place in scratch; a bounded backoff reduces oversized Q.
 phase_pair_compute:
  mov dword ptr [ebp+0x478],0
  mov eax,[ebp+0x470]
@@ -2537,11 +2537,9 @@ phase_pair_compute:
  test ebx,ebx
  jnz pp_first_managed
  test eax,eax
- jnz pp_unsupported
+ jnz pp_first_managed
  jmp pair_compute
 pp_first_managed:
- test eax,eax
- jz pp_unsupported
  mov eax,[ebp+204]
  cmp eax,[ebp+0x470]
  jne pp_unsupported
@@ -2552,7 +2550,7 @@ pp_first_managed:
  push ebx
  push esi
  push edi
- sub esp,120
+ sub esp,128
  movdqu [esp],xmm0
  movdqu [esp+16],xmm1
  movdqu [esp+32],xmm2
@@ -2566,13 +2564,13 @@ pp_first_managed:
  call pp_capacity
  test eax,eax
  jz pp_bad
- movsd xmm0,[eax+24]
+ movsd xmm0,[eax]
  mulsd xmm0,[ebp+168]
  mov eax,[ebp+0x474]
  call pp_capacity
  test eax,eax
  jz pp_bad
- movsd xmm1,[eax+24]
+ movsd xmm1,[eax]
  mulsd xmm1,[ebp+176]
  # The two effective conductance weights must agree within relative 1e-12.
  # Check finite nonnegative weights, allowing both exactly zero.
@@ -2614,10 +2612,22 @@ pp_first_managed:
  je pp_bad
  ucomisd xmm0,xmm2
  je pp_zero
+ mov dword ptr [esp+120],8
+pp_attempt:
+ # Restore scratch temperatures before retrying. Actual records stay untouched.
+ lea esi,[ebp+0x400]
+ lea edi,[ebp+0x410]
+ mov eax,[esi+4]
+ movsd xmm1,[eax+8]
+ movsd [esi+8],xmm1
+ mov eax,[edi+4]
+ movsd xmm1,[eax+8]
+ movsd [edi+8],xmm1
+ movsd xmm0,[esp+112]
  mov eax,[ebp+0x470]
  call pp_advance
  cmp eax,2
- jne pp_restore
+ jne pp_maybe_reduce
  # Second cell receives the negative of the exact same computed Q.
  movsd xmm0,[esp+112]
  pxor xmm1,xmm1
@@ -2627,7 +2637,7 @@ pp_first_managed:
  mov eax,[ebp+0x474]
  call pp_advance
  cmp eax,2
- jne pp_restore
+ jne pp_maybe_reduce
  mov dword ptr [ebp+0x478],1
  movsd xmm0,[ebp+0x408]
  movsd [ebp+88],xmm0
@@ -2635,6 +2645,22 @@ pp_first_managed:
  movsd [ebp+144],xmm0
  mov eax,2
  jmp pp_restore
+pp_maybe_reduce:
+ # Only phase boundary rejections get retried; numeric/capacity errors do not.
+ cmp eax,5
+ jne pp_restore
+ cmp dword ptr [esp+120],0
+ je pp_restore
+ dec dword ptr [esp+120]
+ mov dword ptr [esp+104],0
+ mov dword ptr [esp+108],0x3fe00000
+ movsd xmm0,[esp+112]
+ mulsd xmm0,[esp+104]
+ pxor xmm1,xmm1
+ ucomisd xmm0,xmm1
+ je pp_restore
+ movsd [esp+112],xmm0
+ jmp pp_attempt
 pp_zero:
  # No energy transfer: keep both original scratch temperatures and latent state.
  movsd xmm0,[esi+8]
@@ -2653,7 +2679,7 @@ pp_restore:
  movdqu xmm3,[esp+48]
  movdqu xmm4,[esp+64]
  movdqu xmm5,[esp+80]
- add esp,120
+ add esp,128
  pop edi
  pop esi
  pop ebx
@@ -2661,17 +2687,39 @@ pp_restore:
 pp_unsupported:
  mov eax,5
  ret
-# EAX material ID => EAX pointer to one registered directional rule or zero.
+# EAX material ID => EAX pointer to canonical C double or zero.
+# For legacy phase registration allow rule C; reject discrepancies.
 pp_capacity:
+ lea edx,[ebp+eax*8+0x904000]
  shl eax,6
- lea eax,[ebp+eax+0x504000]
- cmp dword ptr [eax],0
- jne pp_cap_done
- add eax,32
- cmp dword ptr [eax],0
- jne pp_cap_done
+ lea ecx,[ebp+eax+0x504000]
+ cmp dword ptr [ecx],0
+ jne pp_cap_rule
+ add ecx,32
+ cmp dword ptr [ecx],0
+ jne pp_cap_rule
+ mov eax,[edx]
+ or eax,[edx+4]
+ jz pp_cap_missing
+ mov eax,edx
+ ret
+pp_cap_rule:
+ mov eax,[edx]
+ or eax,[edx+4]
+ jz pp_cap_legacy
+ mov eax,[edx]
+ cmp eax,[ecx+24]
+ jne pp_cap_missing
+ mov eax,[edx+4]
+ cmp eax,[ecx+28]
+ jne pp_cap_missing
+ mov eax,edx
+ ret
+pp_cap_legacy:
+ lea eax,[ecx+24]
+ ret
+pp_cap_missing:
  xor eax,eax
-pp_cap_done:
  ret
 # EAX material ID, ESI scratch record, XMM0 signed Q. Return status;
 # write scratch temperature, direction and latent only on success.
@@ -2680,8 +2728,28 @@ pp_advance:
  push ebx
  sub esp,16
  movsd [esp],xmm0
+ mov edx,eax
  shl eax,6
  lea edi,[ebp+eax+0x504000]
+ cmp dword ptr [edi],0
+ jne pp_advance_phase
+ cmp dword ptr [edi+32],0
+ jne pp_advance_phase
+ # Ordinary material: requires a registered capacity and no latent state.
+ mov eax,edx
+ call pp_capacity
+ test eax,eax
+ jz pp_advance_bad
+ mov edx,[esi+4]
+ cmp dword ptr [edx+4],0
+ jne pp_advance_bad
+ movsd xmm1,[esp]
+ divsd xmm1,[eax]
+ addsd xmm1,[edx+8]
+ pxor xmm2,xmm2
+ xor ebx,ebx
+ jmp pp_validate
+pp_advance_phase:
  mov edx,[esi+4]
  mov ebx,[edx+4]
  cmp ebx,0
@@ -2828,4 +2896,52 @@ phase_pair_write:
  mov eax,[esi]
  mov [edx],eax
  ret
-.org 0x3900
+ .org 0x3b00
+# int capacity_register(uint32 id,uint32 lo,uint32 hi)
+# Immutable per world; same-value registration is idempotent.
+capacity_register:
+ push ebp
+ push ebx
+ mov ebp,0x11223344
+ call acquire
+ xor ebx,ebx
+ cmp dword ptr [ebp+72],0
+ jne cr_done
+ mov eax,[esp+12]
+ test eax,eax
+ jz cr_done
+ cmp eax,65535
+ ja cr_done
+ mov edx,[esp+20]
+ test edx,0x80000000
+ jnz cr_done
+ mov ecx,edx
+ and ecx,0x7ff00000
+ cmp ecx,0x7ff00000
+ je cr_done
+ mov ecx,[esp+16]
+ or ecx,edx
+ jz cr_done
+ lea ecx,[ebp+eax*8+0x904000]
+ mov eax,[ecx]
+ or eax,[ecx+4]
+ jz cr_new
+ mov eax,[esp+16]
+ cmp eax,[ecx]
+ jne cr_done
+ cmp edx,[ecx+4]
+ jne cr_done
+ jmp cr_ok
+cr_new:
+ mov eax,[esp+16]
+ mov [ecx],eax
+ mov [ecx+4],edx
+cr_ok:
+ mov ebx,1
+cr_done:
+ call release
+ mov eax,ebx
+ pop ebx
+ pop ebp
+ ret
+.org 0x3c00

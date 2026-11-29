@@ -22,9 +22,9 @@
 -- Contact kind="energy": x,y,material,heat_j (signed J per application, nonzero),
 -- interval_frames, timeout_frames (optional); no seconds required. Conversion is opt-in.
 -- Configured sources for phase-managed materials require width=height=1 and use a
--- phase-aware reservoir step. Filtered pairs/batches between two phase-managed
--- materials transfer sensible/latent heat together; if either needs conversion,
--- the entire contact is rejected. Mixed ordinary/phase contacts are unsupported.
+-- phase-aware reservoir step. Filtered pairs/batches may mix phase and ordinary
+-- materials using registered heat capacities; up to eight reductions of Q if a
+-- phase boundary would be crossed. No conversion is performed by a pair.
 -- A transition_required result is a proposal only; opt-in conversions revalidate it.
 -- in_place_gas_conversion=true permits only compatible gas->gas rules, no allocation.
 -- cross_class_conversion=true enables bounded experimental liquid<->gas conversion.

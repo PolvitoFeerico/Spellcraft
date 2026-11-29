@@ -3,8 +3,8 @@
 local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
-local DATA_SIZE,CODE_SIZE=0x904000,0x4000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V16\0"
+local DATA_SIZE,CODE_SIZE=0x984000,0x4000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V17\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -32,13 +32,13 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x3900 then return nil end
+    if #body~=0x3c00 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03,0x2513,0x288c}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03,0x2513,0x288c,0x3b03}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3,0x1203,0x2883}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
@@ -180,6 +180,7 @@ local function open(allow_install)
     local cross_submit=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2800)
     local commit_cross=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2840)
     local commit_both=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2860)
+    local capacity_register=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t)",code+0x3b00)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction,expected,capacity)
@@ -214,11 +215,22 @@ local function open(allow_install)
     end
     provider.material_id=material_id
     local function finite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
+    -- Immutable capacity per material for mixed phase/sensible contacts.
+    function provider.register_heat_capacity(material,capacity)
+        local id=material_id(material)
+        if not id or not finite(capacity) or capacity<=0 then return nil,"invalid heat capacity" end
+        local value=ffi.new("double[1]",capacity)
+        local words=ffi.cast("uint32_t*",value)
+        if capacity_register(id,words[0],words[1])~=1 then return nil,"heat capacity rejected" end
+        return true
+    end
     function provider.register_phase_rule(from,to,direction,threshold,latent,capacity)
         local a,b=material_id(from),material_id(to)
         if not a or not b or a==b or (direction~=1 and direction~=-1)
             or not finite(threshold) or threshold< -273.15 or not finite(latent) or latent<0
             or not finite(capacity) or capacity<=0 then return nil,"invalid phase rule" end
+        local ok,err=provider.register_heat_capacity(a,capacity)
+        if not ok then return nil,err end
         local params=ffi.new("double[3]")
         params[0],params[1],params[2]=threshold,latent,capacity
         if phase_register(a,b,direction,params)~=1 then return nil,"phase rule rejected" end

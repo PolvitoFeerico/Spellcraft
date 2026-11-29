@@ -3,8 +3,8 @@
 local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
-local DATA_SIZE,CODE_SIZE=0x904000,0x2000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V11\0"
+local DATA_SIZE,CODE_SIZE=0x904000,0x3000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V12\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -31,13 +31,13 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x1f00 then return nil end
+    if #body~=0x2200 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03,0x2103}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3,0x1203}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
@@ -162,6 +162,7 @@ local function open(allow_install)
     local batch_submit=ffi.cast("int (__cdecl *)(const void*,uint32_t)",code+0x1680)
     local batch_collect=ffi.cast("int (__cdecl *)(void*,int,uint32_t)",code+0x1780)
     local phase_register=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,int,const void*)",code+0x1c00)
+    local revalidate_submit=ffi.cast("int (__cdecl *)(void)",code+0x2100)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction,expected,capacity)
@@ -319,6 +320,12 @@ local function open(allow_install)
                 unsupported=tonumber(stats[3]),unset=tonumber(stats[4]),numeric=tonumber(stats[5]),
                 skipped=tonumber(stats[6])}
     end
+    -- One-shot revalidation of the immediately preceding transition proposal.
+    -- Own the mailbox exclusively; a new request/cancel/reset invalidates it.
+    function provider.revalidate_transition()
+        if revalidate_submit()~=1 then return nil,"no eligible transition proposal" end
+        return true
+    end
     local function collect(finish)
         local result=ffi.new("uint32_t[16]")
         local state=tonumber(poll(result,finish and 1 or 0))
@@ -339,12 +346,12 @@ local function open(allow_install)
             stats.visited=stats.ok+stats.capacity+stats.unsupported+stats.unset+stats.numeric
             return ({[1]="pending",[2]="complete",[6]="partial"})[state] or "invalid",stats
         end
-        if state==9 then
+        if state==9 or state==10 then
             local threshold,excess=ffi.new("double[1]"),ffi.new("double[1]")
             ffi.copy(threshold,result,8)
             ffi.copy(excess,ffi.cast("uint32_t*",result)+13,8)
-            -- Informational only: not a reservation, identity token or pending conversion.
-            return "transition_required",{from=tonumber(result[12]),to=tonumber(result[11]),
+            -- State 10 confirms a new visit only, not a reservation or committed conversion.
+            return state==10 and "transition_revalidated" or "transition_required",{from=tonumber(result[12]),to=tonumber(result[11]),
                 threshold=tonumber(threshold[0]),excess_j=tonumber(excess[0]),
                 direction=tonumber(ffi.cast("int32_t",result[15]))}
         end
@@ -356,7 +363,7 @@ local function open(allow_install)
             local direction=tonumber(ffi.cast("int32_t",result[15]))
             return "ok",tonumber(value[0]),tonumber(result[12]),{latent_j=tonumber(latent[0]),direction=direction~=0 and direction or nil}
         end
-        return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported",[7]="numeric",[9]="transition_required"})[state] or "invalid"
+        return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported",[7]="numeric",[9]="transition_required",[11]="stale_transition"})[state] or "invalid"
     end
     function provider.poll() return collect(false) end
     function provider.finish_batch() return collect(true) end

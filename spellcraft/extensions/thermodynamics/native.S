@@ -1475,8 +1475,9 @@ phase_required:
  subsd xmm2,xmm0
  movapd xmm0,xmm2
 phase_proposal:
- mov eax,[esi]
- mov [ebp+196],eax
+ jmp phase_ticket_capture
+ .fill 3,1,0x90
+phase_proposal_resume:
  movsd xmm1,[esi+8]
  movsd [ebp+88],xmm1
  movsd [ebp+224],xmm0
@@ -1596,7 +1597,8 @@ material_missing:
  xor eax,eax
  ret
 material_visit:
- call material_id
+ jmp material_ticket_dispatch
+material_visit_resume:
  mov [ebp+200],eax
  cmp dword ptr [ebp+76],7
  je phase_visit
@@ -1622,8 +1624,9 @@ material_visit_continue:
 material_visit_reject:
  jmp visit_unsupported
 submit_filter:
- mov eax,[esp+60]
- mov [ebp+204],eax
+ jmp submit_ticket_clear
+ .fill 5,1,0x90
+submit_filter_resume:
  mov eax,[esp+64]
  mov [ebp+236],eax
  mov eax,[esp+68]
@@ -1682,3 +1685,108 @@ pair_material_reject:
 # Preserve flags/registers, hold side lock across original material store
 # and candidate invalidation. Existing overrides survive in-place changes.
 .org 0x1f00
+# Capture only the current side record and identity; never dereference a retained cell.
+phase_ticket_capture:
+ mov [ebp+152],ebx
+ mov [ebp+0x440],edx
+ mov eax,[edx+4]
+ mov [ebp+0x444],eax
+ mov eax,[edx+8]
+ mov [ebp+0x448],eax
+ mov eax,[edx+12]
+ mov [ebp+0x44c],eax
+ cmp dword ptr [ebp+0x444],0
+ je ticket_capture_done
+ mov eax,[edx+0x303000]
+ mov [ebp+0x450],eax
+ mov eax,[edx+0x303004]
+ mov [ebp+0x454],eax
+ticket_capture_done:
+ mov eax,[esi]
+ mov [ebp+196],eax
+ jmp phase_proposal_resume
+.org 0x1f80
+material_ticket_dispatch:
+ call material_id
+ cmp dword ptr [ebp+76],9
+ je phase_ticket_check
+ jmp material_visit_resume
+submit_ticket_clear:
+ mov dword ptr [ebp+152],0
+ mov eax,[esp+60]
+ mov [ebp+204],eax
+ jmp submit_filter_resume
+.org 0x2000
+# Run under existing visit lock; compare identity and exact side state at the same coordinates.
+phase_ticket_check:
+ cmp eax,[ebp+204]
+ jne ticket_stale
+ cmp [ebp+152],ebx
+ jne ticket_stale
+ mov eax,ebx
+ call pair_find
+ test edx,edx
+ jnz ticket_record
+ call profile
+ test edx,edx
+ jz ticket_stale
+ticket_record:
+ cmp edx,[ebp+0x440]
+ jne ticket_stale
+ mov eax,[edx+4]
+ cmp eax,[ebp+0x444]
+ jne ticket_stale
+ mov ecx,[edx+8]
+ cmp ecx,[ebp+0x448]
+ jne ticket_stale
+ mov ecx,[edx+12]
+ cmp ecx,[ebp+0x44c]
+ jne ticket_stale
+ test eax,eax
+ jz ticket_valid
+ mov ecx,[edx+0x303000]
+ cmp ecx,[ebp+0x450]
+ jne ticket_stale
+ mov ecx,[edx+0x303004]
+ cmp ecx,[ebp+0x454]
+ jne ticket_stale
+ticket_valid:
+ inc dword ptr [ebp+108]
+ mov eax,10
+ jmp ticket_finish
+ticket_stale:
+ inc dword ptr [ebp+116]
+ mov eax,11
+ticket_finish:
+ mov dword ptr [ebp+152],0
+ jmp visit_complete
+.org 0x2100
+# int revalidate_submit(void). Only the immediately preceding unconsumed ticket is eligible.
+ push ebp
+ push ebx
+ mov ebp,0x11223344
+ call acquire
+ xor ebx,ebx
+ cmp dword ptr [ebp+72],0
+ jne ticket_submit_done
+ cmp dword ptr [ebp+76],7
+ je ticket_submit_check
+ cmp dword ptr [ebp+76],8
+ jne ticket_submit_done
+ticket_submit_check:
+ cmp dword ptr [ebp+152],0
+ je ticket_submit_done
+ mov dword ptr [ebp+76],9
+ mov dword ptr [ebp+104],1
+ mov dword ptr [ebp+108],0
+ mov dword ptr [ebp+116],0
+ mov dword ptr [ebp+256],0
+ mov dword ptr [ebp+72],1
+ mov ebx,1
+ticket_submit_done:
+ call release
+ mov eax,ebx
+ pop ebx
+ pop ebp
+ ret
+.org 0x2200

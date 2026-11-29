@@ -173,6 +173,7 @@ function M.new(provider,config)
     local scheduler={}
     -- Pure proposal remains available; native energy contacts stop before conversion.
     scheduler.propose_phase=phase_rules.advance
+    scheduler.prepare_conversion=phase_rules.prepare_conversion
     local function refresh_automatic(frame)
         if not automatic then return end
         if last_refresh and frame-last_refresh<AUTO_REFRESH then return end

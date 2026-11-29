@@ -72,6 +72,27 @@ function M.compile(profiles,definitions)
         end
         return true
     end
+    -- Translate the native proposal into a destination state, without committing it.
+    function registry.prepare_conversion(proposal)
+        if type(proposal)~="table" or not valid_id(proposal.from) or not valid_id(proposal.to)
+            or (proposal.direction~=1 and proposal.direction~=-1)
+            or not temperature(proposal.threshold) or not finite(proposal.excess_j)
+            or proposal.excess_j*proposal.direction<0 then
+            return nil,"invalid conversion proposal"
+        end
+        local r=rules[proposal.from] and rules[proposal.from][proposal.direction]
+        local c=capacities[proposal.to]
+        if not r or not c or r.to~=proposal.to or r.threshold~=proposal.threshold then
+            return nil,"conversion rule mismatch"
+        end
+        local value=r.threshold+proposal.excess_j/c
+        if not temperature(value) then return nil,"invalid destination temperature" end
+        local next_rule=rules[r.to] and rules[r.to][r.sign]
+        if next_rule and (value-next_rule.threshold)*r.sign>0 then
+            return nil,"split energy across next phase threshold"
+        end
+        return {material=r.to,temperature=value,latent_j=0}
+    end
     -- state = {material,temperature,latent_j?,direction?}; direction is required
     -- only for an unfinished phase transition (positive latent_j).
     -- heat_j is signed energy delivered to the cell, not a temperature delta.
@@ -120,9 +141,11 @@ function M.compile(profiles,definitions)
             return result(id,r.threshold,available,available>0 and sign or nil)
         end
         -- One transition per call. Remainder heats/cools destination at its C.
-        local next_state,err=result(r.to,r.threshold+sign*(available-r.latent)/capacities[r.to],0)
+        local proposal={from=id,to=r.to,threshold=r.threshold,direction=sign,
+            latent_heat=r.latent,excess_j=sign*(available-r.latent)}
+        local next_state,err=registry.prepare_conversion(proposal)
         if not next_state then return nil,err end
-        return next_state,{from=id,to=r.to,threshold=r.threshold,direction=sign,latent_heat=r.latent}
+        return next_state,proposal
     end
     return registry
 end

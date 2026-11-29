@@ -671,3 +671,8 @@ V10 almacena progreso latente double por identidad y registra reglas de fase nat
 ### EXT-003 / etapa 6 — fuentes con fase y propuestas V11 (2026-11-29)
 
 V11 permite fuentes de temperatura fija sobre una celda con reglas de fase, con verificación de capacidad y cálculo energético aproximado por paso. Conserva progreso latente y devuelve propuesta de conversión (origen, destino, umbral, energía sobrante y sentido) sin alterar el original si se alcanza el requisito. Se mantiene bloqueo de pares con fase y exclusión de conversiones reales. Doce detours sin cambios, fuente completo ensamblado y módulos phase/scheduler comprobados por sintaxis. Se revisa transferencia de objetos preexistentes y la notificación de colocación aún pendiente de verificar. Configuración vacía, sin validación en juego. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — revalidación de propuestas V12 (2026-11-29)
+
+V12 captura identidad y estado térmico al proponer una transición; una solicitud individual permite comparar ambos en una nueva visita y descartar discrepancias. No reserva ni convierte. El registro de reglas calcula el estado de destino con su capacidad y rechaza cruces de otro umbral sin resolver. Se documentan los efectos secundarios de retirada y notificación nativas; falta demostrar la propiedad de la sustitución y transferir estado de forma indivisible. Doce detours intactos, parche incremental ensamblado y cotejado, sin validación en Noita. Ver docs/THERMODYNAMICS.md.

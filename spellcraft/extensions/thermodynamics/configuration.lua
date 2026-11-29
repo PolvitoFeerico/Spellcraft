@@ -15,7 +15,7 @@
 -- (default 1), area, distance, seconds, interval_frames, timeout_frames (optional).
 -- At least one physical material profile is required. No world-wide activation.
 -- Automatically selected windows share the existing mailbox and work budgets.
--- Phase rules: immutable native registration at world start; conversion not yet connected.
+-- Phase rules: immutable native registration at world start; opt-in same-class gas conversion only.
 -- phase_transitions: dense array; from/to are names of configured materials.
 -- direction="heating" or "cooling", threshold (C), latent_heat (J per cell, >=0).
 -- One outgoing rule per source/direction. Reverse thresholds may differ.
@@ -23,5 +23,6 @@
 -- interval_frames, timeout_frames (optional); no seconds required. Stops before conversion.
 -- Configured sources for phase-managed materials require width=height=1 and use a
 -- phase-aware reservoir step. Ordinary native sources/pairs still reject those materials.
--- A transition_required result is a proposal only; no conversion or energy is committed.
-return {materials={},contacts={},automatic={enabled=false},phase_transitions={}}
+-- A transition_required result is a proposal only; opt-in gas conversion revalidates it.
+-- in_place_gas_conversion=true permits only compatible gas->gas rules, no allocation.
+return {materials={},contacts={},automatic={enabled=false},phase_transitions={},in_place_gas_conversion=false}

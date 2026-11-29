@@ -78,6 +78,10 @@ function M.new(provider,config)
         names[#names+1]=name
     end
     table.sort(names)
+    local in_place_gas=config.in_place_gas_conversion
+    if in_place_gas~=nil and type(in_place_gas)~="boolean" then
+        return nil,"invalid in-place gas conversion setting"
+    end
     local definitions=config.phase_transitions
     if definitions==nil then definitions={} end
     local phase_rules,phase_err=phase.compile(profiles,definitions)
@@ -334,7 +338,17 @@ function M.new(provider,config)
                 finish(frame)
                 return
             end
-            local status=provider.poll()
+            local status,proposal=provider.poll()
+            if status=="transition_required" and in_place_gas and active.phase~="conversion"
+                and (j.kind=="energy" or j.kind=="phase_source") then
+                local prepared=phase_rules.prepare_conversion(proposal)
+                local destination=prepared and by_id[prepared.material]
+                if destination and provider.commit_gas_transition(destination.heat_capacity) then
+                    active.phase="conversion"
+                    active.deadline=frame+j.timeout
+                    return
+                end
+            end
             if status=="pending" then
                 if frame<active.deadline then return end
                 if j.kind=="source" then provider.finish_batch() else provider.cancel() end

@@ -676,3 +676,8 @@ V11 permite fuentes de temperatura fija sobre una celda con reglas de fase, con 
 ### EXT-003 / etapa 6 — revalidación de propuestas V12 (2026-11-29)
 
 V12 captura identidad y estado térmico al proponer una transición; una solicitud individual permite comparar ambos en una nueva visita y descartar discrepancias. No reserva ni convierte. El registro de reglas calcula el estado de destino con su capacidad y rechaza cruces de otro umbral sin resolver. Se documentan los efectos secundarios de retirada y notificación nativas; falta demostrar la propiedad de la sustitución y transferir estado de forma indivisible. Doce detours intactos, parche incremental ensamblado y cotejado, sin validación en Noita. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — conversión in situ de gas V13 (2026-11-29)
+
+Primera ruta de cambio de material escrita, limitada a dos gases compatibles de tipo 2. Revalida identidad y slot, resuelve material destino por tabla nativa, verifica metadatos seleccionados y reserva override; conserva la instancia y escribe material/temperatura sin construcción/destrucción. Opt-in desactivado por defecto; no garantiza exclusión global ni nueva inicialización de color/edad. No convierte entre clases. Parche incremental ensamblado y marcadores verificados, doce detours intactos. Sin validación en juego. Ver docs/THERMODYNAMICS.md.

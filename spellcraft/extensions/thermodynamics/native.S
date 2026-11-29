@@ -2,7 +2,7 @@
 .code32
 .text
 # Markers: storage 0x11223344, active 0x11223345, state 0x11223346,
-# vtables 0x33445501..04, continuations 0x55667701..0c.
+# vtables 0x33445501..06 (05 worker, 06 world), continuations 0x55667701..0c.
 # Header: lock +64, active +68, state +72, op +76, x/y +80/+84,
 # source/value +88/+92, width/height +96/+100, remaining +104, ok +108,
 # capacity +112, unsupported +116, batch +120, unset +124, numeric +128,
@@ -1751,9 +1751,8 @@ ticket_record:
  cmp ecx,[ebp+0x454]
  jne ticket_stale
 ticket_valid:
- inc dword ptr [ebp+108]
- mov eax,10
- jmp ticket_finish
+ jmp gas_gate
+ .fill 5,1,0x90
 ticket_stale:
  inc dword ptr [ebp+116]
  mov eax,11
@@ -1761,7 +1760,200 @@ ticket_finish:
  mov dword ptr [ebp+152],0
  jmp visit_complete
 .org 0x2100
-# int revalidate_submit(void). Only the immediately preceding unconsumed ticket is eligible.
+revalidate_submit:
+ xor edx,edx
+ jmp ticket_submit_shared
+.org 0x2200
+# Same-class gas transition only. Current visit, side lock already held.
+gas_gate:
+ cmp dword ptr [ebp+0x458],1
+ je gas_check
+ inc dword ptr [ebp+108]
+ mov eax,10
+ jmp ticket_finish
+gas_check:
+ cmp dword ptr [ebx],0x33445503
+ jne gas_unsupported
+ # Verify the current slot from the native scan, and the cell's coordinates.
+ mov eax,[esp+8]
+ sub eax,[esp+4]
+ cmp [eax],ebx
+ jne gas_stale
+ mov eax,[ebx+0x20]
+ cmp eax,[ebp+80]
+ jne gas_stale
+ mov eax,[ebx+0x24]
+ cmp eax,[ebp+84]
+ jne gas_stale
+ # Saved EDI in pushad is the current native worker, not a retained pointer.
+ mov eax,[esp+12]
+ cmp dword ptr [eax],0x33445505
+ jne gas_unsupported
+ mov eax,[eax+0x458]
+ test eax,eax
+ jz gas_unsupported
+ cmp dword ptr [eax],0x33445506
+ jne gas_unsupported
+ mov eax,[eax+0x53c]
+ test eax,eax
+ jz gas_unsupported
+ # Container +24 count, +18 array. Match both IDs and source pointer.
+ mov ecx,[ebp+204]
+ cmp ecx,[eax+0x24]
+ jae gas_unsupported
+ imul ecx,ecx,0x290
+ add ecx,[eax+0x18]
+ cmp ecx,[ebx+0x14]
+ jne gas_stale
+ cmp dword ptr [ecx+0x38],2
+ jne gas_unsupported
+ mov esi,[ebp+196]
+ test esi,esi
+ jz gas_unsupported
+ cmp esi,[eax+0x24]
+ jae gas_unsupported
+ imul esi,esi,0x290
+ add esi,[eax+0x18]
+ cmp dword ptr [esi+0x38],2
+ jne gas_unsupported
+ mov eax,[esi+0x30]
+ cmp eax,[ebp+196]
+ jne gas_unsupported
+ # Restrict constructor-dependent lifetime/flags and combustion properties.
+ mov eax,[ecx+0x154]
+ cmp eax,[esi+0x154]
+ jne gas_unsupported
+ mov eax,[ecx+0x158]
+ cmp eax,[esi+0x158]
+ jne gas_unsupported
+ mov eax,[ecx+0x8c]
+ cmp eax,[esi+0x8c]
+ jne gas_unsupported
+ mov eax,[ecx+0x9c]
+ cmp eax,[esi+0x9c]
+ jne gas_unsupported
+ # Reserve an existing or free record without changing anything yet.
+ mov eax,ebx
+ call bucket
+ xor edi,edi
+ mov ecx,8
+gas_find:
+ cmp [edx],ebx
+ je gas_existing
+ cmp dword ptr [edx],0
+ jne gas_next
+ test edi,edi
+ cmovz edi,edx
+gas_next:
+ add edx,16
+ loop gas_find
+ test edi,edi
+ jz gas_capacity
+ jmp gas_calculate
+gas_existing:
+ mov edi,edx
+gas_calculate:
+ # Validate destination capacity and sensible destination temperature.
+ sub esp,48
+ movdqu [esp],xmm0
+ movdqu [esp+16],xmm1
+ stmxcsr [esp+32]
+ mov dword ptr [esp+36],0x1f80
+ ldmxcsr [esp+36]
+ movsd xmm0,[ebp+0x460]
+ pxor xmm1,xmm1
+ ucomisd xmm0,xmm1
+ jbe gas_numeric_simd
+ mov eax,[ebp+0x464]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je gas_numeric_simd
+ # Match the declared capacity against any destination phase rule.
+ mov eax,[ebp+196]
+ shl eax,6
+ lea edx,[ebp+eax+0x504000]
+ cmp dword ptr [edx],0
+ je gas_capacity_cool
+ ucomisd xmm0,[edx+24]
+ jne gas_numeric_simd
+gas_capacity_cool:
+ cmp dword ptr [edx+32],0
+ je gas_temperature
+ ucomisd xmm0,[edx+56]
+ jne gas_numeric_simd
+gas_temperature:
+ movsd xmm1,[ebp+224]
+ divsd xmm1,xmm0
+ addsd xmm1,[ebp+88]
+ movsd [esp+40],xmm1
+ mov eax,[esp+44]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je gas_numeric_simd
+ mov dword ptr [esp+40],0x66666666
+ mov dword ptr [esp+44],0xc0711266
+ ucomisd xmm1,[esp+40]
+ jb gas_numeric_simd
+ # Do not skip another transition in the same direction.
+ cmp dword ptr [ebp+232],1
+ jne gas_cool_limit
+ cmp dword ptr [edx],0
+ je gas_commit
+ ucomisd xmm1,[edx+8]
+ ja gas_reject_simd
+ jmp gas_commit
+gas_cool_limit:
+ cmp dword ptr [ebp+232],-1
+ jne gas_reject_simd
+ cmp dword ptr [edx+32],0
+ je gas_commit
+ ucomisd xmm1,[edx+40]
+ jb gas_reject_simd
+gas_commit:
+ # Equivalent to the verified gas virtual setter 0x4ac0c0: one material store.
+ # No constructors, deletion, allocation or calls into the game under this lock.
+ mov [ebx+0x14],esi
+ movsd [edi+8],xmm1
+ mov dword ptr [edi+4],0
+ mov [edi],ebx
+ movsd [ebp+88],xmm1
+ mov dword ptr [ebp+224],0
+ mov dword ptr [ebp+228],0
+ mov dword ptr [ebp+232],0
+ inc dword ptr [ebp+108]
+ mov eax,12
+ jmp gas_restore
+gas_numeric_simd:
+ inc dword ptr [ebp+128]
+ mov eax,7
+ jmp gas_restore
+gas_reject_simd:
+ inc dword ptr [ebp+116]
+ mov eax,5
+gas_restore:
+ ldmxcsr [esp+32]
+ movdqu xmm0,[esp]
+ movdqu xmm1,[esp+16]
+ add esp,48
+ jmp ticket_finish
+gas_stale:
+ inc dword ptr [ebp+116]
+ mov eax,11
+ jmp ticket_finish
+gas_capacity:
+ inc dword ptr [ebp+112]
+ mov eax,4
+ jmp ticket_finish
+gas_unsupported:
+ inc dword ptr [ebp+116]
+ mov eax,5
+ jmp ticket_finish
+.org 0x2500
+# int gas_submit(uint32 capacity_lo,uint32 capacity_hi)
+ mov edx,1
+ jmp ticket_submit_shared
+.org 0x2510
+ticket_submit_shared:
  push ebp
  push ebx
  mov ebp,0x11223344
@@ -1776,10 +1968,20 @@ ticket_finish:
 ticket_submit_check:
  cmp dword ptr [ebp+152],0
  je ticket_submit_done
+ mov [ebp+0x458],edx
+ test edx,edx
+ jz ticket_submit_publish
+ mov eax,[esp+12]
+ mov [ebp+0x460],eax
+ mov eax,[esp+16]
+ mov [ebp+0x464],eax
+ticket_submit_publish:
  mov dword ptr [ebp+76],9
  mov dword ptr [ebp+104],1
  mov dword ptr [ebp+108],0
+ mov dword ptr [ebp+112],0
  mov dword ptr [ebp+116],0
+ mov dword ptr [ebp+128],0
  mov dword ptr [ebp+256],0
  mov dword ptr [ebp+72],1
  mov ebx,1
@@ -1789,4 +1991,4 @@ ticket_submit_done:
  pop ebx
  pop ebp
  ret
-.org 0x2200
+.org 0x2600

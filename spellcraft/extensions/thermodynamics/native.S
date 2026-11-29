@@ -2540,6 +2540,9 @@ phase_pair_compute:
  jnz pp_first_managed
  jmp pair_compute
 pp_first_managed:
+ call pp_check_ids
+ test eax,eax
+ jz pp_unsupported
  mov eax,[ebp+204]
  cmp eax,[ebp+0x470]
  jne pp_unsupported
@@ -2614,6 +2617,8 @@ pp_first_managed:
  je pp_zero
  mov dword ptr [esp+120],8
 pp_attempt:
+ mov dword ptr [ebp+0x4a0],0
+ mov dword ptr [ebp+0x4b0],0
  # Restore scratch temperatures before retrying. Actual records stay untouched.
  lea esi,[ebp+0x400]
  lea edi,[ebp+0x410]
@@ -2690,6 +2695,8 @@ pp_unsupported:
 # EAX material ID => EAX pointer to canonical C double or zero.
 # For legacy phase registration allow rule C; reject discrepancies.
 pp_capacity:
+ test eax,eax
+ jz pp_cap_missing
  lea edx,[ebp+eax*8+0x904000]
  shl eax,6
  lea ecx,[ebp+eax+0x504000]
@@ -2814,7 +2821,7 @@ pp_available:
  ucomisd xmm3,xmm2
  jb pp_sensible
  ucomisd xmm3,[edi+16]
- jae pp_transition
+ jae pp_try_convert
  movsd xmm1,[edi+8]
  movapd xmm2,xmm3
  pxor xmm3,xmm3
@@ -2865,6 +2872,9 @@ pp_validate:
  movsd [esi+0x88],xmm2
  mov eax,2
  jmp pp_advance_done
+pp_try_convert:
+ call pp_convert_gas
+ jmp pp_advance_done
 pp_transition:
  # No partial pair commit if either side requires conversion.
  mov eax,5
@@ -2883,6 +2893,12 @@ phase_pair_reserve:
 phase_pair_write:
  cmp dword ptr [ebp+0x478],1
  jne v6_write
+ mov eax,[esi+0xa0]
+ test eax,eax
+ jz pp_write_thermal
+ mov ecx,[esi]
+ mov [ecx+0x14],eax
+pp_write_thermal:
  mov eax,[esi+8]
  mov [edx+8],eax
  mov eax,[esi+12]
@@ -2945,3 +2961,208 @@ cr_done:
  pop ebp
  ret
 .org 0x3c00
+# V18: optional same-class phase conversion during joint pair commit.
+# ID 0 of the capacity table is reserved for the opt-in (cleared by reset).
+# This is not a cross-class replacement and never calls constructors/destructors.
+.org 0x3c00
+# int pair_gas_enable(int enabled), called only at world initialization.
+ push ebp
+ mov ebp,0x11223344
+ call acquire
+ xor eax,eax
+ cmp dword ptr [ebp+72],0
+ jne pg_enable_done
+ mov edx,[esp+8]
+ cmp edx,1
+ ja pg_enable_done
+ mov [ebp+0x904000],edx
+ mov eax,1
+pg_enable_done:
+ call release
+ pop ebp
+ ret
+# Both cells were freshly located in the same native scan under the side lock.
+# Recheck observed material IDs rather than trusting the first visit's sample.
+pp_check_ids:
+ mov eax,[esi]
+ mov eax,[eax+0x14]
+ test eax,eax
+ jz pg_ids_fail
+ mov eax,[eax+0x30]
+ cmp eax,[ebp+0x470]
+ jne pg_ids_fail
+ mov eax,[edi]
+ mov eax,[eax+0x14]
+ test eax,eax
+ jz pg_ids_fail
+ mov eax,[eax+0x30]
+ cmp eax,[ebp+0x474]
+ jne pg_ids_fail
+ mov eax,1
+ ret
+pg_ids_fail:
+ xor eax,eax
+ ret
+# EDI active rule, EBX sign, ESI scratch, XMM3 available signed-direction energy.
+# Return 2 with scratch result and material pointer or 5/7 with no world writes.
+pp_convert_gas:
+ cmp dword ptr [ebp+0x904000],1
+ jne pg_reject_direct
+ push ebx
+ push edi
+ sub esp,24
+ mov [esp],edi
+ mov [esp+4],ebx
+ mov eax,[esi]
+ mov [esp+12],eax
+ cmp dword ptr [eax],0x33445503
+ jne pg_reject
+ mov ecx,[ebp+80]
+ mov edx,[ebp+84]
+ lea edi,[ebp+0x400]
+ cmp esi,edi
+ je pg_coords
+ cmp dword ptr [ebp+196],1
+ je pg_y
+ inc ecx
+ jmp pg_coords
+pg_y:
+ inc edx
+pg_coords:
+ cmp [eax+0x20],ecx
+ jne pg_reject
+ cmp [eax+0x24],edx
+ jne pg_reject
+ # Resolve the current world's material container from the same worker.
+ mov eax,[ebp+160]
+ test eax,eax
+ jz pg_reject
+ cmp dword ptr [eax],0x33445505
+ jne pg_reject
+ mov eax,[eax+0x458]
+ test eax,eax
+ jz pg_reject
+ cmp dword ptr [eax],0x33445506
+ jne pg_reject
+ mov eax,[eax+0x53c]
+ test eax,eax
+ jz pg_reject
+ mov ecx,[ebp+0x470]
+ lea edx,[ebp+0x400]
+ cmp esi,edx
+ je pg_source_id
+ mov ecx,[ebp+0x474]
+pg_source_id:
+ test ecx,ecx
+ jz pg_reject
+ cmp ecx,[eax+0x24]
+ jae pg_reject
+ imul ebx,ecx,0x290
+ add ebx,[eax+0x18]
+ mov edx,[esp+12]
+ cmp [edx+0x14],ebx
+ jne pg_reject
+ cmp [ebx+0x30],ecx
+ jne pg_reject
+ cmp dword ptr [ebx+0x38],2
+ jne pg_reject
+ mov edi,[esp]
+ mov ecx,[edi]
+ test ecx,ecx
+ jz pg_reject
+ cmp ecx,[eax+0x24]
+ jae pg_reject
+ imul edi,ecx,0x290
+ add edi,[eax+0x18]
+ cmp [edi+0x30],ecx
+ jne pg_reject
+ cmp dword ptr [edi+0x38],2
+ jne pg_reject
+ # Same conservative metadata restrictions as V13.
+ mov eax,[ebx+0x154]
+ cmp eax,[edi+0x154]
+ jne pg_reject
+ mov eax,[ebx+0x158]
+ cmp eax,[edi+0x158]
+ jne pg_reject
+ mov eax,[ebx+0x8c]
+ cmp eax,[edi+0x8c]
+ jne pg_reject
+ mov eax,[ebx+0x9c]
+ cmp eax,[edi+0x9c]
+ jne pg_reject
+ mov [esp+8],edi
+ mov eax,ecx
+ call pp_capacity
+ test eax,eax
+ jz pg_reject
+ # Convert only when the destination has a usable registered capacity.
+ movsd xmm0,[eax]
+ pxor xmm2,xmm2
+ ucomisd xmm0,xmm2
+ jbe pg_numeric
+ mov edx,[eax+4]
+ and edx,0x7ff00000
+ cmp edx,0x7ff00000
+ je pg_numeric
+ mov edi,[esp]
+ movapd xmm1,xmm3
+ subsd xmm1,[edi+16]
+ divsd xmm1,xmm0
+ cmp dword ptr [esp+4],1
+ je pg_add
+ cmp dword ptr [esp+4],-1
+ jne pg_numeric
+ subsd xmm2,xmm1
+ movapd xmm1,xmm2
+pg_add:
+ addsd xmm1,[edi+8]
+ movsd [esp+16],xmm1
+ mov eax,[esp+20]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je pg_numeric
+ mov dword ptr [esp+16],0x66666666
+ mov dword ptr [esp+20],0xc0711266
+ ucomisd xmm1,[esp+16]
+ jb pg_numeric
+ # No implicit chain of multiple conversions in one contact.
+ mov eax,[edi]
+ shl eax,6
+ lea edx,[ebp+eax+0x504000]
+ cmp dword ptr [esp+4],1
+ jne pg_cool
+ cmp dword ptr [edx],0
+ je pg_prepare
+ ucomisd xmm1,[edx+8]
+ ja pg_reject
+ jmp pg_prepare
+pg_cool:
+ cmp dword ptr [edx+32],0
+ je pg_prepare
+ ucomisd xmm1,[edx+40]
+ jb pg_reject
+pg_prepare:
+ # Write scratch only. Both overrides must subsequently be reserved.
+ mov eax,[esp+8]
+ mov [esi+0xa0],eax
+ movsd [esi+8],xmm1
+ mov dword ptr [esi+0x80],0
+ pxor xmm2,xmm2
+ movsd [esi+0x88],xmm2
+ mov eax,2
+ jmp pg_done
+pg_numeric:
+ mov eax,7
+ jmp pg_done
+pg_reject:
+ mov eax,5
+pg_done:
+ add esp,24
+ pop edi
+ pop ebx
+ ret
+pg_reject_direct:
+ mov eax,5
+ ret
+.org 0x4000

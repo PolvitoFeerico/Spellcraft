@@ -24,9 +24,12 @@
 -- Configured sources for phase-managed materials require width=height=1 and use a
 -- phase-aware reservoir step. Filtered pairs/batches may mix phase and ordinary
 -- materials using registered heat capacities; up to eight reductions of Q if a
--- phase boundary would be crossed. No conversion is performed by a pair.
+-- phase boundary would be crossed. Compatible gas->gas conversion is permitted
+-- within a pair only when in_place_gas_conversion is enabled. Other conversions
+-- remain unsupported in pair contacts.
 -- A transition_required result is a proposal only; opt-in conversions revalidate it.
--- in_place_gas_conversion=true permits only compatible gas->gas rules, no allocation.
+-- in_place_gas_conversion=true permits compatible gas->gas rules, no allocation,
+-- both for individual energy/source requests and for joint pair transactions.
 -- cross_class_conversion=true enables bounded experimental liquid<->gas conversion.
 -- Both options may be enabled together. The world-update phase processes one request.
 return {materials={},contacts={},automatic={enabled=false},phase_transitions={},in_place_gas_conversion=false,cross_class_conversion=false}

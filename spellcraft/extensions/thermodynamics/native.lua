@@ -4,7 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x984000,0x4000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V17\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V18\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -32,13 +32,13 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x3c00 then return nil end
+    if #body~=0x4000 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03,0x2513,0x288c,0x3b03}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03,0x2513,0x288c,0x3b03,0x3c02}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3,0x1203,0x2883}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
@@ -56,6 +56,9 @@ local function build(base,storage)
         or not set(0x2904,0x33445506,base+0xc013bc)
         or not set(0x2c6c,0x66778801,base+0x3048c0)
         or not set(0x2d56,0x66778802,base+0x31b080) then return nil end
+    if not set(0x3c80,0x33445503,base+0xc07bcc)
+        or not set(0x3cc9,0x33445505,base+0xc17b24)
+        or not set(0x3ce3,0x33445506,base+0xc013bc) then return nil end
     for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241,0x13bb,0x13fb,0x143c,0x28cc}) do
         local s=sites[i]
         if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
@@ -181,6 +184,7 @@ local function open(allow_install)
     local commit_cross=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2840)
     local commit_both=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2860)
     local capacity_register=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t)",code+0x3b00)
+    local pair_gas_enable=ffi.cast("int (__cdecl *)(int)",code+0x3c00)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction,expected,capacity)
@@ -216,6 +220,12 @@ local function open(allow_install)
     provider.material_id=material_id
     local function finite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
     -- Immutable capacity per material for mixed phase/sensible contacts.
+    -- Set only at initialization, after reset; disabled by default.
+    function provider.enable_pair_gas_conversion(enabled)
+        if type(enabled)~="boolean" then return nil,"invalid gas conversion setting" end
+        if pair_gas_enable(enabled and 1 or 0)~=1 then return nil,"gas conversion setting rejected" end
+        return true
+    end
     function provider.register_heat_capacity(material,capacity)
         local id=material_id(material)
         if not id or not finite(capacity) or capacity<=0 then return nil,"invalid heat capacity" end

@@ -701,3 +701,8 @@ Se añade cálculo conjunto de Q y −Q para dos materiales con reglas de fase, 
 ### EXT-003 / etapa 6 — conducción mixta y paso adaptativo V17 (2026-11-29)
 
 Capacidad calorífica inmutable por material, incluidos perfiles sin fase. Pares mixtos admitidos con IDs y capacidades registrados, incluidos lotes regionales. Hasta ocho reducciones de Q al rechazar un cruce de umbral; ambos extremos reciben Q reducido y −Q, sin conversión por contacto ni garantía de completar fase. Mantiene ruta convencional, conversiones V15 experimentales y 13 detours. Núcleo completo ensamblado/cotejado, sin ejecución de Noita. Fusión/solidificación pendientes de contrato de cuerpo rígido. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — conversión in situ por conducción V18 (2026-11-29)
+
+Con in_place_gas_conversion habilitado, un contacto puede preparar cambio gas→gas compatible de uno o ambos extremos y contabilizar calor latente y sobrante en el destino. Se revalidan IDs y se reservan los dos registros antes de escribir; se conserva backoff y Q/−Q. Sin creación o eliminación de instancia, sin pares líquido↔gas ni sólidos. Opción desactivada por defecto, 13 detours intactos, núcleo completo ensamblado y cotejado; Noita sin ejecutar. Ver docs/THERMODYNAMICS.md.

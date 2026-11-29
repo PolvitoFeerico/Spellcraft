@@ -234,7 +234,9 @@ function M.new(provider,config)
             ok,err=provider.register_heat_capacity(p.id,p.heat_capacity)
             if not ok then return nil,err end
         end
-        return phase_rules.install(provider)
+        local ok,err=phase_rules.install(provider)
+        if not ok then return nil,err end
+        return provider.enable_pair_gas_conversion(in_place_gas==true)
     end
     local function exchange(axis,x,y,a,b,G,seconds)
         local fn=axis=="vertical" and provider.exchange_pair_vertical or provider.exchange_pair

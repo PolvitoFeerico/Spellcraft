@@ -681,3 +681,8 @@ V12 captura identidad y estado térmico al proponer una transición; una solicit
 ### EXT-003 / etapa 6 — conversión in situ de gas V13 (2026-11-29)
 
 Primera ruta de cambio de material escrita, limitada a dos gases compatibles de tipo 2. Revalida identidad y slot, resuelve material destino por tabla nativa, verifica metadatos seleccionados y reserva override; conserva la instancia y escribe material/temperatura sin construcción/destrucción. Opt-in desactivado por defecto; no garantiza exclusión global ni nueva inicialización de color/edad. No convierte entre clases. Parche incremental ensamblado y marcadores verificados, doce detours intactos. Sin validación en juego. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — elegibilidad líquido↔gas V14 (2026-11-29)
+
+Se añade un paso nativo de elegibilidad previa de una propuesta revalidada. Reconoce clases y coordenadas, comprueba material y excluye fuentes con asociaciones/efectos de retirada y destinos con creación condicional. Devuelve clases, sin reserva, construcción ni sustitución; no es autorización persistente. Se conserva V13 y los doce detours. Parche incremental ensamblado y cotejado. Noita sin ejecutar; sigue pendiente transacción en ventana propietaria. Ver docs/THERMODYNAMICS.md.

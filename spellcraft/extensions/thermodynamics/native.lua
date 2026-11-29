@@ -4,7 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x904000,0x3000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V13\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V14\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -31,7 +31,7 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x2600 then return nil end
+    if #body~=0x2840 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
@@ -48,6 +48,10 @@ local function build(base,storage)
     if not set(0x2218,0x33445503,base+0xc07bcc)
         or not set(0x2250,0x33445505,base+0xc17b24)
         or not set(0x226a,0x33445506,base+0xc013bc) then return nil end
+    if not set(0x262d,0x33445502,base+0xc0bb90)
+        or not set(0x2634,0x33445503,base+0xc07bcc)
+        or not set(0x268a,0x33445505,base+0xc17b24)
+        or not set(0x26a4,0x33445506,base+0xc013bc) then return nil end
     for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241,0x13bb,0x13fb,0x143c}) do
         local s=sites[i]
         if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
@@ -167,6 +171,7 @@ local function open(allow_install)
     local phase_register=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,int,const void*)",code+0x1c00)
     local revalidate_submit=ffi.cast("int (__cdecl *)(void)",code+0x2100)
     local gas_submit=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2500)
+    local cross_submit=ffi.cast("int (__cdecl *)(uint32_t,uint32_t)",code+0x2800)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction,expected,capacity)
@@ -339,6 +344,12 @@ local function open(allow_install)
         if gas_submit(words[0],words[1])~=1 then return nil,"no eligible transition proposal" end
         return true
     end
+    -- Read-only eligibility for the next cross-class transaction. Not a
+    -- reservation or authorization; consumes the preceding proposal once.
+    function provider.preflight_cross_class()
+        if cross_submit(0,0)~=1 then return nil,"no eligible transition proposal" end
+        return true
+    end
     local function collect(finish)
         local result=ffi.new("uint32_t[16]")
         local state=tonumber(poll(result,finish and 1 or 0))
@@ -358,6 +369,10 @@ local function open(allow_install)
                 unset=tonumber(result[7]),numeric=tonumber(result[8])}
             stats.visited=stats.ok+stats.capacity+stats.unsupported+stats.unset+stats.numeric
             return ({[1]="pending",[2]="complete",[6]="partial"})[state] or "invalid",stats
+        end
+        if state==13 then
+            return "cross_class_eligible",{from=tonumber(result[12]),to=tonumber(result[11]),
+                from_class=tonumber(result[9]),to_class=tonumber(result[10])}
         end
         if state==12 then
             local value=ffi.new("double[1]")

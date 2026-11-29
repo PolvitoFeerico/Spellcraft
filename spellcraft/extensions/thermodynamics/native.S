@@ -1766,8 +1766,9 @@ revalidate_submit:
 .org 0x2200
 # Same-class gas transition only. Current visit, side lock already held.
 gas_gate:
- cmp dword ptr [ebp+0x458],1
- je gas_check
+ jmp cross_gate
+ .fill 4,1,0x90
+gas_revalidate:
  inc dword ptr [ebp+108]
  mov eax,10
  jmp ticket_finish
@@ -1992,3 +1993,90 @@ ticket_submit_done:
  pop ebp
  ret
 .org 0x2600
+# Mode 2: read-only cross-class eligibility, not a conversion authorization.
+cross_gate:
+ cmp dword ptr [ebp+0x458],1
+ je gas_check
+ cmp dword ptr [ebp+0x458],2
+ jne gas_revalidate
+ # Verify the current scan slot before inspecting the object.
+ mov eax,[esp+8]
+ sub eax,[esp+4]
+ cmp [eax],ebx
+ jne gas_stale
+ mov eax,[ebx]
+ cmp eax,0x33445502
+ je cross_liquid
+ cmp eax,0x33445503
+ jne gas_unsupported
+ mov eax,[ebx+0x20]
+ cmp eax,[ebp+80]
+ jne gas_stale
+ mov eax,[ebx+0x24]
+ cmp eax,[ebp+84]
+ jne gas_stale
+ mov edi,2
+ jmp cross_world
+cross_liquid:
+ mov eax,[ebx+0x18]
+ cmp eax,[ebp+80]
+ jne gas_stale
+ mov eax,[ebx+0x1c]
+ cmp eax,[ebp+84]
+ jne gas_stale
+ # Exclude associated liquid objects requiring separate cleanup.
+ cmp dword ptr [ebx+0x3c],0
+ jne gas_unsupported
+ mov edi,1
+cross_world:
+ mov eax,[esp+12]
+ cmp dword ptr [eax],0x33445505
+ jne gas_unsupported
+ mov eax,[eax+0x458]
+ test eax,eax
+ jz gas_unsupported
+ cmp dword ptr [eax],0x33445506
+ jne gas_unsupported
+ mov eax,[eax+0x53c]
+ test eax,eax
+ jz gas_unsupported
+ mov ecx,[ebp+204]
+ cmp ecx,[eax+0x24]
+ jae gas_unsupported
+ imul ecx,ecx,0x290
+ add ecx,[eax+0x18]
+ cmp ecx,[ebx+0x14]
+ jne gas_stale
+ cmp [ecx+0x38],edi
+ jne gas_unsupported
+ # No material-defined removal effect allowed in initial cross-class scope.
+ cmp dword ptr [ecx+0x204],0
+ jne gas_unsupported
+ mov esi,[ebp+196]
+ test esi,esi
+ jz gas_unsupported
+ cmp esi,[eax+0x24]
+ jae gas_unsupported
+ imul esi,esi,0x290
+ add esi,[eax+0x18]
+ mov eax,[esi+0x30]
+ cmp eax,[ebp+196]
+ jne gas_unsupported
+ mov eax,edi
+ xor eax,3
+ cmp [esi+0x38],eax
+ jne gas_unsupported
+ # Exclude conditional factory branch that can reject by sampled color.
+ cmp byte ptr [esi+0x8c],0
+ jne gas_unsupported
+ # Return only classes, no object pointers and no writes to the grid.
+ mov [ebp+144],edi
+ mov [ebp+148],eax
+ inc dword ptr [ebp+108]
+ mov eax,13
+ jmp ticket_finish
+.org 0x2800
+# int cross_submit(uint32 unused_lo,uint32 unused_hi)
+ mov edx,2
+ jmp ticket_submit_shared
+.org 0x2840

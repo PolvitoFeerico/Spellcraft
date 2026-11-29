@@ -4,7 +4,7 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3: el autor comunica crash nativo al morir con bec08cb. Se corrige la suspensión de ControlsComponent; pendiente de comprobación manual. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4: diseño de la interfaz y pantalla de muerte pendiente de instrucciones del autor. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
@@ -13,7 +13,7 @@ Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirma
 3. Tras morir, regresar como alma al checkpoint o inicio; vuelo libre intangible, sin combate ni recogida, filtro etéreo blanco/azul, mano direccional que se reduce al acercarse al cadáver íntegro, E para resucitar.
 4. Interfaz cerrable con entidad causante, tipo de daño/hechizo y pantalla de muerte original estilo soulslike; diseñar al llegar a esa etapa.
 
-Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 implementada, pendiente de validación; etapa 4 pendiente. La recuperación de HP máximo continúa provisional.
+Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 confirmada funcionalmente por el autor; etapa 4 pendiente de diseño. La recuperación de HP máximo continúa provisional.
 
 ## Decisiones confirmadas
 
@@ -40,7 +40,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Validación y límites
 
-- Etapa 3 (bec08cb): captura del autor muestra acceso inválido en VA 0xB5176E, lectura de 0x130. Análisis estático de noita.exe aportado y SHA-256 coincidente: instrucción mov ecx,[eax+0x130] tras consulta de ControlsComponent habilitado (RTTI comprobado); al suspenderlo se obtiene NULL. Se conserva activo el componente y se bloquea la entrada mediante su campo enabled. No se modifica el ejecutable ni EXT-002. Corrección pendiente de prueba manual; no se garantiza ausencia de otras dependencias nativas.
+- Etapa 3 (bec08cb): captura del autor muestra acceso inválido en VA 0xB5176E, lectura de 0x130. Análisis estático de noita.exe aportado y SHA-256 coincidente: instrucción mov ecx,[eax+0x130] tras consulta de ControlsComponent habilitado (RTTI comprobado); al suspenderlo se obtiene NULL. Se conserva activo el componente y se bloquea la entrada mediante su campo enabled. No se modifica el ejecutable ni EXT-002. El autor confirma «funciona, podemos continuar» sobre 24a7d98. Confirmación funcional general; no se garantiza ausencia de otras dependencias nativas ni cobertura exhaustiva.
 
 - Etapa 2 original (4c2a298): el autor informa que no se guardó su checkpoint en la Montaña Sagrada. La causa exacta no se confirmó; se elimina la dependencia de la detección por bioma. El reemplazo fue confirmado funcionalmente por el autor en 61a6323; las capturas muestran el contador de texto superpuesto a las varitas. Se sustituye por iconos y se desplaza de GUI (7,32) a (23,48). El autor confirma el funcionamiento del ajuste gráfico publicado en 015b240 («funciona, podemos continuar»). No se garantiza protección ante eliminación explícita por scripts ni montaje exacto del HUD en toda resolución.
 
@@ -51,7 +51,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Etapa 3: el autor comprobará si la corrección permite entrar en estado espiritual y recuperar el cuerpo; corregir únicamente según sus observaciones. No avanzar a interfaz de muerte (etapa 4) sin confirmación.
+- Etapa 4: definir con el autor la pantalla de muerte original y el panel cerrable de entidad causante y tipo de daño/hechizo. No decidir por iniciativa propia estética, recursos, textos, transiciones ni comportamiento de cierre.
 
 ## Referencias
 

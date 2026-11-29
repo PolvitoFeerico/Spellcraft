@@ -7,6 +7,9 @@ local REGION_BATCH=64
 local SAMPLE_EDGES=256
 local SAMPLE_FRAMES=180
 local BATCH_FRAMES=240
+local AUTO_REFRESH=8
+local TILES_PER_CHUNK=9
+local TILE_STRIDE=63
 local function finite(v)
     return type(v)=="number" and v==v and math.abs(v)<math.huge
 end
@@ -23,6 +26,36 @@ local function dimensions(j)
     if not integer(w,1,64) or not integer(h,1,64)
         or j.x+w-1>2147483647 or j.y+h-1>2147483647 then return nil end
     return w,h
+end
+
+-- Partition each 512-pixel chunk into overlapping windows. The shared border
+-- is a single row/column; edge ownership excludes duplicate border contacts.
+local function tile_index(v)
+    local chunk=math.floor(v/512)
+    return chunk*TILES_PER_CHUNK+math.floor((v-chunk*512)/TILE_STRIDE)
+end
+local function tile_bounds(t)
+    local chunk=math.floor(t/TILES_PER_CHUNK)
+    local offset=(t-chunk*TILES_PER_CHUNK)*TILE_STRIDE
+    local first=chunk*512+offset
+    local size=math.min(64,512-offset)
+    if not coord(first) or not coord(first+size-1) then return nil end
+    return first,size
+end
+local function player_tile()
+    local chosen
+    for _,id in ipairs(EntityGetWithTag("player_unit") or {}) do
+        if type(id)=="number" and id>0 and EntityGetIsAlive(id)
+            and not EntityHasTag(id,"spellcraft_spirit") and (not chosen or id<chosen) then
+            chosen=id
+        end
+    end
+    if not chosen then return nil end
+    local x,y=EntityGetTransform(chosen)
+    if not finite(x) or not finite(y) then return nil end
+    x,y=math.floor(x),math.floor(y)
+    if not coord(x) or not coord(y) then return nil end
+    return tile_index(x),tile_index(y)
 end
 
 function M.new(provider,config)
@@ -97,8 +130,73 @@ function M.new(provider,config)
         end
         jobs[i]=job
     end
+    local auto=config.automatic
+    if auto~=nil and (type(auto)~="table" or type(auto.enabled)~="boolean") then
+        return nil,"invalid automatic region configuration"
+    end
+    local automatic
+    if auto and auto.enabled then
+        local radius=auto.radius_tiles
+        if radius==nil then radius=1 end
+        local timeout=auto.timeout_frames
+        if timeout==nil then timeout=30 end
+        if #names==0 or not integer(radius,0,1) or not geometry(auto)
+            or not finite(auto.seconds) or auto.seconds<=0
+            or not integer(auto.interval_frames,1,2147483647)
+            or not integer(timeout,1,3600) then
+            return nil,"invalid automatic region parameters"
+        end
+        automatic={radius=radius,area=auto.area,distance=auto.distance,seconds=auto.seconds,
+            interval=auto.interval_frames,timeout=timeout}
+    end
+    local fixed_jobs=jobs
+    local automatic_jobs={}
+    local anchor_x,anchor_y,last_refresh
     local active,cursor,last=nil,1,nil
     local scheduler={}
+    local function refresh_automatic(frame)
+        if not automatic then return end
+        if last_refresh and frame-last_refresh<AUTO_REFRESH then return end
+        last_refresh=frame
+        local tx,ty=player_tile()
+        if tx==anchor_x and ty==anchor_y then return end
+        anchor_x,anchor_y=tx,ty
+        local next_jobs,next_auto={},{}
+        for _,j in ipairs(fixed_jobs) do next_jobs[#next_jobs+1]=j end
+        if tx~=nil then
+            local r=automatic.radius
+            for iy=ty-r,ty+r do
+                for ix=tx-r,tx+r do
+                    local x,w=tile_bounds(ix)
+                    local y,h=tile_bounds(iy)
+                    if x and y then
+                        local key=ix..":"..iy
+                        local j=automatic_jobs[key]
+                        if not j then
+                            j={kind="region",x=x,y=y,w=w,h=h,area=automatic.area,
+                                distance=automatic.distance,seconds=automatic.seconds,
+                                interval=automatic.interval,timeout=automatic.timeout,due=frame,
+                                horizontal=(w-1)*h,edges=(w-1)*h+w*(h-1),edge=0,auto_key=key,
+                                skip_top=iy%TILES_PER_CHUNK~=0,skip_left=ix%TILES_PER_CHUNK~=0}
+                        end
+                        next_auto[key]=j
+                        next_jobs[#next_jobs+1]=j
+                    end
+                end
+            end
+        end
+        -- Cancel only our request for a tile that left the active neighborhood.
+        if active and active.job.auto_key and not next_auto[active.job.auto_key] then
+            provider.cancel()
+            active=nil
+        end
+        local next_job=jobs[cursor]
+        jobs,automatic_jobs=next_jobs,next_auto
+        cursor=math.min(cursor,math.max(1,#jobs))
+        for index,j in ipairs(jobs) do
+            if j==next_job then cursor=index; break end
+        end
+    end
     function scheduler.start()
         -- Call only immediately after provider.reset() for a new world.
         for _,name in ipairs(names) do
@@ -152,7 +250,9 @@ function M.new(provider,config)
                 local a,b=by_id[tonumber(j.samples[ai])],by_id[tonumber(j.samples[bi])]
                 x,y=j.x+x,j.y+y
                 local along=axis==1 and y or x
-                if a and b and along%512~=511 then
+                local owned=not (axis==0 and j.skip_top and y==j.y)
+                    and not (axis==1 and j.skip_left and x==j.x)
+                if owned and a and b and along%512~=511 then
                     local G=physics.interface_conductance(a.conductivity,b.conductivity,j.area,j.distance)
                     if G and G>0 then
                         entries[#entries+1]={x=x,y=y,axis=axis,a=a.id,b=b.id,
@@ -176,12 +276,15 @@ function M.new(provider,config)
         active=nil
     end
     function scheduler.update(frame)
-        if #jobs==0 or not integer(frame,0,2147483647) or frame==last then return end
+        if not integer(frame,0,2147483647) or frame==last then return end
         if last and frame<last then
             if active then provider.cancel(); active=nil end
             for _,j in ipairs(jobs) do j.due=frame; j.samples=nil end
+            last_refresh=nil
         end
         last=frame
+        refresh_automatic(frame)
+        if #jobs==0 then return end
         if active then
             local j=active.job
             if active.phase=="scan" then

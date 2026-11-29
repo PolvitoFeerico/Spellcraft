@@ -11,4 +11,8 @@
 -- Samples material IDs in a region, then submits up to 64 filtered contacts per batch.
 -- Samples are not a world snapshot; each contact revalidates materials. Cross-chunk edges skipped.
 -- Region processing is incremental, not simultaneous or global.
-return {materials={},contacts={}}
+-- Automatic: enabled=true follows a living non-spirit player; radius_tiles 0 or 1
+-- (default 1), area, distance, seconds, interval_frames, timeout_frames (optional).
+-- At least one physical material profile is required. No world-wide activation.
+-- Automatically selected windows share the existing mailbox and work budgets.
+return {materials={},contacts={},automatic={enabled=false}}

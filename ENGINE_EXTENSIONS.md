@@ -651,3 +651,8 @@ V8 identifica materiales reales, filtra fuentes/pares y añade tres detours de s
 ### EXT-003 / etapa 5 — muestreo regional y lotes nativos (2026-11-29)
 
 V9 añade lectura de hasta 4096 IDs por solicitud y cola de hasta 64 intercambios filtrados, sucesivos dentro de visitas, con progreso, caducidad y cierre parcial. El planificador reutiliza mapas acotados y entrega lotes; no escribe desde Lua en la cuadrícula. Doce detours sin cambios y configuración vacía. Se recompiló completamente V8 (bloque idéntico al publicado) y V9, se revisaron ABI/firmas y se comprobó sintaxis del planificador. Sin validación en juego ni difusión global. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 5 — activación regional automática (2026-11-29)
+
+Se añade al planificador activación opcional de hasta nueve ventanas cercanas a jugador vivo, con refresco cada ocho frames, reutilización de ventanas y cancelación selectiva de solicitudes salientes. Bordes compartidos con titularidad única entre ventanas automáticas del mismo chunk. Se conservan V9, doce detours y presupuestos de muestreo/lotes; configuración vacía y desactivada. Sintaxis del planificador comprobada. Se reconfirma la ruta nativa de conversión diferida y se documentan requisitos de identidad y energía para etapa 6; sin conversiones activas. Etapa 5 base acotada implementada, validación real pendiente. Ver docs/THERMODYNAMICS.md.

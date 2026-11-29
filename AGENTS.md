@@ -17,6 +17,21 @@ Estas instrucciones se aplican a cualquier agente que trabaje en el repositorio 
 - Revisar el código y los cambios sin introducir infraestructura de pruebas. No afirmar que el funcionamiento en Noita está verificado hasta que el autor comunique el resultado de sus pruebas manuales.
 - Si existe una limitación técnica, comunicarla brevemente y continuar solo dentro del alcance autorizado. No imponer requisitos ni etapas de prueba por iniciativa del agente.
 
+## Conservación obligatoria del conocimiento técnico
+
+- En cada avance o subetapa, registrar no solo qué se hizo sino cómo se hizo, por qué se eligió ese método y cómo reproducirlo o reutilizarlo. Registrar también hallazgos útiles de investigaciones sin cambios de código y métodos de trabajo generales, aunque no pertenezcan al objetivo inmediato. No dejar conocimiento reutilizable exclusivamente en el chat, en logs temporales ni en mensajes de commit.
+- Antes de investigar o implementar una operación, consultar ENGINE_EXTENSIONS.md, el índice de referencias de DEVELOPMENT_STATE.md y los documentos pertinentes de docs/; reutilizar métodos existentes y verificar su vigencia para la versión estudiada. No repetir ingeniería inversa ya resuelta salvo evidencia de incompatibilidad, discrepancia o cambio de versión.
+- Documentar cada método de forma accionable en el documento especializado correspondiente (crear uno en docs/ si no existe y enlazarlo desde ENGINE_EXTENSIONS.md o el índice pertinente). Mantener AGENTS.md como protocolo y DEVELOPMENT_STATE.md como estado operativo, no como depósitos del historial técnico. Actualizar la entrada existente y enlazar referencias en vez de duplicar contenido.
+- Cada registro técnico debe contener, cuando aplique: objetivo y mecanismo; versión/build y SHA-256 del ejecutable estudiado; prerrequisitos, herramientas, rutas y comandos exactos; procedimiento paso a paso; funciones Lua/nativas, firmas, clases, estructuras, offsets, RVA/VA y su base de referencia, contratos de memoria, ownership y condiciones de validez; archivos y puntos de integración; referencias a código/commits y evidencia; resultado, límites, riesgos, método de reversión y forma de reutilización. Identificar explícitamente los datos desconocidos o no aplicables. No publicar binarios originales del juego, credenciales ni información sensible.
+- Conservar los intentos fallidos, errores relevantes, causas confirmadas o aún desconocidas, alternativas descartadas y correcciones que funcionaron. Distinguir análisis estático, hipótesis, ensamblaje/compilación comprobados y validación manual comunicada por el autor; no confundirlos ni asumir compatibilidad con otros builds. No introducir pruebas, sondas ni infraestructura experimental que el autor no haya solicitado.
+- Incorporar los registros duraderos al repositorio en el mismo commit del avance correspondiente; si se obtiene conocimiento técnico sin cambios funcionales, publicar un commit documental cuando aporte información nueva. Revisar que el procedimiento quede comprensible para otro agente sin acceso a la conversación original.
+
+## Información faltante y bloqueos
+
+- Antes de intervenir sobre una parte que dependa de información desconocida, comprobar primero el repositorio, el historial y la documentación disponible. Si la información imprescindible no puede recuperarse, informar al autor antes de avanzar sobre esa parte.
+- Explicar concretamente qué falta (archivo, versión, recurso, acceso, herramienta, dato o decisión), por qué es necesario, cómo localizarlo u obtenerlo paso a paso y cómo proporcionarlo (ruta, archivo, enlace, comando o resultado pertinente). No pedir información ya registrada ni exigir diagnósticos, archivos de guardado o pruebas no autorizadas.
+- No sustituir evidencia faltante por offsets, contratos, resultados o suposiciones inventados. Distinguir el bloqueo real de los aspectos que pueden continuar independientemente; si una decisión requiere autorización, solicitarla antes de aplicarla. Respetar siempre el alcance aprobado por el autor y las restricciones de Desarrollo.
+
 ## Cierre y publicación
 
 1. Actualizar DEVELOPMENT_STATE.md en el mismo commit del avance: estado actual, decisiones, verificación, bloqueos y próximo paso accionable. Sustituir información obsoleta; no acumular un historial de sesiones.

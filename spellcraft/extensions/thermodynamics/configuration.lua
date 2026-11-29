@@ -15,8 +15,11 @@
 -- (default 1), area, distance, seconds, interval_frames, timeout_frames (optional).
 -- At least one physical material profile is required. No world-wide activation.
 -- Automatically selected windows share the existing mailbox and work budgets.
--- Phase rules (calculation only until native phase storage/conversion is connected):
+-- Phase rules: immutable native registration at world start; conversion not yet connected.
 -- phase_transitions: dense array; from/to are names of configured materials.
 -- direction="heating" or "cooling", threshold (C), latent_heat (J per cell, >=0).
 -- One outgoing rule per source/direction. Reverse thresholds may differ.
+-- Contact kind="energy": x,y,material,heat_j (signed J per application, nonzero),
+-- interval_frames, timeout_frames (optional); no seconds required. Stops before conversion.
+-- Ordinary sources/pairs reject phase-managed materials until energy integration is complete.
 return {materials={},contacts={},automatic={enabled=false},phase_transitions={}}

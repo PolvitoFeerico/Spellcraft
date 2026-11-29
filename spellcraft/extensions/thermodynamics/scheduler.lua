@@ -91,7 +91,7 @@ function M.new(provider,config)
     for i=1,count do
         local j=config.contacts[i]
         if type(j)~="table" or not coord(j.x) or not coord(j.y)
-            or not finite(j.seconds) or j.seconds<=0
+            or (j.kind~="energy" and (not finite(j.seconds) or j.seconds<=0))
             or not integer(j.interval_frames,1,2147483647) then
             return nil,"invalid contact"
         end
@@ -112,6 +112,13 @@ function M.new(provider,config)
             if fa==nil then return nil,fb end
             job.kind=j.axis
             job.a,job.b,job.G=a,b,G
+        elseif j.kind=="energy" then
+            local p=profiles[j.material]
+            if not p or not phase_rules.manages(p.id) or not finite(j.heat_j) or j.heat_j==0 then
+                return nil,"invalid phase energy contact"
+            end
+            job.kind="energy"
+            job.a,job.heat_j=p,j.heat_j
         elseif j.kind=="source" then
             local p=profiles[j.material]
             local w,h=dimensions(j)
@@ -159,7 +166,7 @@ function M.new(provider,config)
     local anchor_x,anchor_y,last_refresh
     local active,cursor,last=nil,1,nil
     local scheduler={}
-    -- Pure proposal only; native phase energy storage and conversion not yet connected.
+    -- Pure proposal remains available; native energy contacts stop before conversion.
     scheduler.propose_phase=phase_rules.advance
     local function refresh_automatic(frame)
         if not automatic then return end
@@ -211,7 +218,7 @@ function M.new(provider,config)
             local ok,err=provider.set_material_default(p.id,p.temperature)
             if not ok then return nil,err end
         end
-        return true
+        return phase_rules.install(provider)
     end
     local function exchange(axis,x,y,a,b,G,seconds)
         local fn=axis=="vertical" and provider.exchange_pair_vertical or provider.exchange_pair
@@ -219,7 +226,9 @@ function M.new(provider,config)
     end
     local function begin(j,frame)
         local task={job=j,deadline=frame+j.timeout,phase="exchange"}
-        if j.kind=="source" then
+        if j.kind=="energy" then
+            if provider.apply_energy(j.x,j.y,j.a.id,j.heat_j) then return task end
+        elseif j.kind=="source" then
             if provider.exchange_source_rect(j.x,j.y,j.w,j.h,j.target,j.G,j.a.heat_capacity,j.seconds,j.a.id) then
                 return task
             end
@@ -259,7 +268,7 @@ function M.new(provider,config)
                 local along=axis==1 and y or x
                 local owned=not (axis==0 and j.skip_top and y==j.y)
                     and not (axis==1 and j.skip_left and x==j.x)
-                if owned and a and b and along%512~=511 then
+                if owned and a and b and not phase_rules.manages(a.id) and not phase_rules.manages(b.id) and along%512~=511 then
                     local G=physics.interface_conductance(a.conductivity,b.conductivity,j.area,j.distance)
                     if G and G>0 then
                         entries[#entries+1]={x=x,y=y,axis=axis,a=a.id,b=b.id,

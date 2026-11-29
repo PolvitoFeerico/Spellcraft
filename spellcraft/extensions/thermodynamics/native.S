@@ -178,12 +178,15 @@ visit_found:
  mov [edx+8],eax
  mov eax,[ebp+92]
  mov [edx+12],eax
+ mov dword ptr [edx+4],0
  mov [edx],ebx
  jmp visit_ok
 visit_clear:
  mov dword ptr [edx],0
  jmp visit_ok
 visit_read:
+ call phase_read
+visit_read_resume:
  mov eax,[edx+8]
  mov [ebp+88],eax
  mov eax,[edx+12]
@@ -304,6 +307,7 @@ source_store:
  jz visit_full
  mov [edi+8],eax
  mov [edi+12],ecx
+ mov dword ptr [edi+4],0
  mov [edi],ebx
 source_ok:
  cmp dword ptr [ebp+120],0
@@ -325,7 +329,7 @@ source_ok:
  mov eax,[esp+20]
  cmp eax,1
  jb submit_end
- cmp eax,6
+ cmp eax,7
  ja submit_end
  cmp eax,5
  je submit_end
@@ -352,6 +356,8 @@ source_ok:
  jne submit_end
  jmp submit_valid
 submit_batch:
+ cmp eax,7
+ je submit_end
  cmp eax,2
  je submit_end
 submit_valid:
@@ -386,6 +392,8 @@ submit_resume:
  cmp dword ptr [ebp+76],1
  je submit_active
  cmp dword ptr [ebp+76],4
+ je submit_active
+ cmp dword ptr [ebp+76],7
  jne submit_read
 submit_active:
  mov dword ptr [ebp+68],1
@@ -480,7 +488,7 @@ poll_end:
  mov dword ptr [ebp+152],0
  lea edi,[ebp+4096]
  xor eax,eax
- mov ecx,789504
+ mov ecx,0x240c00
  cld
  rep stosd
  call release
@@ -886,6 +894,7 @@ v6_write:
  mov [edx+8],eax
  mov eax,[esi+12]
  mov [edx+12],eax
+ mov dword ptr [edx+4],0
  mov eax,[esi]
  mov [edx],eax
 v6_write_done:
@@ -915,86 +924,22 @@ worker_continue:
  and esp,-8
  .byte 0xe9
  .long 0x55667709
-.org 0x1280
-# Read material ID only from the current engine-owned cell (EBX).
-# 0 denotes absent or out of supported ID range.
-material_id:
- mov eax,[ebx+0x14]
- test eax,eax
- jz material_missing
- mov eax,[eax+0x30]
- cmp eax,65535
- ja material_missing
- ret
-material_missing:
- xor eax,eax
- ret
-material_visit:
- call material_id
- mov [ebp+200],eax
- cmp dword ptr [ebp+76],6
- je scan_material
- cmp dword ptr [ebp+76],4
- jne material_visit_continue
- cmp dword ptr [ebp+204],0
- je material_visit_continue
- cmp eax,[ebp+204]
- jne material_visit_reject
-material_visit_continue:
- mov eax,ebx
- call bucket
- jmp visit_resume
-material_visit_reject:
- jmp visit_unsupported
-submit_filter:
- mov eax,[esp+60]
- mov [ebp+204],eax
- mov dword ptr [ebp+200],0
- xor eax,eax
- cmp dword ptr [ebp+76],6
- jne submit_filter_done
- lea edi,[ebp+0x301000]
- mov ecx,2048
- cld
- rep stosd
-submit_filter_done:
- mov [ebp+108],eax
- jmp submit_resume
-poll_material:
- mov eax,[ebp+196]
- mov [edx+44],eax
- mov eax,[ebp+200]
- mov [edx+48],eax
- jmp poll_resume
-pair_filter_submit:
- mov ecx,[esp+36]
- mov [ebp+204],ecx
- mov ecx,[esp+40]
- mov [ebp+208],ecx
- mov dword ptr [ebp+152],0
- jmp pair_submit_resume
-pair_material:
- call material_id
- mov ecx,[ebp+esi*4+204]
- test ecx,ecx
- jz pair_material_continue
- cmp eax,ecx
- jne pair_material_reject
-pair_material_continue:
- mov eax,ebx
- call pair_find
- jmp pair_resume
-pair_material_reject:
- jmp v6_unsupported
-# Preserve flags/registers, hold side lock across original material store
-# and candidate invalidation. Existing overrides survive in-place changes.
 .org 0x1380
 material_solid:
  pushfd
  pushad
  mov ebp,0x11223344
  call acquire
+ cmp [esi+0x14],ecx
  mov [esi+0x14],ecx
+ je solid_unchanged
+ push eax
+ push ecx
+ mov eax,esi
+ call phase_invalidate
+ pop ecx
+ pop eax
+solid_unchanged:
  cmp [ebp+152],esi
  jne solid_release
  mov dword ptr [ebp+152],0
@@ -1011,7 +956,16 @@ material_liquid:
  pushad
  mov ebp,0x11223344
  call acquire
+ cmp [esi+0x14],ecx
  mov [esi+0x14],ecx
+ je liquid_unchanged
+ push eax
+ push ecx
+ mov eax,esi
+ call phase_invalidate
+ pop ecx
+ pop eax
+liquid_unchanged:
  cmp [ebp+152],esi
  jne liquid_release
  mov dword ptr [ebp+152],0
@@ -1029,7 +983,16 @@ material_common:
  pushad
  mov ebp,0x11223344
  call acquire
+ cmp [ecx+0x14],eax
  mov [ecx+0x14],eax
+ je common_unchanged
+ push eax
+ push ecx
+ mov eax,ecx
+ call phase_invalidate
+ pop ecx
+ pop eax
+common_unchanged:
  cmp [ebp+152],ecx
  jne common_release
  mov dword ptr [ebp+152],0
@@ -1289,3 +1252,340 @@ batch_collect_end:
  pop ebp
  ret
 .org 0x1840
+# V10: separate latent energy doubles indexed by override record (+0x303000).
+# Override +4: 0 sensible, +1 heating plateau, -1 cooling plateau.
+# Rules at +0x504000: two immutable 32-byte records per material (heat/cool).
+# Rule: destination +0, threshold +8, latent limit +16, source C +24.
+# Request result progress +224/+228, direction +232; all protected by lock.
+phase_managed:
+ # EAX material ID, EAX boolean result, clobbers ECX only.
+ shl eax,6
+ lea ecx,[ebp+eax+0x504000]
+ mov eax,[ecx]
+ or eax,[ecx+32]
+ ret
+phase_invalidate:
+ # EAX cell identity, called after original setter, under side lock.
+ call pair_find
+ test edx,edx
+ jz phase_invalidate_done
+ mov dword ptr [edx+4],0
+phase_invalidate_done:
+ ret
+phase_read:
+ mov eax,[edx+4]
+ mov [ebp+232],eax
+ test eax,eax
+ jz phase_read_done
+ mov eax,[edx+0x303000]
+ mov [ebp+224],eax
+ mov eax,[edx+0x303004]
+ mov [ebp+228],eax
+phase_read_done:
+ ret
+phase_visit:
+ # EAX actual material, EBX current cell, lock held. Require expected ID.
+ cmp eax,[ebp+204]
+ jne visit_unsupported
+ mov eax,ebx
+ call bucket
+ xor edi,edi
+ mov ecx,8
+phase_find:
+ cmp [edx],ebx
+ je phase_found
+ cmp dword ptr [edx],0
+ jne phase_next
+ test edi,edi
+ cmovz edi,edx
+phase_next:
+ add edx,16
+ loop phase_find
+ call profile
+ test edx,edx
+ jz visit_unset
+ jmp phase_rule
+phase_found:
+ mov edi,edx
+phase_rule:
+ mov eax,[ebp+200]
+ test eax,eax
+ jz visit_unsupported
+ shl eax,6
+ lea esi,[ebp+eax+0x504000]
+ mov ecx,[edx+4]
+ test ecx,ecx
+ jnz phase_direction
+ mov ecx,1
+ test dword ptr [ebp+92],0x80000000
+ jz phase_direction
+ mov ecx,-1
+phase_direction:
+ cmp ecx,1
+ je phase_rule_check
+ add esi,32
+phase_rule_check:
+ cmp dword ptr [esi],0
+ je visit_unsupported
+ # EDX source record, EDI existing or free destination, ECX direction.
+ # Use scratch stack only; restore all touched SIMD state.
+ sub esp,96
+ movdqu [esp],xmm0
+ movdqu [esp+16],xmm1
+ movdqu [esp+32],xmm2
+ movdqu [esp+48],xmm3
+ stmxcsr [esp+64]
+ mov dword ptr [esp+68],0x1f80
+ ldmxcsr [esp+68]
+ movsd xmm0,[edx+8]
+ subsd xmm0,[esi+8]
+ mulsd xmm0,[esi+24]
+ addsd xmm0,[ebp+88]
+ pxor xmm2,xmm2
+ cmp ecx,1
+ je phase_progress
+ subsd xmm2,xmm0
+ movapd xmm0,xmm2
+phase_progress:
+ cmp dword ptr [edx+4],0
+ je phase_available
+ addsd xmm0,[edx+0x303000]
+phase_available:
+ movsd [esp+72],xmm0
+ mov eax,[esp+76]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je phase_numeric
+ pxor xmm2,xmm2
+ ucomisd xmm0,xmm2
+ jb phase_sensible
+ ucomisd xmm0,[esi+16]
+ jae phase_required
+ movsd xmm1,[esi+8]
+ ucomisd xmm0,xmm2
+ jne phase_validate
+ xor ecx,ecx
+ jmp phase_validate
+phase_sensible:
+ divsd xmm0,[esi+24]
+ movsd xmm1,[esi+8]
+ cmp ecx,1
+ jne phase_sensible_cool
+ addsd xmm1,xmm0
+ jmp phase_reverse_check
+phase_sensible_cool:
+ subsd xmm1,xmm0
+phase_reverse_check:
+ # A reversal past the opposite threshold must be split, not skip another phase.
+ cmp dword ptr [edx+4],0
+ je phase_sensible_done
+ cmp ecx,1
+ jne phase_reverse_heat
+ cmp dword ptr [esi+32],0
+ je phase_sensible_done
+ ucomisd xmm1,[esi+40]
+ jbe phase_rejected
+ jmp phase_sensible_done
+phase_reverse_heat:
+ cmp dword ptr [esi-32],0
+ je phase_sensible_done
+ ucomisd xmm1,[esi-24]
+ jae phase_rejected
+phase_sensible_done:
+ pxor xmm0,xmm0
+ xor ecx,ecx
+phase_validate:
+ movsd [esp+80],xmm1
+ mov eax,[esp+84]
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je phase_numeric
+ # IEEE double -273.15 (Celsius absolute zero).
+ mov dword ptr [esp+88],0x66666666
+ mov dword ptr [esp+92],0xc0711266
+ ucomisd xmm1,[esp+88]
+ jb phase_numeric
+ test edi,edi
+ jz phase_capacity
+ # All validation complete: commit temperature and progress together.
+ movsd [edi+8],xmm1
+ movsd [edi+0x303000],xmm0
+ mov [edi+4],ecx
+ mov [edi],ebx
+ movsd [ebp+88],xmm1
+ movsd [ebp+224],xmm0
+ mov [ebp+232],ecx
+ mov eax,2
+ jmp phase_restore
+phase_required:
+ # The energy request is rejected in full until conversion can be transactional.
+ mov eax,9
+ jmp phase_restore
+phase_numeric:
+ mov eax,7
+ jmp phase_restore
+phase_capacity:
+ mov eax,4
+ jmp phase_restore
+phase_rejected:
+ mov eax,5
+phase_restore:
+ ldmxcsr [esp+64]
+ movdqu xmm0,[esp]
+ movdqu xmm1,[esp+16]
+ movdqu xmm2,[esp+32]
+ movdqu xmm3,[esp+48]
+ add esp,96
+ cmp eax,2
+ je visit_ok
+ jmp visit_complete
+.org 0x1b80
+# int phase_register(uint32 from,uint32 to,int direction,const double* params)
+# params = {threshold, latent limit, capacity}. Lua validates numeric inputs.
+ push ebp
+ push ebx
+ mov ebp,0x11223344
+ call acquire
+ xor ebx,ebx
+ cmp dword ptr [ebp+72],0
+ jne phase_register_done
+ mov eax,[esp+12]
+ test eax,eax
+ jz phase_register_done
+ cmp eax,65535
+ ja phase_register_done
+ mov edx,[esp+16]
+ test edx,edx
+ jz phase_register_done
+ cmp edx,65535
+ ja phase_register_done
+ cmp eax,edx
+ je phase_register_done
+ shl eax,6
+ lea ecx,[ebp+eax+0x504000]
+ cmp dword ptr [esp+20],1
+ je phase_register_slot
+ cmp dword ptr [esp+20],-1
+ jne phase_register_done
+ add ecx,32
+phase_register_slot:
+ cmp dword ptr [ecx],0
+ jne phase_register_done
+ mov eax,[esp+24]
+ push esi
+ mov esi,[eax]
+ mov [ecx+8],esi
+ mov esi,[eax+4]
+ mov [ecx+12],esi
+ mov esi,[eax+8]
+ mov [ecx+16],esi
+ mov esi,[eax+12]
+ mov [ecx+20],esi
+ mov esi,[eax+16]
+ mov [ecx+24],esi
+ mov esi,[eax+20]
+ mov [ecx+28],esi
+ pop esi
+ mov [ecx],edx
+ mov ebx,1
+phase_register_done:
+ call release
+ mov eax,ebx
+ pop ebx
+ pop ebp
+ ret
+.org 0x1c40
+# Read material ID only from the current engine-owned cell (EBX).
+# 0 denotes absent or out of supported ID range.
+material_id:
+ mov eax,[ebx+0x14]
+ test eax,eax
+ jz material_missing
+ mov eax,[eax+0x30]
+ cmp eax,65535
+ ja material_missing
+ ret
+material_missing:
+ xor eax,eax
+ ret
+material_visit:
+ call material_id
+ mov [ebp+200],eax
+ cmp dword ptr [ebp+76],7
+ je phase_visit
+ cmp dword ptr [ebp+76],6
+ je scan_material
+ cmp dword ptr [ebp+76],4
+ jne material_visit_continue
+ push eax
+ call phase_managed
+ test eax,eax
+ pop eax
+ jne material_visit_reject
+ cmp dword ptr [ebp+204],0
+ je material_visit_continue
+ cmp eax,[ebp+204]
+ jne material_visit_reject
+material_visit_continue:
+ mov eax,ebx
+ call bucket
+ jmp visit_resume
+material_visit_reject:
+ jmp visit_unsupported
+submit_filter:
+ mov eax,[esp+60]
+ mov [ebp+204],eax
+ mov dword ptr [ebp+200],0
+ mov dword ptr [ebp+224],0
+ mov dword ptr [ebp+228],0
+ mov dword ptr [ebp+232],0
+ xor eax,eax
+ cmp dword ptr [ebp+76],6
+ jne submit_filter_done
+ lea edi,[ebp+0x301000]
+ mov ecx,2048
+ cld
+ rep stosd
+submit_filter_done:
+ mov [ebp+108],eax
+ jmp submit_resume
+poll_material:
+ mov eax,[ebp+196]
+ mov [edx+44],eax
+ mov eax,[ebp+200]
+ mov [edx+48],eax
+ mov eax,[ebp+224]
+ mov [edx+52],eax
+ mov eax,[ebp+228]
+ mov [edx+56],eax
+ mov eax,[ebp+232]
+ mov [edx+60],eax
+ jmp poll_resume
+pair_filter_submit:
+ mov ecx,[esp+36]
+ mov [ebp+204],ecx
+ mov ecx,[esp+40]
+ mov [ebp+208],ecx
+ mov dword ptr [ebp+152],0
+ jmp pair_submit_resume
+pair_material:
+ call material_id
+ push eax
+ call phase_managed
+ test eax,eax
+ pop eax
+ jne pair_material_reject
+ mov ecx,[ebp+esi*4+204]
+ test ecx,ecx
+ jz pair_material_continue
+ cmp eax,ecx
+ jne pair_material_reject
+pair_material_continue:
+ mov eax,ebx
+ call pair_find
+ jmp pair_resume
+pair_material_reject:
+ jmp v6_unsupported
+# Preserve flags/registers, hold side lock across original material store
+# and candidate invalidation. Existing overrides survive in-place changes.
+.org 0x1e00

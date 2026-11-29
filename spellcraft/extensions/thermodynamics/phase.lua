@@ -49,7 +49,29 @@ function M.compile(profiles,definitions)
             end
         end
     end
+    for _,by_direction in pairs(rules) do
+        if by_direction[1] and by_direction[-1] and by_direction[1].threshold<by_direction[-1].threshold then
+            return nil,"overlapping phase thresholds"
+        end
+    end
     local registry={}
+    function registry.manages(id) return rules[id]~=nil end
+    function registry.install(provider)
+        -- Only after world reset and before submitting thermal requests.
+        local ids={}
+        for id in pairs(rules) do ids[#ids+1]=id end
+        table.sort(ids)
+        for _,id in ipairs(ids) do
+            for _,sign in ipairs({1,-1}) do
+                local r=rules[id][sign]
+                if r then
+                    local ok,err=provider.register_phase_rule(id,r.to,sign,r.threshold,r.latent,capacities[id])
+                    if not ok then return nil,err end
+                end
+            end
+        end
+        return true
+    end
     -- state = {material,temperature,latent_j?,direction?}; direction is required
     -- only for an unfinished phase transition (positive latent_j).
     -- heat_j is signed energy delivered to the cell, not a temperature delta.

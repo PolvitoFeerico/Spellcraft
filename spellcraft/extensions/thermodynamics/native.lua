@@ -3,8 +3,8 @@
 local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
-local DATA_SIZE,CODE_SIZE=0x304000,0x2000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V9\0"
+local DATA_SIZE,CODE_SIZE=0x904000,0x2000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V10\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -31,13 +31,13 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x1840 then return nil end
+    if #body~=0x1e00 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1b83}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3,0x1203}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
@@ -45,7 +45,7 @@ local function build(base,storage)
         if not set(0x2e7+(i-1)*7,0x33445500+i,base+v)
             or not set(0xdf0+(i-1)*7,0x33445500+i,base+v) then return nil end
     end
-    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241,0x13ab,0x13eb,0x142c}) do
+    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241,0x13bb,0x13fb,0x143c}) do
         local s=sites[i]
         if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
     end
@@ -161,13 +161,14 @@ local function open(allow_install)
     local scan_collect=ffi.cast("int (__cdecl *)(void*,void*,int)",code+0x1480)
     local batch_submit=ffi.cast("int (__cdecl *)(const void*,uint32_t)",code+0x1680)
     local batch_collect=ffi.cast("int (__cdecl *)(void*,int,uint32_t)",code+0x1780)
+    local phase_register=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,int,const void*)",code+0x1b80)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction,expected)
         if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
         if not coordinate(w) or not coordinate(h) or w<1 or w>64 or h<1 or h>64
             or x+w-1>2147483647 or y+h-1>2147483647 then return nil,"invalid rectangle" end
-        if type(value)~="number" or value~=value or math.abs(value)==math.huge or value< -273.15 then return nil,"invalid temperature" end
+        if type(value)~="number" or value~=value or math.abs(value)==math.huge or (op~=7 and value< -273.15) then return nil,"invalid temperature or energy" end
         local bits=ffi.new("double[1]",value); local words=ffi.cast("uint32_t*",bits)
         fraction=fraction or 0
         if type(fraction)~="number" or fraction~=fraction or fraction<0 or fraction>1 then return nil,"invalid thermal fraction" end
@@ -192,6 +193,22 @@ local function open(allow_install)
         return id
     end
     provider.material_id=material_id
+    local function finite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
+    function provider.register_phase_rule(from,to,direction,threshold,latent,capacity)
+        local a,b=material_id(from),material_id(to)
+        if not a or not b or a==b or (direction~=1 and direction~=-1)
+            or not finite(threshold) or threshold< -273.15 or not finite(latent) or latent<0
+            or not finite(capacity) or capacity<=0 then return nil,"invalid phase rule" end
+        local params=ffi.new("double[3]")
+        params[0],params[1],params[2]=threshold,latent,capacity
+        if phase_register(a,b,direction,params)~=1 then return nil,"phase rule rejected" end
+        return true
+    end
+    function provider.apply_energy(x,y,material,heat_j)
+        local id=material_id(material)
+        if not id or not finite(heat_j) or heat_j==0 then return nil,"invalid material or energy" end
+        return request(7,x,y,heat_j,1,1,0,0,id)
+    end
     local function configure_default(material,enabled,value)
         local id=material_id(material)
         if not id then return nil,"invalid material" end
@@ -293,7 +310,7 @@ local function open(allow_install)
                 skipped=tonumber(stats[6])}
     end
     local function collect(finish)
-        local result=ffi.new("uint32_t[13]")
+        local result=ffi.new("uint32_t[16]")
         local state=tonumber(poll(result,finish and 1 or 0))
         if state~=0 and result[2]==2 then
             if state==2 then
@@ -315,9 +332,12 @@ local function open(allow_install)
         if state==2 then
             local value=ffi.new("double[1]")
             ffi.copy(value,result,8)
-            return "ok",tonumber(value[0]),tonumber(result[12])
+            local latent=ffi.new("double[1]")
+            ffi.copy(latent,ffi.cast("uint32_t*",result)+13,8)
+            local direction=tonumber(ffi.cast("int32_t",result[15]))
+            return "ok",tonumber(value[0]),tonumber(result[12]),{latent_j=tonumber(latent[0]),direction=direction~=0 and direction or nil}
         end
-        return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported",[7]="numeric"})[state] or "invalid"
+        return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported",[7]="numeric",[9]="transition_required"})[state] or "invalid"
     end
     function provider.poll() return collect(false) end
     function provider.finish_batch() return collect(true) end

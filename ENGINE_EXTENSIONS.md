@@ -661,3 +661,8 @@ Se añade al planificador activación opcional de hasta nueve ventanas cercanas 
 ### EXT-003 / etapa 6 — reglas numéricas y calor latente (2026-11-29)
 
 Autor confirma compatibilidad general de 4a74be6 en juego; no validación específica de temperaturas. Se incorpora phase.lua, validación de phase_transitions y cálculo de propuestas direccionales por energía sensible/latente, con capacidad del material destino. Sin almacenamiento latente nativo ni conversión activa. Se verifica que 0x71B140 elimina origen antes de confirmar creación; se identifica 0x71B080 como candidata de inserción de objeto previamente construido, pendiente de contrato y propiedad. Sintaxis de módulos comprobada. V9 y doce detours intactos. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — calor latente nativo V10 (2026-11-29)
+
+V10 almacena progreso latente double por identidad y registra reglas de fase nativas inmutables hasta reset. apply_energy y contactos recurrentes energy actualizan conjuntamente temperatura/progreso, o rechazan por transición requerida sin consumir la solicitud. Fuentes y pares ordinarios excluyen materiales con reglas de fase. Los doce detours se mantienen; setters invalidan progreso al cambiar material. Se compila íntegramente núcleo x86 y se cotejan fuentes y módulos Lua. Se identifican dos llamadores de inserción de objetos preexistentes, aún sin garantía para conversión. Configuración vacía; sin validación en juego, reemplazo ni conservación de reacciones nativas. Ver docs/THERMODYNAMICS.md.

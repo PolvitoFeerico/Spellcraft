@@ -2,6 +2,7 @@
 -- The scheduler owns the provider's single mailbox while active.
 local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
+local phase=dofile("mods/spellcraft/extensions/thermodynamics/phase.lua")
 local LIMIT=256
 local REGION_BATCH=64
 local SAMPLE_EDGES=256
@@ -77,6 +78,10 @@ function M.new(provider,config)
         names[#names+1]=name
     end
     table.sort(names)
+    local definitions=config.phase_transitions
+    if definitions==nil then definitions={} end
+    local phase_rules,phase_err=phase.compile(profiles,definitions)
+    if not phase_rules then return nil,phase_err end
     local count=0
     for k in pairs(config.contacts) do
         if not integer(k,1,LIMIT) then return nil,"invalid contact list" end
@@ -154,6 +159,8 @@ function M.new(provider,config)
     local anchor_x,anchor_y,last_refresh
     local active,cursor,last=nil,1,nil
     local scheduler={}
+    -- Pure proposal only; native phase energy storage and conversion not yet connected.
+    scheduler.propose_phase=phase_rules.advance
     local function refresh_automatic(frame)
         if not automatic then return end
         if last_refresh and frame-last_refresh<AUTO_REFRESH then return end

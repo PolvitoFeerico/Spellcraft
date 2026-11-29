@@ -656,3 +656,8 @@ V9 añade lectura de hasta 4096 IDs por solicitud y cola de hasta 64 intercambio
 ### EXT-003 / etapa 5 — activación regional automática (2026-11-29)
 
 Se añade al planificador activación opcional de hasta nueve ventanas cercanas a jugador vivo, con refresco cada ocho frames, reutilización de ventanas y cancelación selectiva de solicitudes salientes. Bordes compartidos con titularidad única entre ventanas automáticas del mismo chunk. Se conservan V9, doce detours y presupuestos de muestreo/lotes; configuración vacía y desactivada. Sintaxis del planificador comprobada. Se reconfirma la ruta nativa de conversión diferida y se documentan requisitos de identidad y energía para etapa 6; sin conversiones activas. Etapa 5 base acotada implementada, validación real pendiente. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — reglas numéricas y calor latente (2026-11-29)
+
+Autor confirma compatibilidad general de 4a74be6 en juego; no validación específica de temperaturas. Se incorpora phase.lua, validación de phase_transitions y cálculo de propuestas direccionales por energía sensible/latente, con capacidad del material destino. Sin almacenamiento latente nativo ni conversión activa. Se verifica que 0x71B140 elimina origen antes de confirmar creación; se identifica 0x71B080 como candidata de inserción de objeto previamente construido, pendiente de contrato y propiedad. Sintaxis de módulos comprobada. V9 y doce detours intactos. Ver docs/THERMODYNAMICS.md.

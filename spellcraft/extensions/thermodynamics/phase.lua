@@ -1,0 +1,100 @@
+-- EXT-003: directional phase rules and energy accounting for one transition.
+-- Pure calculation: a conversion proposal is not a mutation of the game world.
+local M={}
+local MAX_RULES=512
+local function finite(v)
+    return type(v)=="number" and v==v and math.abs(v)<math.huge
+end
+local function temperature(v) return finite(v) and v>=-273.15 end
+local function valid_id(v) return finite(v) and v>=1 and v<=65535 and v==math.floor(v) end
+local function positive(v) return finite(v) and v>0 end
+
+-- Profiles are already resolved by the scheduler: name -> {id,heat_capacity,...}.
+-- At most one outgoing rule per material and direction; thresholds may differ.
+function M.compile(profiles,definitions)
+    if type(profiles)~="table" or type(definitions)~="table" then return nil,"invalid phase configuration" end
+    local capacities,rules={},{}
+    for _,p in pairs(profiles) do
+        if type(p)~="table" or not valid_id(p.id) or not positive(p.heat_capacity) or capacities[p.id] then
+            return nil,"invalid phase profile"
+        end
+        capacities[p.id]=p.heat_capacity
+    end
+    local count=0
+    for k in pairs(definitions) do
+        if not finite(k) or k<1 or k>MAX_RULES or k~=math.floor(k) then return nil,"invalid phase rule list" end
+        count=count+1
+    end
+    for i=1,count do
+        local d=definitions[i]
+        if type(d)~="table" or type(d.from)~="string" or type(d.to)~="string"
+            or (d.direction~="heating" and d.direction~="cooling")
+            or not temperature(d.threshold) or not finite(d.latent_heat) or d.latent_heat<0 then
+            return nil,"invalid phase rule"
+        end
+        local a,b=profiles[d.from],profiles[d.to]
+        if not a or not b or a.id==b.id then return nil,"invalid phase materials" end
+        local sign=d.direction=="heating" and 1 or -1
+        rules[a.id]=rules[a.id] or {}
+        if rules[a.id][sign] then return nil,"duplicate phase direction" end
+        rules[a.id][sign]={from=a.id,to=b.id,sign=sign,threshold=d.threshold,latent=d.latent_heat}
+    end
+    -- Direct inverse rules cannot have overlapping thresholds. Equal thresholds
+    -- are allowed; the sign of incoming energy distinguishes the directions.
+    for id,by_direction in pairs(rules) do
+        for sign,r in pairs(by_direction) do
+            local opposite=rules[r.to] and rules[r.to][-sign]
+            if opposite and opposite.to==id and (r.threshold-opposite.threshold)*sign<0 then
+                return nil,"overlapping inverse phase thresholds"
+            end
+        end
+    end
+    local registry={}
+    -- state = {material,temperature,latent_j?,direction?}; direction is required
+    -- only for an unfinished phase transition (positive latent_j).
+    -- heat_j is signed energy delivered to the cell, not a temperature delta.
+    -- Returns a NEW state, and an optional conversion proposal. Caller must
+    -- publish it only if the corresponding native transaction succeeds.
+    function registry.advance(state,heat_j)
+        if type(state)~="table" or not valid_id(state.material) or not temperature(state.temperature)
+            or not finite(heat_j) then return nil,"invalid phase state or energy" end
+        local id,t=state.material,state.temperature
+        local c=capacities[id]
+        if not c then return nil,"material has no thermal profile" end
+        local progress=state.latent_j
+        if progress==nil then progress=0 end
+        if not finite(progress) or progress<0 then return nil,"invalid latent energy" end
+        local sign=heat_j<0 and -1 or 1
+        local r
+        if progress>0 then
+            if state.direction~=1 and state.direction~=-1 then return nil,"missing phase direction" end
+            sign=state.direction
+            r=rules[id] and rules[id][sign]
+            if not r or t~=r.threshold or progress>=r.latent then return nil,"invalid partial transition" end
+        elseif state.direction~=nil then
+            return nil,"unexpected phase direction"
+        elseif heat_j~=0 then
+            r=rules[id] and rules[id][sign]
+        end
+        local function result(material,value,latent,direction)
+            if not temperature(value) then return nil,"temperature outside finite physical range" end
+            return {material=material,temperature=value,latent_j=latent,direction=direction}
+        end
+        if not r then return result(id,t+heat_j/c,0) end
+        -- Energy relative to the source material at the directional threshold.
+        -- Below threshold in the chosen direction: sensible heat only.
+        -- At threshold: latent progress; opposite energy unwinds it first.
+        local available=(t-r.threshold)*sign*c+progress+heat_j*sign
+        if not finite(available) then return nil,"phase energy overflow" end
+        if available<0 then return result(id,r.threshold+sign*available/c,0) end
+        if available<r.latent then
+            return result(id,r.threshold,available,available>0 and sign or nil)
+        end
+        -- One transition per call. Remainder heats/cools destination at its C.
+        local next_state,err=result(r.to,r.threshold+sign*(available-r.latent)/capacities[r.to],0)
+        if not next_state then return nil,err end
+        return next_state,{from=id,to=r.to,threshold=r.threshold,direction=sign,latent_heat=r.latent}
+    end
+    return registry
+end
+return M

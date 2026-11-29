@@ -4,7 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x301000,0x2000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V7\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V8\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -24,17 +24,20 @@ local sites={
     {rva=0x32a691,original=original_visit,before=hex"ff 74 24 34",after=function() return hex"57 ff 74 24 38 ff 74 24 44 ff 50 54" end},
 }
 sites[#sites+1]={rva=0x32a150,slot=0x1200,original=hex"55 8b ec 83 e4 f8",after=function() return hex"83 ec 4c 53 56 57 8b f9 8d 4f 08" end}
+sites[#sites+1]={rva=0x30d229,slot=0x1380,original=hex"89 4e 14 85 c9",before=hex"8b 4d 0c",after=function() return hex"74 24 8a 81 a4 01 00 00" end}
+sites[#sites+1]={rva=0x30d0cc,slot=0x13c0,original=hex"89 4e 14 8b ce",before=hex"8b 06",after=function() return hex"ff 50 30 85 c0" end}
+sites[#sites+1]={rva=0xac0c3,slot=0x1400,original=hex"8b 45 0c 89 41 14",before=hex"55 8b ec",after=function() return hex"5d c2 08 00" end}
 local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..hex"74 0a" end
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x1280 then return nil end
+    if #body~=0x1440 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3,0x1203}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
@@ -42,7 +45,7 @@ local function build(base,storage)
         if not set(0x2e7+(i-1)*7,0x33445500+i,base+v)
             or not set(0xdf0+(i-1)*7,0x33445500+i,base+v) then return nil end
     end
-    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241}) do
+    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241,0x13ab,0x13eb,0x142c}) do
         local s=sites[i]
         if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
     end
@@ -149,15 +152,15 @@ local function open(allow_install)
         if not restore() then return nil,"patch protection restore failed" end
     end
     local code=storage+DATA_SIZE
-    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0x600)
+    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0x600)
     local poll=ffi.cast("int (__cdecl *)(void*,int)",code+0x740)
     local cancel=ffi.cast("void (__cdecl *)(void)",code+0x800)
     local reset=ffi.cast("void (__cdecl *)(void)",code+0x840)
     local default_set=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t,uint32_t)",code+0x880)
-    local pair_submit=ffi.cast("int (__cdecl *)(int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0xc80)
+    local pair_submit=ffi.cast("int (__cdecl *)(int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0xc80)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
-    local function request(op,x,y,value,w,h,batch,fraction)
+    local function request(op,x,y,value,w,h,batch,fraction,expected)
         if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
         if not coordinate(w) or not coordinate(h) or w<1 or w>64 or h<1 or h>64
             or x+w-1>2147483647 or y+h-1>2147483647 then return nil,"invalid rectangle" end
@@ -167,7 +170,8 @@ local function open(allow_install)
         if type(fraction)~="number" or fraction~=fraction or fraction<0 or fraction>1 then return nil,"invalid thermal fraction" end
         local fb=ffi.new("double[1]",fraction)
         local fw=ffi.cast("uint32_t*",fb)
-        if submit(op,x,y,words[0],words[1],w,h,batch,fw[0],fw[1])~=1 then return nil,"busy or rejected" end
+        if expected~=nil and (not coordinate(expected) or expected<1 or expected>65535) then return nil,"invalid expected material" end
+        if submit(op,x,y,words[0],words[1],w,h,batch,fw[0],fw[1],expected or 0)~=1 then return nil,"busy or rejected" end
         return true
     end
     -- Per-material defaults are implicit, not copied into every cell.
@@ -184,6 +188,7 @@ local function open(allow_install)
         if type(id)~="number" or id<1 or id>65535 or id~=math.floor(id) then return nil end
         return id
     end
+    provider.material_id=material_id
     local function configure_default(material,enabled,value)
         local id=material_id(material)
         if not id then return nil,"invalid material" end
@@ -202,18 +207,18 @@ local function open(allow_install)
     function provider.set_rect(x,y,w,h,celsius) return request(1,x,y,celsius,w,h,1) end
     function provider.clear_rect(x,y,w,h) return request(3,x,y,0,w,h,1) end
     -- One contact interval with a fixed-temperature reservoir. No autonomous stepping.
-    function provider.exchange_source(x,y,target,G,C,seconds)
+    function provider.exchange_source(x,y,target,G,C,seconds,expected)
         local f,err=physics.source_fraction(G,C,seconds)
         if f==nil then return nil,err end
-        return request(4,x,y,target,1,1,0,f)
+        return request(4,x,y,target,1,1,0,f,expected)
     end
-    function provider.exchange_source_rect(x,y,w,h,target,G,C,seconds)
+    function provider.exchange_source_rect(x,y,w,h,target,G,C,seconds,expected)
         local f,err=physics.source_fraction(G,C,seconds)
         if f==nil then return nil,err end
-        return request(4,x,y,target,w,h,1,f)
+        return request(4,x,y,target,w,h,1,f,expected)
     end
     -- Explicit contacts within one native scan and chunk, not a world snapshot.
-    local function exchange_pair(x,y,ca,cb,G,seconds,axis)
+    local function exchange_pair(x,y,ca,cb,G,seconds,axis,expected_a,expected_b)
         if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
         local along=axis==1 and y or x
         if along==2147483647 or along%512==511 then return nil,"invalid or cross-chunk pair" end
@@ -221,17 +226,19 @@ local function open(allow_install)
         if fa==nil then return nil,fb end
         local a,b=ffi.new("double[1]",fa),ffi.new("double[1]",fb)
         local aw,bw=ffi.cast("uint32_t*",a),ffi.cast("uint32_t*",b)
-        if pair_submit(x,y,aw[0],aw[1],bw[0],bw[1],axis)~=1 then return nil,"busy or rejected" end
+        if expected_a~=nil and (not coordinate(expected_a) or expected_a<1 or expected_a>65535) then return nil,"invalid expected material A" end
+        if expected_b~=nil and (not coordinate(expected_b) or expected_b<1 or expected_b>65535) then return nil,"invalid expected material B" end
+        if pair_submit(x,y,aw[0],aw[1],bw[0],bw[1],axis,expected_a or 0,expected_b or 0)~=1 then return nil,"busy or rejected" end
         return true
     end
-    function provider.exchange_pair(x,y,ca,cb,G,seconds)
-        return exchange_pair(x,y,ca,cb,G,seconds,0)
+    function provider.exchange_pair(x,y,ca,cb,G,seconds,expected_a,expected_b)
+        return exchange_pair(x,y,ca,cb,G,seconds,0,expected_a,expected_b)
     end
-    function provider.exchange_pair_vertical(x,y,ca,cb,G,seconds)
-        return exchange_pair(x,y,ca,cb,G,seconds,1)
+    function provider.exchange_pair_vertical(x,y,ca,cb,G,seconds,expected_a,expected_b)
+        return exchange_pair(x,y,ca,cb,G,seconds,1,expected_a,expected_b)
     end
     local function collect(finish)
-        local result=ffi.new("uint32_t[12]")
+        local result=ffi.new("uint32_t[13]")
         local state=tonumber(poll(result,finish and 1 or 0))
         if state~=0 and result[2]==2 then
             if state==2 then
@@ -253,7 +260,7 @@ local function open(allow_install)
         if state==2 then
             local value=ffi.new("double[1]")
             ffi.copy(value,result,8)
-            return "ok",tonumber(value[0])
+            return "ok",tonumber(value[0]),tonumber(result[12])
         end
         return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported",[7]="numeric"})[state] or "invalid"
     end

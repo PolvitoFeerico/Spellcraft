@@ -641,3 +641,8 @@ V7 añade exchange_pair_vertical para dos celdas del mismo bloque y trabajo, usa
 ### EXT-003 / etapa 5 — perfiles físicos y contactos recurrentes (2026-11-29)
 
 Se incorpora configuration.lua y scheduler.lua, con perfiles de temperatura, conductividad y capacidad calorífica por celda, y programación circular de fuentes y pares explícitos a través de V7. Se encadena el planificador a OnWorldInitialized y OnWorldPostUpdate. Máximo 256 perfiles y 256 contactos, una solicitud propia en curso, plazo de espera acotado y sin recuperación acumulada de tiempo. Los materiales de los contactos son parámetros declarados, no filtros nativos; la configuración vacía no genera actividad térmica. Nueve detours y código máquina sin cambios. Sintaxis de módulos nuevos comprobada; sin ejecución en Noita. Continúa etapa 5, pendiente de descubrimiento de vecinos y validación de material real. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 5 — filtrado de materiales y descubrimiento regional (2026-11-29)
+
+V8 identifica materiales reales, filtra fuentes/pares y añade tres detours de setters in situ verificados (doce en total). Planificador descubre contactos de regiones configuradas hasta 64×64 mediante dos lecturas y una solicitud filtrada. Un buzón, sin cruces de chunk ni difusión global. Configuración vacía. Se verificaron firmas, se ensambló y enlazó tramo nuevo y se comprobó sintaxis del planificador. Sin validación en juego; cobertura global, rendimiento y recompilación completa pendientes. Ver docs/THERMODYNAMICS.md.

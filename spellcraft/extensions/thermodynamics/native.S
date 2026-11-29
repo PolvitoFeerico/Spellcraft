@@ -2,7 +2,7 @@
 .code32
 .text
 # Markers: storage 0x11223344, active 0x11223345, state 0x11223346,
-# vtables 0x33445501..04, continuations 0x55667701..09.
+# vtables 0x33445501..04, continuations 0x55667701..0c.
 # Header: lock +64, active +68, state +72, op +76, x/y +80/+84,
 # source/value +88/+92, width/height +96/+100, remaining +104, ok +108,
 # capacity +112, unsupported +116, batch +120, unset +124, numeric +128,
@@ -142,8 +142,10 @@ visit:
  cmp eax,0x33445504
  jne visit_unsupported
 visit_type:
- mov eax,ebx
- call bucket
+ jmp material_visit
+ nop
+ nop
+visit_resume:
  xor edi,edi
  mov ecx,8
 visit_find:
@@ -367,8 +369,8 @@ submit_valid:
  mov [ebp+136],eax
  mov eax,[esp+56]
  mov [ebp+140],eax
- xor eax,eax
- mov [ebp+108],eax
+ jmp submit_filter
+submit_resume:
  mov [ebp+112],eax
  mov [ebp+116],eax
  mov [ebp+124],eax
@@ -434,8 +436,9 @@ poll_copy:
  mov [edx+36],eax
  mov eax,[ebp+148]
  mov [edx+40],eax
- mov eax,[ebp+196]
- mov [edx+44],eax
+ jmp poll_material
+ .fill 4,1,0x90
+poll_resume:
  cmp ebx,2
  jb poll_end
  mov dword ptr [ebp+72],0
@@ -620,7 +623,9 @@ pair_submit_check:
  mov [ebp+176],ecx
  mov ecx,[esp+28]
  mov [ebp+180],ecx
- mov dword ptr [ebp+152],0
+ jmp pair_filter_submit
+ .fill 5,1,0x90
+pair_submit_resume:
  mov dword ptr [ebp+120],2
  mov dword ptr [ebp+76],5
  mov dword ptr [ebp+68],1
@@ -693,8 +698,10 @@ v7_bounds_ok:
  cmp eax,0x33445504
  jne v6_unsupported
 v6_type:
- mov eax,ebx
- call pair_find
+ jmp pair_material
+ nop
+ nop
+pair_resume:
  xor ecx,ecx
  test edx,edx
  jnz v6_source
@@ -898,3 +905,118 @@ worker_continue:
  .byte 0xe9
  .long 0x55667709
 .org 0x1280
+# Read material ID only from the current engine-owned cell (EBX).
+# 0 denotes absent or out of supported ID range.
+material_id:
+ mov eax,[ebx+0x14]
+ test eax,eax
+ jz material_missing
+ mov eax,[eax+0x30]
+ cmp eax,65535
+ ja material_missing
+ ret
+material_missing:
+ xor eax,eax
+ ret
+material_visit:
+ call material_id
+ mov [ebp+200],eax
+ cmp dword ptr [ebp+76],4
+ jne material_visit_continue
+ cmp dword ptr [ebp+204],0
+ je material_visit_continue
+ cmp eax,[ebp+204]
+ jne material_visit_reject
+material_visit_continue:
+ mov eax,ebx
+ call bucket
+ jmp visit_resume
+material_visit_reject:
+ jmp visit_unsupported
+submit_filter:
+ mov eax,[esp+60]
+ mov [ebp+204],eax
+ mov dword ptr [ebp+200],0
+ xor eax,eax
+ mov [ebp+108],eax
+ jmp submit_resume
+poll_material:
+ mov eax,[ebp+196]
+ mov [edx+44],eax
+ mov eax,[ebp+200]
+ mov [edx+48],eax
+ jmp poll_resume
+pair_filter_submit:
+ mov ecx,[esp+36]
+ mov [ebp+204],ecx
+ mov ecx,[esp+40]
+ mov [ebp+208],ecx
+ mov dword ptr [ebp+152],0
+ jmp pair_submit_resume
+pair_material:
+ call material_id
+ mov ecx,[ebp+esi*4+204]
+ test ecx,ecx
+ jz pair_material_continue
+ cmp eax,ecx
+ jne pair_material_reject
+pair_material_continue:
+ mov eax,ebx
+ call pair_find
+ jmp pair_resume
+pair_material_reject:
+ jmp v6_unsupported
+# Preserve flags/registers, hold side lock across original material store
+# and candidate invalidation. Existing overrides survive in-place changes.
+.org 0x1380
+material_solid:
+ pushfd
+ pushad
+ mov ebp,0x11223344
+ call acquire
+ mov [esi+0x14],ecx
+ cmp [ebp+152],esi
+ jne solid_release
+ mov dword ptr [ebp+152],0
+solid_release:
+ call release
+ popad
+ popfd
+ test ecx,ecx
+ .byte 0xe9
+ .long 0x5566770a
+.org 0x13c0
+material_liquid:
+ pushfd
+ pushad
+ mov ebp,0x11223344
+ call acquire
+ mov [esi+0x14],ecx
+ cmp [ebp+152],esi
+ jne liquid_release
+ mov dword ptr [ebp+152],0
+liquid_release:
+ call release
+ popad
+ popfd
+ mov ecx,esi
+ .byte 0xe9
+ .long 0x5566770b
+.org 0x1400
+material_common:
+ mov eax,[ebp+0xc]
+ pushfd
+ pushad
+ mov ebp,0x11223344
+ call acquire
+ mov [ecx+0x14],eax
+ cmp [ebp+152],ecx
+ jne common_release
+ mov dword ptr [ebp+152],0
+common_release:
+ call release
+ popad
+ popfd
+ .byte 0xe9
+ .long 0x5566770c
+.org 0x1440

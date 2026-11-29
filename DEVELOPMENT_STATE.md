@@ -4,7 +4,7 @@ Actualizado: 2026-11-29. Rama única: main.
 
 ## Tarea activa
 
-EXT-003: etapas 1/2 completadas. Autor confirma funcionamiento general con V1 (40337bd); instalación efectiva y resultados térmicos no acreditados. Etapas 3/4: V3 implementada, mismos ocho detours, perfiles implícitos por material, overrides individuales, clear selectivo y lotes de escritura/limpieza rectangulares (máximo 64×64, bitmap por coordenada, progreso y cierre parcial explícito). Tabla individual de 131072 entradas teóricas, 65535 perfiles utilizables; 3 MiB de tablas. V2/V3 sin validación manual específica. Sin transferencia, cambios de materia, Box2D o persistencia. Reiniciar Noita completamente para actualizar; ver docs/THERMODYNAMICS.md.
+EXT-003: etapas 1/2 completadas. Autor confirma funcionamiento general con V1 (40337bd); instalación efectiva y resultados térmicos no acreditados. Etapas 3/4: almacenamiento nativo V3 con perfiles, overrides y lotes; etapa 5 en curso: V4 añade intercambio nativo con fuente de temperatura fija por celda o rectángulo (G, C, tiempo explícitos), y cálculo Lua de conducción entre pares con conservación energética. No hay difusión automática entre celdas, perfiles físicos completos, cambios de materia, Box2D ni persistencia. V2–V4 sin validación específica en juego; reiniciar Noita completamente. Ver docs/THERMODYNAMICS.md.
 
 Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Los siete PNG requeridos están publicados y sus hashes Git coinciden con los del ZIP; la distribución de esta mecánica es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
@@ -59,7 +59,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Las cuatro etapas funcionales de muerte y reaparición siguen cerradas. EXT-003: fundamentos de almacenamiento y operaciones rectangulares de etapa 4 implementados; avanzar a etapa 5: diseñar y verificar transferencia térmica nativa entre vecinos y fuentes, con propiedad de celdas, conservación energética y coste acotado. La etapa 4 no está validada físicamente; no añadir sondas, ni cambios de materia antes de etapa 6. No se requieren cambios a reaparición.
+- Las cuatro etapas funcionales de muerte y reaparición siguen cerradas. EXT-003: continuar etapa 5: resolver propiedad e identidad de pares simultáneos y aplicar intercambio de energía de forma conjunta, definir propiedades por material y fuentes automáticas antes de etapa 6. No confundir el cálculo de pares con conducción instalada. No añadir sondas ni cambios de materia todavía. No se requieren cambios a reaparición.
 
 ## Referencias
 

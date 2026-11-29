@@ -1,9 +1,10 @@
 -- EXT-003: native cell-local thermal storage for the recorded Windows x86 build.
 -- install() is exclusively for mod initialization; attach() never patches.
 local M={}
+local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x301000,0x1000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V3\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V4\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -143,20 +144,24 @@ local function open(allow_install)
         if not restore() then return nil,"patch protection restore failed" end
     end
     local code=storage+DATA_SIZE
-    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0x600)
+    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0x600)
     local poll=ffi.cast("int (__cdecl *)(void*,int)",code+0x740)
     local cancel=ffi.cast("void (__cdecl *)(void)",code+0x800)
     local reset=ffi.cast("void (__cdecl *)(void)",code+0x840)
     local default_set=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t,uint32_t)",code+0x880)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
-    local function request(op,x,y,value,w,h,batch)
+    local function request(op,x,y,value,w,h,batch,fraction)
         if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
         if not coordinate(w) or not coordinate(h) or w<1 or w>64 or h<1 or h>64
             or x+w-1>2147483647 or y+h-1>2147483647 then return nil,"invalid rectangle" end
         if type(value)~="number" or value~=value or math.abs(value)==math.huge or value< -273.15 then return nil,"invalid temperature" end
         local bits=ffi.new("double[1]",value); local words=ffi.cast("uint32_t*",bits)
-        if submit(op,x,y,words[0],words[1],w,h,batch)~=1 then return nil,"busy or rejected" end
+        fraction=fraction or 0
+        if type(fraction)~="number" or fraction~=fraction or fraction<0 or fraction>1 then return nil,"invalid thermal fraction" end
+        local fb=ffi.new("double[1]",fraction)
+        local fw=ffi.cast("uint32_t*",fb)
+        if submit(op,x,y,words[0],words[1],w,h,batch,fw[0],fw[1])~=1 then return nil,"busy or rejected" end
         return true
     end
     -- Per-material defaults are implicit, not copied into every cell.
@@ -190,13 +195,25 @@ local function open(allow_install)
     -- Bounds are inclusive at x,y, and exclusive at x+w,y+h.
     function provider.set_rect(x,y,w,h,celsius) return request(1,x,y,celsius,w,h,1) end
     function provider.clear_rect(x,y,w,h) return request(3,x,y,0,w,h,1) end
+    -- One contact interval with a fixed-temperature reservoir. No autonomous stepping.
+    function provider.exchange_source(x,y,target,G,C,seconds)
+        local f,err=physics.source_fraction(G,C,seconds)
+        if f==nil then return nil,err end
+        return request(4,x,y,target,1,1,0,f)
+    end
+    function provider.exchange_source_rect(x,y,w,h,target,G,C,seconds)
+        local f,err=physics.source_fraction(G,C,seconds)
+        if f==nil then return nil,err end
+        return request(4,x,y,target,w,h,1,f)
+    end
     local function collect(finish)
-        local result=ffi.new("uint32_t[7]")
+        local result=ffi.new("uint32_t[9]")
         local state=tonumber(poll(result,finish and 1 or 0))
         if state~=0 and result[2]==1 then
             local stats={remaining=tonumber(result[3]),ok=tonumber(result[4]),
-                capacity=tonumber(result[5]),unsupported=tonumber(result[6])}
-            stats.visited=stats.ok+stats.capacity+stats.unsupported
+                capacity=tonumber(result[5]),unsupported=tonumber(result[6]),
+                unset=tonumber(result[7]),numeric=tonumber(result[8])}
+            stats.visited=stats.ok+stats.capacity+stats.unsupported+stats.unset+stats.numeric
             return ({[1]="pending",[2]="complete",[6]="partial"})[state] or "invalid",stats
         end
         if state==2 then
@@ -204,7 +221,7 @@ local function open(allow_install)
             ffi.copy(value,result,8)
             return "ok",tonumber(value[0])
         end
-        return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported"})[state] or "invalid"
+        return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported",[7]="numeric"})[state] or "invalid"
     end
     function provider.poll() return collect(false) end
     function provider.finish_batch() return collect(true) end

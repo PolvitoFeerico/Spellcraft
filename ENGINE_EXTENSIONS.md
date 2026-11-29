@@ -616,3 +616,8 @@ El autor confirma funcionamiento general de Noita con 40337bd; no se acredita in
 ### EXT-003 / etapa 4 — lotes y gestión individual (2026-11-29)
 
 V3 mantiene los ocho detours; añade clear individual, set_rect/clear_rect hasta 64×64, bitmap de posiciones atendidas y contadores de progreso/cierre parcial. Se duplica capacidad teórica individual a 131072 registros con ocho vías por bucket, manteniendo 65535 perfiles de material utilizables y 3 MiB de tablas. Se recompiló todo el fuente x86, se comprobó PE y código de visita y se cotejaron los bytes antes de publicar. Sin efectos térmicos autónomos ni cambios de materia. Compatibilidad general solo confirmada por el autor para V1; V3 pendiente de validación. Detalles en docs/THERMODYNAMICS.md. Siguiente etapa de desarrollo: transferencia térmica, preservando límites de propiedad y concurrencia.
+
+
+### EXT-003 / etapa 5 — intercambio con fuente fija (2026-11-29)
+
+V4 añade operación nativa de relajación hacia una fuente fija por celda o lote, con G, C e intervalo explícitos, preservando los ocho detours y las tablas existentes. physics.lua calcula fracción térmica, conductancia de interfaz y conducción conservativa de un par como cálculo aislado; aún no conecta pares a la cuadrícula. Se recompila el fuente x86, se revisan contextos/relocaciones y se verifica sintaxis del módulo matemático. No se ejecuta Noita ni se configuran fuentes automáticas o cambios de estado. Etapa 5 en curso; condiciones y límites en docs/THERMODYNAMICS.md.

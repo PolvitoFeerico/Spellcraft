@@ -1,14 +1,12 @@
 .intel_syntax noprefix
 .code32
 .text
-# Relocation markers: storage 0x11223344, vtables 0x33445501..04,
-# continuations 0x55667701..08. All internal calls are relative.
-# Data: lock +64, active +68, state +72, op +76, x +80, y +84,
-# value/result +88/+92; table +4096, 16384 buckets of 8 x 16 bytes.
-# Entries: pointer +0, reserved +4, double bits +8/+12.
-# width +96, height +100, remaining +104, successes +108, full +112,
-# unsupported +116, batch +120, visited bitmap +256 (4096 bits).
-# Material profiles at +0x201000, 65536 x 16 bytes.
+# Markers: storage 0x11223344, active 0x11223345, state 0x11223346,
+# vtables 0x33445501..04, continuations 0x55667701..08.
+# Header: lock +64, active +68, state +72, op +76, x/y +80/+84,
+# source/value +88/+92, width/height +96/+100, remaining +104, ok +108,
+# capacity +112, unsupported +116, batch +120, unset +124, numeric +128,
+# fraction double +136, visited bitmap +256. Overrides +0x1000; profiles +0x201000.
 .macro life offset, continuation, kind
 .org \offset
  pushfd
@@ -61,7 +59,6 @@ life 0x140,0x55667706,1
 visit_hook 0x180,0x55667707
 visit_hook 0x1c0,0x55667708
 .org 0x200
-# eax = cell pointer; ebp = storage. returns edx = first entry
 bucket:
  mov edx,eax
  shr edx,2
@@ -106,7 +103,6 @@ visit:
  mov ebx,eax
  mov esi,ecx
  mov edi,edx
- # Cheap bounds rejection; validate again while locked.
  sub ecx,[ebp+80]
  cmp ecx,[ebp+96]
  jae visit_done
@@ -152,6 +148,8 @@ visit_next:
  loop visit_find
  cmp dword ptr [ebp+76],3
  je visit_ok
+ cmp dword ptr [ebp+76],4
+ je source_default
  cmp dword ptr [ebp+76],2
  je default_read
  test edi,edi
@@ -160,6 +158,8 @@ visit_next:
 visit_found:
  cmp dword ptr [ebp+76],3
  je visit_clear
+ cmp dword ptr [ebp+76],4
+ je source_existing
  cmp dword ptr [ebp+76],2
  je visit_read
  mov eax,[ebp+88]
@@ -181,6 +181,7 @@ visit_ok:
  mov eax,2
  jmp visit_complete
 visit_unset:
+ inc dword ptr [ebp+124]
  mov eax,3
  jmp visit_complete
 visit_full:
@@ -190,6 +191,10 @@ visit_full:
 visit_unsupported:
  inc dword ptr [ebp+116]
  mov eax,5
+ jmp visit_complete
+visit_numeric:
+ inc dword ptr [ebp+128]
+ mov eax,7
 visit_complete:
  dec dword ptr [ebp+104]
  cmp dword ptr [ebp+120],0
@@ -203,26 +208,99 @@ visit_release:
  call release
 visit_done:
  ret
-default_read:
+# Returns EDX profile or zero. EDI free override slot preserved.
+profile:
  mov eax,[ebx+0x14]
  test eax,eax
- jz visit_unset
+ jz profile_missing
  mov eax,[eax+0x30]
  test eax,eax
- jz visit_unset
+ jz profile_missing
  cmp eax,0xffff
- ja visit_unset
+ ja profile_missing
  shl eax,4
  lea edx,[ebp+eax+0x201000]
  cmp dword ptr [edx],1
- jne visit_unset
- mov eax,[edx+8]
+ jne profile_missing
+ ret
+profile_missing:
+ xor edx,edx
+ ret
+default_read:
+ call profile
+ test edx,edx
+ jz visit_unset
+ jmp visit_read
+# Source relaxation: use only this visited cell, no neighbor pointer.
+source_default:
+ call profile
+ test edx,edx
+ jz visit_unset
+ jmp source_compute
+source_existing:
+ mov edi,edx
+source_compute:
+ # EDX old temperature record (override or profile), EDI destination or zero.
+ # Preserve the complete SSE state we touch; mask exceptions temporarily.
+ sub esp,64
+ movdqu [esp],xmm0
+ movdqu [esp+16],xmm1
+ movdqu [esp+32],xmm2
+ stmxcsr [esp+48]
+ mov dword ptr [esp+52],0x1f80
+ ldmxcsr [esp+52]
+ movsd xmm0,[edx+8]
+ movsd xmm1,[ebp+136]
+ # Tnew = Told*(1-f) + Tsource*f; no overshoot mathematically.
+ mov dword ptr [esp+56],0
+ mov dword ptr [esp+60],0x3ff00000
+ movsd xmm2,[esp+56]
+ subsd xmm2,xmm1
+ mulsd xmm0,xmm2
+ mulsd xmm1,[ebp+88]
+ addsd xmm0,xmm1
+ # Clamp rounding to the interval, keeping NaN available for rejection.
+ ucomisd xmm0,xmm0
+ jp source_result
+ movsd xmm1,[edx+8]
+ movsd xmm2,[ebp+88]
+ minsd xmm1,xmm2
+ maxsd xmm0,xmm1
+ movsd xmm1,[edx+8]
+ maxsd xmm1,xmm2
+ minsd xmm0,xmm1
+source_result:
+ movsd [esp+56],xmm0
+ mov eax,[esp+56]
+ mov ecx,[esp+60]
+ ldmxcsr [esp+48]
+ movdqu xmm0,[esp]
+ movdqu xmm1,[esp+16]
+ movdqu xmm2,[esp+32]
+ add esp,64
+ mov esi,ecx
+ and esi,0x7ff00000
+ cmp esi,0x7ff00000
+ je visit_numeric
+ # No change: no override allocation.
+ cmp eax,[edx+8]
+ jne source_store
+ cmp ecx,[edx+12]
+ je source_ok
+source_store:
+ test edi,edi
+ jz visit_full
+ mov [edi+8],eax
+ mov [edi+12],ecx
+ mov [edi],ebx
+source_ok:
+ cmp dword ptr [ebp+120],0
+ jne visit_ok
  mov [ebp+88],eax
- mov eax,[edx+12]
- mov [ebp+92],eax
+ mov [ebp+92],ecx
  jmp visit_ok
 .org 0x600
-# int submit(op,x,y,lo,hi,width,height,batch), cdecl
+# int submit(op,x,y,lo,hi,w,h,batch,fraction_lo,fraction_hi)
  push ebp
  push ebx
  push edi
@@ -235,7 +313,7 @@ default_read:
  mov eax,[esp+20]
  cmp eax,1
  jb submit_end
- cmp eax,3
+ cmp eax,4
  ja submit_end
  mov ecx,[esp+40]
  mov edx,[esp+44]
@@ -275,16 +353,25 @@ submit_valid:
  mov [ebp+88],eax
  mov eax,[esp+36]
  mov [ebp+92],eax
+ mov eax,[esp+52]
+ mov [ebp+136],eax
+ mov eax,[esp+56]
+ mov [ebp+140],eax
  xor eax,eax
  mov [ebp+108],eax
  mov [ebp+112],eax
  mov [ebp+116],eax
+ mov [ebp+124],eax
+ mov [ebp+128],eax
  lea edi,[ebp+256]
  mov ecx,128
  cld
  rep stosd
  cmp dword ptr [ebp+76],1
+ je submit_active
+ cmp dword ptr [ebp+76],4
  jne submit_read
+submit_active:
  mov dword ptr [ebp+68],1
 submit_read:
  mov dword ptr [ebp+72],1
@@ -298,8 +385,7 @@ submit_end:
  pop ebp
  ret
 .org 0x740
-# int poll(void* result,int finish): output double, batch, remaining, ok, full, unsupported.
-# state 6: explicit partial completion (only for a batch)
+# int poll(void* result,int finish): double, batch, remaining, ok, full, unsupported, unset, numeric.
  push ebp
  push ebx
  mov ebp,0x11223344
@@ -330,6 +416,10 @@ poll_copy:
  mov [edx+20],eax
  mov eax,[ebp+116]
  mov [edx+24],eax
+ mov eax,[ebp+124]
+ mov [edx+28],eax
+ mov eax,[ebp+128]
+ mov [edx+32],eax
  cmp ebx,2
  jb poll_end
  mov dword ptr [ebp+72],0
@@ -340,7 +430,6 @@ poll_end:
  pop ebp
  ret
 .org 0x800
-# void cancel(): do not undo completed writes
  push ebp
  mov ebp,0x11223344
  call acquire
@@ -349,7 +438,6 @@ poll_end:
  pop ebp
  ret
 .org 0x840
-# void reset(): new world; clear all temperatures and profiles
  push ebp
  push edi
  pushfd
@@ -368,7 +456,6 @@ poll_end:
  pop ebp
  ret
 .org 0x880
-# int default_set(uint32 id,uint32 enabled,uint32 lo,uint32 hi)
  push ebp
  mov ebp,0x11223344
  mov eax,[esp+8]

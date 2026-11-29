@@ -719,3 +719,7 @@ Consumidor de retirada +0x59C identificado en 0x71D020 y ruta de exclusión/reco
 ### EXT-003 / etapa 6 — investigación V20, ciclo de vida y estado térmico (2026-11-29)
 
 Se identifica destrucción ordinaria de excluidos en 0x71DFD8, reasociación de instancias en 0x71DDBD y rama de destrucción/recreación por matriz de IDs en 0x71DBAB. El hook existente de destructor invalida registros por identidad; una sustitución debe conservar el estado independientemente del puntero liberado. 0x71BD10/0x71BDB0 retorna cuerpo, no celda. Se documentan ABI, evidencia, comandos y restricciones en docs/THERMODYNAMICS.md; sin cambios funcionales ni ejecución en Noita. V19 vigente.
+
+### EXT-003 / etapa 6 — investigación V20, retirada del último píxel (2026-11-29)
+
+Matriz sin supervivientes deriva a virtual mundo+0x7C = 0x71C780; elimina registro, celdas y asociación, y llama a 0x9BF200, cuyo resultado no comprueba. Limpieza 0x70D260 comprueba identidad del slot. Se identifica una alternativa de inserción de líquido precreado antes de eliminar cuerpo exacto; aún no se prueba seguridad de la ventana física ni recuperación ante fallo. Método y condiciones en docs/THERMODYNAMICS.md. V19 vigente, sin cambios funcionales ni ejecución de Noita.

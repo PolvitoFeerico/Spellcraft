@@ -4,7 +4,7 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Publicados black.png y flame.png, verificados por hash contra el ZIP. Faltan cinco PNG; la distribución no es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Los siete PNG requeridos están publicados y sus hashes Git coinciden con los del ZIP; la distribución de esta mecánica es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
@@ -13,7 +13,7 @@ Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirma
 3. Tras morir, regresar como alma al checkpoint o inicio; vuelo libre intangible, sin combate ni recogida, filtro etéreo blanco/azul, mano direccional que se reduce al acercarse al cadáver íntegro, E para resucitar.
 4. Pantalla Derrotado con Rendición (izquierda, fuego frío, finalizar partida actual y comenzar otra por menú nativo) y Resurrección (derecha, fuego cálido, cerrar y seguir como alma). Informe cerrable de causa, tipo, hechizo/proyectil y daño letal.
 
-Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 confirmada funcionalmente por el autor; etapa 4 confirmada funcionalmente por el autor. Las cuatro etapas quedan cerradas en cuanto a funcionamiento general; publicación de recursos gráficos pendiente. La recuperación de HP máximo continúa provisional.
+Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 confirmada funcionalmente por el autor; etapa 4 confirmada funcionalmente por el autor. Las cuatro etapas quedan cerradas en cuanto a funcionamiento general; publicación de recursos gráficos completada. La recuperación de HP máximo continúa provisional.
 
 ## Decisiones confirmadas
 
@@ -27,7 +27,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Estado del código
 
-- Etapa 4: death_screen.lua presenta un modal al entrar en estado espiritual, congela su desplazamiento sin pausar el mundo, oculta HUD/guía, muestra informe cerrable y dos botones. EXT-002 agrega metadato opcional lethal desde HP antes/después sin modificar hooks. Rendición termina la partida por GameTriggerGameOver (la API pública no inicia otra automáticamente; se usa Nuevo juego nativo). Resurrección cierra modal y mantiene alma/cadáver. Se usa fallback textual si faltan las imágenes originales. El ZIP de recursos preserva los tres originales y contiene máscaras de brillo y llama; black.png y flame.png publicados; faltan defeated.png, surrender.png, resurrection.png y las dos máscaras de brillo. Ver docs/RESPAWN.md.
+- Etapa 4: death_screen.lua presenta un modal al entrar en estado espiritual, congela su desplazamiento sin pausar el mundo, oculta HUD/guía, muestra informe cerrable y dos botones. EXT-002 agrega metadato opcional lethal desde HP antes/después sin modificar hooks. Rendición termina la partida por GameTriggerGameOver (la API pública no inicia otra automáticamente; se usa Nuevo juego nativo). Resurrección cierra modal y mantiene alma/cadáver. Se usa fallback textual si faltan las imágenes originales. Los siete recursos gráficos están incorporados al directorio assets y verificados contra el ZIP. Ver docs/RESPAWN.md.
 
 - Etapa 3: spirit.lua conserva la entidad jugador, suspende componentes y restaura los previamente activos al revivir. ControlsComponent permanece activo a nivel del motor con su miembro enabled=false durante el estado espiritual; se restaura su valor original. Cadáver visual intacto independiente, coordenadas guardadas, arte de alma GIF convertido a 12 fotogramas de 24x24 y mano direccional, filtro shader privado. Consumo de una vida solo al entrar al estado espiritual, sin devolución al recuperar cuerpo. Movimiento WASD a 4 unidades/frame y radio 14 provisionales. No se confirma cobertura de IA por scripts, efectos de eliminación directa, guardado/carga ni visibilidad a través de terreno. Si no puede comenzar, conserva retorno directo previo. Ver docs/RESPAWN.md.
 
@@ -42,7 +42,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Validación y límites
 
-- Etapa 4: el autor confirma «listo, funciona» tras abd37e7 y la entrega del ZIP de recursos. Confirmación funcional general en su instalación, sin resultados individuales ni cobertura exhaustiva comunicados. Se mantienen los límites del informe y del reinicio nativo. Publicación parcial de recursos: dos de siete PNG.
+- Etapa 4: el autor confirma «listo, funciona» tras abd37e7 y la entrega del ZIP de recursos. Confirmación funcional general en su instalación, sin resultados individuales ni cobertura exhaustiva comunicados. Se mantienen los límites del informe y del reinicio nativo. Publicación completa: siete de siete PNG, verificados por hash en ccb2405.
 
 - Etapa 3 (bec08cb): captura del autor muestra acceso inválido en VA 0xB5176E, lectura de 0x130. Análisis estático de noita.exe aportado y SHA-256 coincidente: instrucción mov ecx,[eax+0x130] tras consulta de ControlsComponent habilitado (RTTI comprobado); al suspenderlo se obtiene NULL. Se conserva activo el componente y se bloquea la entrada mediante su campo enabled. No se modifica el ejecutable ni EXT-002. El autor confirma «funciona, podemos continuar» sobre 24a7d98. Confirmación funcional general; no se garantiza ausencia de otras dependencias nativas ni cobertura exhaustiva.
 
@@ -55,7 +55,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Las cuatro etapas funcionales de muerte y reaparición están confirmadas por el autor. Pendiente de distribución: publicar los cinco PNG restantes del ZIP en spellcraft/mechanics/death_screen/assets/ cuando sea posible; el entorno local no tiene conexión Git y el conector no admite transferencia directa de archivos binarios desde el sandbox. No hay otra tarea funcional autorizada; esperar instrucciones del autor.
+- Las cuatro etapas funcionales de muerte y reaparición están confirmadas por el autor. Distribución de recursos de muerte completada; no se requiere el ZIP separado. No hay otra tarea funcional autorizada; esperar instrucciones del autor.
 
 ## Referencias
 

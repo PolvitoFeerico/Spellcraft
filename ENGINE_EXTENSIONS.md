@@ -591,3 +591,8 @@ El análisis estático del mismo noita.exe confirma intercambio de punteros en l
 ### EXT-003 / etapa 3 — barreras y ABI (2026-11-29)
 
 Se verifica el mismo SHA-256 de noita.exe y se reconstruyen las esperas por contadores atómicos de los grupos de actualización, las rutas síncrona/asíncrona y la ABI de 0x71A6B0 y 0x72ABF0. Se identifica un trabajo asíncrono relanzado antes del retorno de GridWorld, cuyo callable alcanza 0x9C0D00. Los candidatos 0x728461 y 0x71A78C no se autorizan como hooks sin comprobar sus relaciones con otros trabajos, descarga/guardado y Box2D. Etapa 3 en curso; evidencia reproducible en docs/THERMODYNAMICS.md. Sin parches ni código funcional nuevo.
+
+
+### EXT-003 / etapa 3 — relación de fases y trabajos de descarga (2026-11-29)
+
+Se confirma que 0x726340 (que contiene 0x728457) es llamado por GridWorld en 0x71A779 y que 0x71CD10 procesa todavía conversiones ordinarias y de cuerpos rígidos. Se prefiere provisionalmente la ventana 0x71A7C4, posterior a esas conversiones y previa al nuevo trabajo físico. RTTI y desensamblado identifican WorldLightAndFogUpdateJob y DeleteCellsJob/DeleteCellsPartJob; estos últimos destruyen celdas no rígidas de forma asíncrona y usan handle global 0x01207004, esperado por 0x7401E0. Falta probar desvinculación de los chunks, cobertura de vida y accesos indirectos antes de instalar un puente. Evidencia reproducible en docs/THERMODYNAMICS.md. Sin cambios funcionales ni ejecución de Noita.

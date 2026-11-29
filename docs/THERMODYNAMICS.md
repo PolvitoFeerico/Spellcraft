@@ -191,3 +191,51 @@ No usar automáticamente OnWorldPostUpdate como garantía de exclusión mutua. N
 ### Estado y reanudación
 
 Etapa 3 en curso, con barreras de grupos y ABI parcialmente reconstruidas. Pendiente: reconstruir la función 0x9C0D00 y su relación con la cuadrícula, la función contenedora de 0x728457 y sus llamadores; estudiar 0x71D020, 0x71CD10 y las operaciones posteriores a 0x728461; contrastar las rutas de creación/destrucción de celdas en descarga/guardado y Box2D para decidir una primera integración segura. No se ha ejecutado el juego ni inspeccionado su proceso vivo. No se instaló hook ni modificó código funcional. Los requisitos de cobertura de ciclo de vida de etapa 2 permanecen vigentes.
+
+
+## Etapa 3 — continuación: relación de fases, conversión y descarga (2026-11-29)
+
+Análisis real del binario recuperado en /mnt/data/files/noita.exe mediante sha256sum, objdump -d -Mintel y lectura de RTTI y vtables de MSVC directamente en el PE. SHA-256 verificado: 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd. Las direcciones son VA preferidas, no aprobaciones de instalación.
+
+### Relación de los dos puntos candidatos
+
+La función que contiene 0x728457 empieza en 0x726340: guarda ECX en EDI en 0x72636D, recoge el argumento de pila en 0x726372 y lo conserva en [EBP-0x84]. El llamador directo localizado y verificado es 0x71A779; antes carga GridWorld+0x5D0 en ECX y pasa GridWorld en la pila. Retorna con RET 4 en 0x72875D. Por tanto 0x728461 y 0x71A78C no son fases independientes: la primera está dentro de la llamada a 0x726340 que precede a la segunda.
+
+Después de 0x728461 se observan todavía actualizaciones de límites de regiones mediante slots virtuales +0x18 (0x728532 y 0x728549), creación/obtención de estructura de metadatos por 0x5B60E0 (0x7285C1) y escritura de un byte indexado por coordenadas de subregiones de 64 unidades (0x728623) más otro byte en +0x41 (0x72862F). No se les atribuye todavía semántica térmica ni se presupone que las subregiones sean la unidad de propiedad de cada hilo.
+
+La función 0x71D020 procesa el contenedor de GridWorld+0x59C y su contador +0x5A0, consulta el vector +0x560/+0x564, extrae elementos y llama a 0x71E120 (0x71D0EC); elimina los temporales y restablece el contenedor. Se trata de consolidación adicional, no de una barrera general.
+
+La rutina 0x71CD10, llamada en 0x71A7BF, todavía procesa conversiones diferidas:
+- Lee el vector +0x584/+0x588 y llama a 0x720EA0 en cuatro puntos (0x71CD71/8A/A3/BC), y lo vacía.
+- Lee el vector +0x590/+0x594 con stride observado de 20 bytes. Comprueba la celda y el material actual (0x71CF1F–0x71CF25), consulta los registros fuente/destino con stride 0x290 y discrimina su tipo +0x38.
+- Para fuente rígida tipo 3, llama a 0x720CF0 (0x71CFA7, destino rígido) o 0x720960 (0x71CFB7, destino no rígido); en otras rutas llama a 0x720EA0 con cinco argumentos (0x71CFD0).
+- Vacía el vector en 0x71D010 y retorna en 0x71D01C.
+
+Se prefiere ahora como candidato 0x71A7C4, tras retornar de 0x71CD10 y antes del XCHG de lanzamiento en 0x71A7D2 y del programador en 0x71A7F2. Los bytes comprobados en 0x71A7BD son 8B CF E8 4C 25 00 00 8B 8F 30 05 00 00 B0 01. Existe una CALL rel32 de cinco bytes en 0x71A7BF; si posteriormente se aprueba el puente, podría conservar esa llamada y ejecutar la fase propia al retorno preservando registros, flags y ABI. Esta observación no autoriza escribir sobre el binario ni parchear ahora. Falta comprobar los trabajos independientes del guardado y la propiedad de la memoria.
+
+### Trabajos de física y de iluminación
+
+GridWorld+0x530 se inicializa con el resultado del constructor 0x9BEFB0 (llamada 0x7187B1, almacenamiento 0x7187D4). El constructor inicializa los mismos campos de actividad +0x191D4/+0x191D8/+0x191D9 empleados por 0x9C0D00. El callable 0x9A48D0 carga un double desde 0x10537E0 en XMM3, reserva ocho bytes y llama a 0x9C0D00 con el objeto en ECX (0x9A48EE–0x9A48FF). 0x9C0D00 guarda XMM3, marca actividad y ejecuta 0x9BD180 (0x9C0E5B), 0x9BF680 (0x9C0F06) y 0x9BFD30 (0x9C0FB5), las dos últimas condicionadas por flags y el paso temporal. Retorna RET 8 en 0x9C1086. La primera de esas rutinas recorre estructuras enlazadas y utiliza callbacks virtuales; no se ha demostrado que carezca de accesos indirectos a la cuadrícula. No se debe invocar como un thiscall ordinario. El handle guardado en GridWorld+0x4F8 se espera en la actualización siguiente, antes de la simulación de cuadrícula.
+
+La función exterior 0x6F1D40 conserva this en EDI y llama a 0x71A6B0 en 0x6F1EED. Luego programa otro trabajo usando vtable 0x101EE5C. El TypeDescriptor de su COL 0x105B564 lo identifica como WorldLightAndFogUpdateJob. Su slot +0x08 (0x9A4210) carga el objeto y salta a 0x745EB0. El handle se guarda en [EBP-0x38] (0x6F1F22) y se espera antes de retornar de 0x6F1D40 (0x6F2191–0x6F21AE). No confundir el trabajo de luz con el trabajo físico de GridWorld+0x530, que usa otro programador y otra espera.
+
+### Descarga de regiones: destrucción asíncrona comprobada
+
+RTTI obtenido de TypeDescriptors que contienen DeleteCellsJob y DeleteCellsPartJob en IMPL_SaveWorldChunk_Thread:
+
+| Trabajo | COL | Vtable | Slot +0x08 | Destino |
+|---|---|---|---|---|
+| DeleteCellsJob | 0x105D7C0 | 0x00FFE8A4 | 0x9A5110 | 0x740820 |
+| DeleteCellsPartJob | 0x105DE44 | 0x00FFCA80 | 0x9A5430 | 0x7407A0 |
+
+Los thunks suman 4 a ECX antes de saltar. La ruta 0x740250 crea el primer callable en 0x7404D3 y lo programa en 0x7404F2 con 0x84C1A0, guardando el handle global en 0x01207004 (0x7404F7). La función 0x740820 crea un grupo mediante 0x84C320, programa DeleteCellsPartJob en 0x7408FA para intervalos de 64 filas hasta 512, y espera el contador del grupo en 0x740940–0x74095E. El trabajo hijo 0x7407A0 recorre 512 columnas (0x7407F4) y las filas que recibe. Si el WORD de la representación auxiliar no es cero, obtiene la celda del arreglo de punteros (0x7407D2); si existe, invoca su slot +0x04 y, salvo tipo 3, invoca su destructor virtual con argumento 1 en 0x7407EB. En esa ruta no se pone a cero el slot individual. Después de completar los trabajos hijos, la ruta 0x740977–0x7409B1 puede liberar el arreglo y el contenedor según el contador de referencia observado. No usar ese arreglo como fuente de celdas vivas durante su destrucción.
+
+La rutina 0x7401E0 carga el handle global 0x01207004, llama a 0x45D040 si existe (0x7401EA), pone el handle a cero (0x740201) y realiza limpieza de otro contenedor. Las tres referencias E8 encontradas y corroboradas son 0x6B2A14, 0x6E9D95 y 0x74049B. El último punto espera un trabajo anterior antes de crear otro. Las otras dos llamadas no aparecen dentro de 0x71A6B0; no se afirma que se ejecuten en cada actualización. Además 0x84C3A0 espera un contador global de 64 bits del programador (+0x20) mediante LOCK CMPXCHG8B; no se adoptará una espera global adicional sin verificar ausencia de bloqueo recursivo.
+
+Este hallazgo demuestra que la barrera de simulación de regiones no es una barrera general de destrucción. La separación del bloque entregado a guardado respecto del índice activo de GridWorld todavía debe probarse; el destructor de guardado requiere cobertura propia para mantener temperatura asociada a identidad. No se recomienda forzar la espera de guardado en todos los fotogramas.
+
+### Decisiones provisionales y reanudación
+
+Se mantiene el objetivo de una extensión nativa integrada en SpellCraft, con almacenamiento lateral por identidad/generación. Preferencia provisional de fase de consolidación: retorno de 0x71CD10, VA 0x71A7C4. Limitar la primera implementación a celdas ordinarias de cuadrícula si no se reconstruye todavía el contrato de cuerpos rígidos. El alcance final de la extensión no se reduce. Si no resulta demostrable una ventana de exclusión global, estudiar integración por trabajos con entrega de transformaciones por las colas nativas en vez de intervenir en toda la cuadrícula.
+
+Para cerrar etapa 3: localizar quién entrega el bloque a la ruta de guardado 0x740250, demostrar cuándo se desvincula de la tabla activa y cubrir el ciclo de vida en dicha ruta; determinar si los callbacks de 0x9C0D00 alcanzan la cuadrícula y comprobar el contrato de la fase elegida. No se instalará un parche meramente diagnóstico ni se declarará una ABI segura por el solo hecho de que el punto es válido como instrucción. No se ha ejecutado Noita ni se ha modificado código funcional, ejecutable, o ramas adicionales.

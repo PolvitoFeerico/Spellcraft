@@ -606,3 +606,8 @@ Se verifica de nuevo el SHA-256 de noita.exe. En la ruta 0x740E70 el bloque se r
 ### EXT-003 / etapas 3–4 — primer puente funcional acotado (2026-11-29)
 
 Se implementa en spellcraft/extensions/thermodynamics/ el puente x86 de visita de celda y registro lateral double Celsius, integrado en init.lua. Ocho puntos comprobados estáticamente en el ejecutable exacto (constructor, cinco destructores, dos rutas de actualización). Se evita la intervención global 0x71A7C4: las solicitudes internas solo se resuelven al visitar una celda ordinaria, con memoria lateral protegida por lock nativo. Se ensambló el código y comprobó el bloque y los contextos. Sin mutación de materiales, sin fuente de calor o transferencia ni persistencia. Pendiente validación del autor, rendimiento y cobertura exhaustiva. Contrato interno y límites en docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 4 — perfiles térmicos de material (2026-11-29)
+
+El autor confirma funcionamiento general de Noita con 40337bd; no se acredita instalación efectiva ni comportamiento térmico. V2 añade temperatura implícita por material (1 MiB adicional), con precedencia de override individual y sin asignar memoria por píxel que solo comparte el perfil. Configuración explícita por ID o nombre; se limpia al iniciar mundo. Se mantienen los ocho detours. Se revisaron sus bytes y se ensambló el tramo adicional; bloque y límites documentados en docs/THERMODYNAMICS.md. Reiniciar Noita al actualizar. No hay perfiles predeterminados, efectos térmicos visibles ni cambios de material; etapa 4 sigue en curso.

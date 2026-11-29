@@ -6,6 +6,7 @@
 # Data: lock +64, active +68, state +72, op +76, x +80, y +84,
 # value/result +88/+92; table +4096, 16384 buckets of 4 x 16 bytes.
 # Entries: pointer +0, reserved +4, double bits +8/+12.
+# Material default table +0x101000, 65536 x 16 bytes: enabled +0, double +8/+12.
 .macro life offset, continuation, kind
 .org \offset
  pushfd
@@ -161,8 +162,8 @@ visit_ok:
  mov dword ptr [ebp+72],2
  jmp visit_release
 visit_unset:
- mov dword ptr [ebp+72],3
- jmp visit_release
+ jmp default_read
+ .fill 4,1,0x90
 visit_full:
  mov dword ptr [ebp+72],4
  jmp visit_release
@@ -242,7 +243,7 @@ poll_end:
  pop ebp
  ret
 .org 0x500
-# void reset(): new world; clear temperatures, not the hooks
+# void reset(): new world; clear temperatures and material defaults, not hooks
  push ebp
  push edi
  pushfd
@@ -252,7 +253,7 @@ poll_end:
  mov dword ptr [ebp+68],0
  lea edi,[ebp+4096]
  xor eax,eax
- mov ecx,262144
+ mov ecx,524288
  cld
  rep stosd
  call release
@@ -261,3 +262,54 @@ poll_end:
  pop ebp
  ret
 .org 0x540
+# EBX current cell, EBP storage; lock held. Resolve missing override lazily.
+default_read:
+ mov eax,[ebx+0x14]
+ test eax,eax
+ jz default_missing
+ mov eax,[eax+0x30]
+ test eax,eax
+ jz default_missing
+ cmp eax,0xffff
+ ja default_missing
+ shl eax,4
+ lea edx,[ebp+eax+0x101000]
+ cmp dword ptr [edx],1
+ jne default_missing
+ mov eax,[edx+8]
+ mov [ebp+88],eax
+ mov eax,[edx+12]
+ mov [ebp+92],eax
+ jmp visit_ok
+default_missing:
+ mov dword ptr [ebp+72],3
+ jmp visit_release
+.org 0x5a0
+# int default_set(uint32 id,uint32 enabled,uint32 lo,uint32 hi)
+ push ebp
+ mov ebp,0x11223344
+ mov eax,[esp+8]
+ test eax,eax
+ jz default_bad
+ cmp eax,0xffff
+ ja default_bad
+ mov edx,[esp+12]
+ cmp edx,1
+ ja default_bad
+ shl eax,4
+ lea ecx,[ebp+eax+0x101000]
+ call acquire
+ mov eax,[esp+16]
+ mov [ecx+8],eax
+ mov eax,[esp+20]
+ mov [ecx+12],eax
+ mov [ecx],edx
+ call release
+ mov eax,1
+ pop ebp
+ ret
+default_bad:
+ xor eax,eax
+ pop ebp
+ ret
+.org 0x600

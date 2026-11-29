@@ -2,8 +2,8 @@
 -- install() is exclusively for mod initialization; attach() never patches.
 local M={}
 local U32=4294967296
-local DATA_SIZE,CODE_SIZE=0x101000,0x1000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V1\0"
+local DATA_SIZE,CODE_SIZE=0x201000,0x1000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V2\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -26,13 +26,13 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=(i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x540 then return nil end
+    if #body~=0x600 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x262,0x403,0x483,0x4c2,0x504}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x262,0x403,0x483,0x4c2,0x504,0x5a2}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3}) do if not set(o,0x11223346,storage+72) then return nil end end
     for i,v in ipairs({0xbf8a6c,0xc0bb90,0xc07bcc,0xc096e0}) do if not set(0x2ac+(i-1)*7,0x33445500+i,base+v) then return nil end end
@@ -147,6 +147,7 @@ local function open(allow_install)
     local poll=ffi.cast("int (__cdecl *)(void*)",code+0x480)
     local cancel=ffi.cast("void (__cdecl *)(void)",code+0x4c0)
     local reset=ffi.cast("void (__cdecl *)(void)",code+0x500)
+    local default_set=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t,uint32_t)",code+0x5a0)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value)
@@ -156,6 +157,31 @@ local function open(allow_install)
         if submit(op,x,y,words[0],words[1])~=1 then return nil,"busy" end
         return true
     end
+    -- Per-material defaults are implicit, not copied into every cell.
+    local function material_id(material)
+        local id=material
+        if type(material)=="string" then
+            if type(CellFactory_GetType)~="function" or type(CellFactory_GetName)~="function" then return nil end
+            local ok,res=pcall(CellFactory_GetType,material)
+            if not ok or type(res)~="number" then return nil end
+            local found,name=pcall(CellFactory_GetName,res)
+            if not found or name~=material then return nil end
+            id=res
+        end
+        if type(id)~="number" or id<1 or id>65535 or id~=math.floor(id) then return nil end
+        return id
+    end
+    local function configure_default(material,enabled,value)
+        local id=material_id(material)
+        if not id then return nil,"invalid material" end
+        if type(value)~="number" or value~=value or math.abs(value)==math.huge or value< -273.15 then return nil,"invalid temperature" end
+        local bits=ffi.new("double[1]",value)
+        local words=ffi.cast("uint32_t*",bits)
+        if default_set(id,enabled,words[0],words[1])~=1 then return nil,"material default rejected" end
+        return true
+    end
+    function provider.set_material_default(material,celsius) return configure_default(material,1,celsius) end
+    function provider.clear_material_default(material) return configure_default(material,0,0) end
     function provider.set(x,y,celsius) return request(1,x,y,celsius) end
     function provider.get(x,y) return request(2,x,y,0) end
     function provider.poll()

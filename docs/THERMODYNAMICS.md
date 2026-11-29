@@ -239,3 +239,51 @@ Este hallazgo demuestra que la barrera de simulación de regiones no es una barr
 Se mantiene el objetivo de una extensión nativa integrada en SpellCraft, con almacenamiento lateral por identidad/generación. Preferencia provisional de fase de consolidación: retorno de 0x71CD10, VA 0x71A7C4. Limitar la primera implementación a celdas ordinarias de cuadrícula si no se reconstruye todavía el contrato de cuerpos rígidos. El alcance final de la extensión no se reduce. Si no resulta demostrable una ventana de exclusión global, estudiar integración por trabajos con entrega de transformaciones por las colas nativas en vez de intervenir en toda la cuadrícula.
 
 Para cerrar etapa 3: localizar quién entrega el bloque a la ruta de guardado 0x740250, demostrar cuándo se desvincula de la tabla activa y cubrir el ciclo de vida en dicha ruta; determinar si los callbacks de 0x9C0D00 alcanzan la cuadrícula y comprobar el contrato de la fase elegida. No se instalará un parche meramente diagnóstico ni se declarará una ABI segura por el solo hecho de que el punto es válido como instrucción. No se ha ejecutado Noita ni se ha modificado código funcional, ejecutable, o ramas adicionales.
+
+
+## Etapa 3 — continuación: desvinculación y ciclo de vida (2026-11-29)
+
+Análisis estático ejecutado sobre /mnt/data/files/noita.exe. SHA-256 medido mediante sha256sum: 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd. Herramientas: objdump -h y objdump -d -Mintel con los límites VA indicados; Python struct para lectura de tablas y búsqueda de candidatos E8 rel32 en .text, confirmados por desensamblado. No se ejecutó ni alteró el archivo.
+
+### Desvinculación comprobada de la tabla activa
+
+La vtable de GridWorld (0x010013BC) contiene en +0x0C el getter 0x4AD900, que devuelve LEA EAX,[ECX+0x500]. Es el mismo subobjeto empleado por la ruta ordinaria de acceso 0x89C0D0. El acceso selecciona el bloque en 0x89C100–0x89C106 a través de subobjeto+0x08; cuando está ausente retorna el slot global vacío 0x1223D20, no una celda. El índice de bloque en esa ruta es (((y >> 9) - 0x100) & 0x1FF) * 512 + (((x >> 9) - 0x100) & 0x1FF). No confundir la máscara de bloques con la máscara de 256 usada en otras tablas.
+
+El escaneo E8 identifica una sola referencia directa a 0x740250 en .text: 0x741AB8. La función que contiene esa llamada empieza en 0x740E70. Su ABI observada recibe ECX = índice, EDX = descriptor de coordenadas/índice, un argumento de pila (byte de selección de ruta) y termina con RET; el caller limpia cuatro bytes. Dos referencias directas: 0x74226E (push 0) y 0x743E43 (push 1). La primera procede del getter virtual +0x0C llamado en 0x7421DB, guarda el índice en [EBP-0x10] y comprueba la entrada de bloque en 0x74224B. En 0x742257 carga ese índice en ECX y en 0x742263 carga el descriptor en EDX.
+
+Secuencia verificada en 0x740E70:
+
+1. 0x740E9D–0x740EAB conserva descriptor e índice en [EBP-0x134] y [EBP-0x138]. 0x740F0C–0x740F16 comprueba que la entrada del bloque existe.
+2. 0x740F8F–0x740FA5 recupera el puntero de la tabla desde índice+0x08, y lo guarda en [EBP-0x108], que corresponde a +0x04 de la estructura temporal iniciada en [EBP-0x10C]. Las coordenadas de bloque se multiplican por 512; se establece rectángulo de 512 por 512 en 0x740FE6/0x740FF0.
+3. 0x74194B–0x741959 llama a 0x89C3F0 con ECX = índice original, descriptor original en pila y valor nuevo cero. En 0x89C401–0x89C415 se calcula el slot de bloque y se escribe el nuevo valor. La rama de retirada 0x89C46C–0x89C472 vuelve a escribir cero; la función recalcula límites/conteo y retorna RET 8. No se libera allí el objeto de bloque. La tabla activa deja de ofrecerlo.
+4. Después se actualizan metadatos de región en 0x741994. En 0x741AA4–0x741AB0 se copia la estructura temporal de 0x5C bytes mediante 0x741C30 (el puntero de +0x04 se copia en 0x741C6B–0x741C6E). El caller llama a 0x740250 en 0x741AB8 y limpia los 0x5C bytes en 0x741ABD.
+5. En 0x740250, [EBP+0x0C] contiene el puntero de bloque de esa estructura y se conserva en [EBP-0xA4] (0x74030F–0x740312). Se crean trabajos de serialización por 32 filas (0x74039D–0x740427) y se espera su grupo en 0x740440–0x74045A. En la rama asíncrona se captura el puntero (0x740467–0x74047E y 0x7404D9) y se lanza DeleteCellsJob en 0x7404F2. En la otra rama se invoca 0x740820 directamente en 0x7405FC. Ambas rutas llegan después de retirar el bloque de la tabla en el caller.
+
+Conclusión delimitada: la descarga observada desvincula el bloque del índice activo antes de programar la destrucción, incluida su variante síncrona. No se demuestra exclusión de referencias previamente cacheadas por otros subsistemas ni se garantiza que todas las formas de eliminación de regiones pasen por esta ruta. El puente no debe conservar punteros de bloque fuera de su fase ni recorrer los bloques retirados. La tabla térmica sí necesita retirar sus identidades al destruir objetos, incluso si el bloque ya no es visible.
+
+### Candidatos de ciclo de vida ordinario
+
+Se corroboró la vtable primaria y su slot 0 de cada una de las cuatro clases, y se escanearon los llamadores directos del constructor 0x70F450.
+
+| Clase | Llamada al constructor base | Destructor virtual | Acción observada |
+|---|---|---|---|
+| CSolidCell | 0x71C037 | 0x70D1F0 | Instala vtable ICell y libera con operator delete si flag bit 0. |
+| CLiquidCell | 0x70AE41 | 0x70AF20 | Llama a 0x70AF80 antes de liberar condicionalmente. |
+| CGasCell | 0x70A4AC | 0x70A570 | Instala vtable ICell y libera condicionalmente. |
+| CFireCell | 0x709F1F | 0x709F90 | Instala vtable ICell y libera condicionalmente. |
+
+0x70F450 recibe this en ECX y puntero de material en [EBP+0x08]; inicializa +0x14 en 0x70F499, devuelve this en EAX (0x70F4EF) y RET 4 (0x70F502). Las cuatro referencias E8 directas encontradas coinciden con las de la tabla. Constituye un candidato común para invalidar generaciones previas de un puntero reutilizado. No se debe acceder a la vtable derivada antes de que termine su constructor.
+
+Los cuatro destructores son funciones con this en ECX, argumento DWORD cuyo bit 0 decide la liberación y RET 4. El destructor base 0x4AC090 tiene un patrón semejante. Para líquido, 0x70AF80 es una rutina adicional sin argumento de pila: limpia el recurso asociado +0x3C y, en una rama, lo incorpora a un contenedor usando LOCK XADD en 0x70B015; después restaura vtable ICell y limpia +0x3C (0x70B023–0x70B029). Su única referencia directa E8 localizada es 0x70AF26. El escaneo no cubre llamadas virtuales, tail jumps, copias o rutas excepcionales. La ruta de descarga ya documentada invoca slot 0 en 0x7407EB para celdas no rígidas, así que pasa por los destructores virtuales de sus instancias. No colocar un único hook en operator delete ni asumir que el destructor base es llamado por todos los derivados: los cuerpos examinados de sólido, gas y fuego restauran directamente la vtable base.
+
+### Contrato de primera integración: propuesto, no implementado
+
+Se verificó de nuevo 0x71A7BF (CALL a 0x71CD10) y retorno 0x71A7C4, antes de iniciar el trabajo físico en 0x71A7F2. La espera previa de GridWorld+0x4F8 en 0x71A708 y su puesta a cero en 0x71A70D son condicionales a la existencia de GridWorld+0x530. 0x84C3A0 espera un contador de 64 bits del programador mediante LOCK CMPXCHG8B; su sola existencia no permite usarlo como exclusión global (posibilidad de trabajos adicionales y de bloqueo recursivo).
+
+Decisión de implementación provisional: separar la integración de fase y la de vida. Primera entrega funcional conjunta de etapa 3/4, dentro del mod existente, sin mutación de material:
+- Puente de fase acotado a la llamada original 0x71A7BF y continuación 0x71A7C4. Conservar semántica original, ABI, flags, registros y estado SIMD/FPU que pueda estar vivo. No llamar Lua desde workers. No introducir espera global.
+- Registro lateral disperso de temperaturas con identificación por instancia; sincronización nativa para altas/bajas que pueden ejecutarse fuera de la fase, invalidación de generación al construir y al destruir. No mantener referencias nativas prestadas después de la fase. La reutilización de puntero no debe recuperar datos previos.
+- Solicitudes limitadas a celdas ordinarias activas y resolución/validación de identidad dentro de la fase propietaria. No recorrer tablas en descarga, no operar sobre el slot vacío global, no asumir cobertura de Box2D. Si no se prueba propiedad/vida, rechazar la operación. Las mutaciones del motor se aplazan hasta etapa 6, no se instalarán por anticipado.
+- Guardas de compilación/firmas y una instalación que no deje un conjunto parcial de hooks. Elegir mecanismo nativo compatible con la infraestructura existente, no duplicarla sin motivo. No introducir un hook sin consumidor funcional.
+
+Estado: la investigación de desvinculación de la ruta examinada queda cerrada y los candidatos de vida quedan identificados. Etapa 3 sigue abierta porque todavía no se ha instalado el puente y no se ha establecido cobertura de todas las rutas de vida/acceso. Próxima entrega debe centrar el esfuerzo en el puente funcional acotado y el almacenamiento inicial, no en ampliar indiscriminadamente el mapa estático; si no se pueden resolver las garantías, explicitar la ruta concreta no cubierta y no habilitar la operación afectada. No se ejecutó Noita ni se añadió código, pruebas, diagnósticos o mods auxiliares. No hay validación física.

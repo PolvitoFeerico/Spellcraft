@@ -596,3 +596,8 @@ Se verifica el mismo SHA-256 de noita.exe y se reconstruyen las esperas por cont
 ### EXT-003 / etapa 3 — relación de fases y trabajos de descarga (2026-11-29)
 
 Se confirma que 0x726340 (que contiene 0x728457) es llamado por GridWorld en 0x71A779 y que 0x71CD10 procesa todavía conversiones ordinarias y de cuerpos rígidos. Se prefiere provisionalmente la ventana 0x71A7C4, posterior a esas conversiones y previa al nuevo trabajo físico. RTTI y desensamblado identifican WorldLightAndFogUpdateJob y DeleteCellsJob/DeleteCellsPartJob; estos últimos destruyen celdas no rígidas de forma asíncrona y usan handle global 0x01207004, esperado por 0x7401E0. Falta probar desvinculación de los chunks, cobertura de vida y accesos indirectos antes de instalar un puente. Evidencia reproducible en docs/THERMODYNAMICS.md. Sin cambios funcionales ni ejecución de Noita.
+
+
+### EXT-003 / etapa 3 — desvinculación y vida de celdas (2026-11-29)
+
+Se verifica de nuevo el SHA-256 de noita.exe. En la ruta 0x740E70 el bloque se retira del índice activo mediante 0x89C3F0 (llamada 0x741959) antes de entregar su puntero a 0x740250 (0x741AB8), que programa o ejecuta destrucción. Se identifican las cuatro referencias directas al constructor ICellBurnable 0x70F450 y los cuatro destructores virtuales, incluido el tratamiento adicional de líquidos. La fase 0x71A7C4 continúa como candidata acotada. Se propone primera entrega funcional conjunta de fase y almacenamiento de temperatura, sin mutar la cuadrícula ni introducir diagnóstico. Falta cerrar cobertura de vida y concurrencia y no existe hook instalado. Detalles y límites en docs/THERMODYNAMICS.md.

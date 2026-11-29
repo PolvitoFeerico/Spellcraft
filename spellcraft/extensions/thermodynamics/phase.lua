@@ -108,7 +108,14 @@ function M.compile(profiles,definitions)
         -- At threshold: latent progress; opposite energy unwinds it first.
         local available=(t-r.threshold)*sign*c+progress+heat_j*sign
         if not finite(available) then return nil,"phase energy overflow" end
-        if available<0 then return result(id,r.threshold+sign*available/c,0) end
+        if available<0 then
+            local value=r.threshold+sign*available/c
+            local opposite=rules[id] and rules[id][-sign]
+            if progress>0 and opposite and (value-opposite.threshold)*sign<=0 then
+                return nil,"split energy across opposite phase threshold"
+            end
+            return result(id,value,0)
+        end
         if available<r.latent then
             return result(id,r.threshold,available,available>0 and sign or nil)
         end

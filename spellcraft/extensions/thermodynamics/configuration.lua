@@ -21,5 +21,7 @@
 -- One outgoing rule per source/direction. Reverse thresholds may differ.
 -- Contact kind="energy": x,y,material,heat_j (signed J per application, nonzero),
 -- interval_frames, timeout_frames (optional); no seconds required. Stops before conversion.
--- Ordinary sources/pairs reject phase-managed materials until energy integration is complete.
+-- Configured sources for phase-managed materials require width=height=1 and use a
+-- phase-aware reservoir step. Ordinary native sources/pairs still reject those materials.
+-- A transition_required result is a proposal only; no conversion or energy is committed.
 return {materials={},contacts={},automatic={enabled=false},phase_transitions={}}

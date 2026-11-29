@@ -4,7 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x904000,0x2000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V10\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V11\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -31,13 +31,13 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x1e00 then return nil end
+    if #body~=0x1f00 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1b83}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c,0x1383,0x13c3,0x1406,0x1486,0x1686,0x1783,0x1c03}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
     for _,o in ipairs({0x183,0x1c3,0x1203}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
@@ -152,7 +152,7 @@ local function open(allow_install)
         if not restore() then return nil,"patch protection restore failed" end
     end
     local code=storage+DATA_SIZE
-    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0x600)
+    local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0x600)
     local poll=ffi.cast("int (__cdecl *)(void*,int)",code+0x740)
     local cancel=ffi.cast("void (__cdecl *)(void)",code+0x800)
     local reset=ffi.cast("void (__cdecl *)(void)",code+0x840)
@@ -161,10 +161,10 @@ local function open(allow_install)
     local scan_collect=ffi.cast("int (__cdecl *)(void*,void*,int)",code+0x1480)
     local batch_submit=ffi.cast("int (__cdecl *)(const void*,uint32_t)",code+0x1680)
     local batch_collect=ffi.cast("int (__cdecl *)(void*,int,uint32_t)",code+0x1780)
-    local phase_register=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,int,const void*)",code+0x1b80)
+    local phase_register=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,int,const void*)",code+0x1c00)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
-    local function request(op,x,y,value,w,h,batch,fraction,expected)
+    local function request(op,x,y,value,w,h,batch,fraction,expected,capacity)
         if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
         if not coordinate(w) or not coordinate(h) or w<1 or w>64 or h<1 or h>64
             or x+w-1>2147483647 or y+h-1>2147483647 then return nil,"invalid rectangle" end
@@ -175,7 +175,9 @@ local function open(allow_install)
         local fb=ffi.new("double[1]",fraction)
         local fw=ffi.cast("uint32_t*",fb)
         if expected~=nil and (not coordinate(expected) or expected<1 or expected>65535) then return nil,"invalid expected material" end
-        if submit(op,x,y,words[0],words[1],w,h,batch,fw[0],fw[1],expected or 0)~=1 then return nil,"busy or rejected" end
+        local cb=ffi.new("double[1]",capacity or 0)
+        local cw=ffi.cast("uint32_t*",cb)
+        if submit(op,x,y,words[0],words[1],w,h,batch,fw[0],fw[1],expected or 0,cw[0],cw[1])~=1 then return nil,"busy or rejected" end
         return true
     end
     -- Per-material defaults are implicit, not copied into every cell.
@@ -208,6 +210,14 @@ local function open(allow_install)
         local id=material_id(material)
         if not id or not finite(heat_j) or heat_j==0 then return nil,"invalid material or energy" end
         return request(7,x,y,heat_j,1,1,0,0,id)
+    end
+    -- A bounded reservoir step for one phase-managed cell. Uses registered C.
+    function provider.exchange_phase_source(x,y,material,target,G,C,seconds)
+        local id=material_id(material)
+        if not id then return nil,"invalid phase material" end
+        local f,err=physics.source_fraction(G,C,seconds)
+        if f==nil then return nil,err end
+        return request(8,x,y,target,1,1,0,f,id,C)
     end
     local function configure_default(material,enabled,value)
         local id=material_id(material)
@@ -328,6 +338,15 @@ local function open(allow_install)
                 unset=tonumber(result[7]),numeric=tonumber(result[8])}
             stats.visited=stats.ok+stats.capacity+stats.unsupported+stats.unset+stats.numeric
             return ({[1]="pending",[2]="complete",[6]="partial"})[state] or "invalid",stats
+        end
+        if state==9 then
+            local threshold,excess=ffi.new("double[1]"),ffi.new("double[1]")
+            ffi.copy(threshold,result,8)
+            ffi.copy(excess,ffi.cast("uint32_t*",result)+13,8)
+            -- Informational only: not a reservation, identity token or pending conversion.
+            return "transition_required",{from=tonumber(result[12]),to=tonumber(result[11]),
+                threshold=tonumber(threshold[0]),excess_j=tonumber(excess[0]),
+                direction=tonumber(ffi.cast("int32_t",result[15]))}
         end
         if state==2 then
             local value=ffi.new("double[1]")

@@ -666,3 +666,8 @@ Autor confirma compatibilidad general de 4a74be6 en juego; no validación espec�
 ### EXT-003 / etapa 6 — calor latente nativo V10 (2026-11-29)
 
 V10 almacena progreso latente double por identidad y registra reglas de fase nativas inmutables hasta reset. apply_energy y contactos recurrentes energy actualizan conjuntamente temperatura/progreso, o rechazan por transición requerida sin consumir la solicitud. Fuentes y pares ordinarios excluyen materiales con reglas de fase. Los doce detours se mantienen; setters invalidan progreso al cambiar material. Se compila íntegramente núcleo x86 y se cotejan fuentes y módulos Lua. Se identifican dos llamadores de inserción de objetos preexistentes, aún sin garantía para conversión. Configuración vacía; sin validación en juego, reemplazo ni conservación de reacciones nativas. Ver docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 6 — fuentes con fase y propuestas V11 (2026-11-29)
+
+V11 permite fuentes de temperatura fija sobre una celda con reglas de fase, con verificación de capacidad y cálculo energético aproximado por paso. Conserva progreso latente y devuelve propuesta de conversión (origen, destino, umbral, energía sobrante y sentido) sin alterar el original si se alcanza el requisito. Se mantiene bloqueo de pares con fase y exclusión de conversiones reales. Doce detours sin cambios, fuente completo ensamblado y módulos phase/scheduler comprobados por sintaxis. Se revisa transferencia de objetos preexistentes y la notificación de colocación aún pendiente de verificar. Configuración vacía, sin validación en juego. Ver docs/THERMODYNAMICS.md.

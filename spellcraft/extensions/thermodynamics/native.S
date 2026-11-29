@@ -329,7 +329,7 @@ source_ok:
  mov eax,[esp+20]
  cmp eax,1
  jb submit_end
- cmp eax,7
+ cmp eax,8
  ja submit_end
  cmp eax,5
  je submit_end
@@ -357,7 +357,7 @@ source_ok:
  jmp submit_valid
 submit_batch:
  cmp eax,7
- je submit_end
+ jae submit_end
  cmp eax,2
  je submit_end
 submit_valid:
@@ -394,7 +394,7 @@ submit_resume:
  cmp dword ptr [ebp+76],4
  je submit_active
  cmp dword ptr [ebp+76],7
- jne submit_read
+ jb submit_read
 submit_active:
  mov dword ptr [ebp+68],1
 submit_read:
@@ -1313,22 +1313,16 @@ phase_rule:
  jz visit_unsupported
  shl eax,6
  lea esi,[ebp+eax+0x504000]
- mov ecx,[edx+4]
- test ecx,ecx
- jnz phase_direction
- mov ecx,1
- test dword ptr [ebp+92],0x80000000
- jz phase_direction
- mov ecx,-1
-phase_direction:
- cmp ecx,1
- je phase_rule_check
- add esi,32
-phase_rule_check:
- cmp dword ptr [esi],0
+ # Find the capacity of the source material independently of direction.
+ mov eax,esi
+ cmp dword ptr [eax],0
+ jne phase_capacity_found
+ add eax,32
+ cmp dword ptr [eax],0
  je visit_unsupported
- # EDX source record, EDI existing or free destination, ECX direction.
- # Use scratch stack only; restore all touched SIMD state.
+phase_capacity_found:
+ # EDX source, EDI existing/free destination, ESI heating rule base.
+ # Preserve all touched SIMD registers and MXCSR. EAX points to a valid rule.
  sub esp,96
  movdqu [esp],xmm0
  movdqu [esp+16],xmm1
@@ -1337,10 +1331,58 @@ phase_rule_check:
  stmxcsr [esp+64]
  mov dword ptr [esp+68],0x1f80
  ldmxcsr [esp+68]
+ movsd xmm3,[ebp+88]
+ cmp dword ptr [ebp+76],8
+ jne phase_energy_ready
+ # Reservoir step: Q=(Tsource-Tcell)*f*C. f uses the declared C;
+ # reject a mismatch against the registered phase capacity.
+ mov ecx,[eax+24]
+ cmp ecx,[ebp+236]
+ jne phase_rejected
+ mov ecx,[eax+28]
+ cmp ecx,[ebp+240]
+ jne phase_rejected
+ subsd xmm3,[edx+8]
+ mulsd xmm3,[ebp+136]
+ mulsd xmm3,[eax+24]
+phase_energy_ready:
+ movsd [esp+72],xmm3
+ mov ecx,[esp+76]
+ and ecx,0x7ff00000
+ cmp ecx,0x7ff00000
+ je phase_numeric
+ pxor xmm2,xmm2
+ ucomisd xmm3,xmm2
+ je phase_noop
+ mov ecx,[edx+4]
+ test ecx,ecx
+ jnz phase_direction
+ mov ecx,1
+ test dword ptr [esp+76],0x80000000
+ jz phase_direction
+ mov ecx,-1
+phase_direction:
+ cmp ecx,1
+ je phase_rule_check
+ add esi,32
+phase_rule_check:
+ cmp dword ptr [esi],0
+ jne phase_rule_present
+ # No transition in this direction: ordinary sensible heat at known C.
+ # An active plateau must always have its original rule.
+ cmp dword ptr [edx+4],0
+ jne phase_rejected
+ movapd xmm1,xmm3
+ divsd xmm1,[eax+24]
+ addsd xmm1,[edx+8]
+ pxor xmm0,xmm0
+ xor ecx,ecx
+ jmp phase_validate
+phase_rule_present:
  movsd xmm0,[edx+8]
  subsd xmm0,[esi+8]
  mulsd xmm0,[esi+24]
- addsd xmm0,[ebp+88]
+ addsd xmm0,xmm3
  pxor xmm2,xmm2
  cmp ecx,1
  je phase_progress
@@ -1407,7 +1449,6 @@ phase_validate:
  jb phase_numeric
  test edi,edi
  jz phase_capacity
- # All validation complete: commit temperature and progress together.
  movsd [edi+8],xmm1
  movsd [edi+0x303000],xmm0
  mov [edi+4],ecx
@@ -1417,8 +1458,29 @@ phase_validate:
  mov [ebp+232],ecx
  mov eax,2
  jmp phase_restore
+phase_noop:
+ # No energy supplied: no allocation, no transition, preserve existing progress.
+ call phase_read
+ movsd xmm1,[edx+8]
+ movsd [ebp+88],xmm1
+ mov eax,2
+ jmp phase_restore
 phase_required:
- # The energy request is rejected in full until conversion can be transactional.
+ # Proposal metadata only. No original temperature/latent state is changed.
+ # Return threshold, target ID, signed excess energy, direction.
+ subsd xmm0,[esi+16]
+ cmp ecx,1
+ je phase_proposal
+ pxor xmm2,xmm2
+ subsd xmm2,xmm0
+ movapd xmm0,xmm2
+phase_proposal:
+ mov eax,[esi]
+ mov [ebp+196],eax
+ movsd xmm1,[esi+8]
+ movsd [ebp+88],xmm1
+ movsd [ebp+224],xmm0
+ mov [ebp+232],ecx
  mov eax,9
  jmp phase_restore
 phase_numeric:
@@ -1439,7 +1501,7 @@ phase_restore:
  cmp eax,2
  je visit_ok
  jmp visit_complete
-.org 0x1b80
+.org 0x1c00
 # int phase_register(uint32 from,uint32 to,int direction,const double* params)
 # params = {threshold, latent limit, capacity}. Lua validates numeric inputs.
  push ebp
@@ -1473,6 +1535,31 @@ phase_register_slot:
  jne phase_register_done
  mov eax,[esp+24]
  push esi
+ mov esi,ecx
+ cmp dword ptr [esp+24],1
+ jne phase_register_other_heat
+ add esi,32
+ jmp phase_register_other
+phase_register_other_heat:
+ sub esi,32
+phase_register_other:
+ cmp dword ptr [esi],0
+ je phase_register_copy
+ # If both directional rules exist, their source capacity must match.
+ push edx
+ mov edx,[eax+16]
+ cmp edx,[esi+24]
+ jne phase_register_mismatch
+ mov edx,[eax+20]
+ cmp edx,[esi+28]
+ jne phase_register_mismatch
+ pop edx
+ jmp phase_register_copy
+phase_register_mismatch:
+ pop edx
+ pop esi
+ jmp phase_register_done
+phase_register_copy:
  mov esi,[eax]
  mov [ecx+8],esi
  mov esi,[eax+4]
@@ -1494,7 +1581,7 @@ phase_register_done:
  pop ebx
  pop ebp
  ret
-.org 0x1c40
+.org 0x1d00
 # Read material ID only from the current engine-owned cell (EBX).
 # 0 denotes absent or out of supported ID range.
 material_id:
@@ -1512,6 +1599,8 @@ material_visit:
  call material_id
  mov [ebp+200],eax
  cmp dword ptr [ebp+76],7
+ je phase_visit
+ cmp dword ptr [ebp+76],8
  je phase_visit
  cmp dword ptr [ebp+76],6
  je scan_material
@@ -1535,6 +1624,10 @@ material_visit_reject:
 submit_filter:
  mov eax,[esp+60]
  mov [ebp+204],eax
+ mov eax,[esp+64]
+ mov [ebp+236],eax
+ mov eax,[esp+68]
+ mov [ebp+240],eax
  mov dword ptr [ebp+200],0
  mov dword ptr [ebp+224],0
  mov dword ptr [ebp+228],0
@@ -1588,4 +1681,4 @@ pair_material_reject:
  jmp v6_unsupported
 # Preserve flags/registers, hold side lock across original material store
 # and candidate invalidation. Existing overrides survive in-place changes.
-.org 0x1e00
+.org 0x1f00

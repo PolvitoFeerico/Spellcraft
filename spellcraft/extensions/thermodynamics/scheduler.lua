@@ -127,7 +127,12 @@ function M.new(provider,config)
             end
             local f,err=physics.source_fraction(j.conductance,p.heat_capacity,j.seconds)
             if f==nil then return nil,err end
-            job.kind="source"
+            if phase_rules.manages(p.id) then
+                if w~=1 or h~=1 then return nil,"phase source requires one cell" end
+                job.kind="phase_source"
+            else
+                job.kind="source"
+            end
             job.w,job.h,job.target,job.G,job.a=w,h,j.target,j.conductance,p
         elseif j.kind=="region" then
             local w,h=dimensions(j)
@@ -228,6 +233,8 @@ function M.new(provider,config)
         local task={job=j,deadline=frame+j.timeout,phase="exchange"}
         if j.kind=="energy" then
             if provider.apply_energy(j.x,j.y,j.a.id,j.heat_j) then return task end
+        elseif j.kind=="phase_source" then
+            if provider.exchange_phase_source(j.x,j.y,j.a.id,j.target,j.G,j.a.heat_capacity,j.seconds) then return task end
         elseif j.kind=="source" then
             if provider.exchange_source_rect(j.x,j.y,j.w,j.h,j.target,j.G,j.a.heat_capacity,j.seconds,j.a.id) then
                 return task

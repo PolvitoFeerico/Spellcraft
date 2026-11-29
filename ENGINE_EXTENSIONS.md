@@ -631,3 +631,8 @@ V5 añade intercambio conjunto de dos registros térmicos individuales de celdas
 ### EXT-003 / etapa 5 — reserva conjunta de temperaturas implícitas (2026-11-29)
 
 V6 extiende el contacto horizontal explícito a celdas con perfiles implícitos. Calcula ambos resultados en registros temporales, reserva destinos disjuntos sin escribir y aplica cambios bajo un único lock o devuelve capacity sin alterar temperaturas. No ocupa un registro si su valor no cambia. Mantiene los ocho detours y las limitaciones de contacto muestreado; no garantiza que el material de la primera muestra permanezca sin cambios. No se introducen contactos verticales ni difusión automática. Se ensambló el tramo nuevo y se verificó su composición con el bloque V5 y los marcadores. Sin validación en juego. Detalles en docs/THERMODYNAMICS.md.
+
+
+### EXT-003 / etapa 5 — contactos verticales acotados (2026-11-29)
+
+V7 añade exchange_pair_vertical para dos celdas del mismo bloque y trabajo, usando la separación de filas de 2048 bytes comprobada en el ejecutable y la reserva conjunta de V6. Nuevo detour en 0x72A150 invalida muestras de ejecuciones anteriores del mismo worker. Nueve puntos con firmas verificadas estáticamente; se ensamblaron y cotejaron los tramos nuevos y el bloque compuesto. No se garantiza exclusión global ni estabilidad del material muestreado, no hay cruces de chunk ni difusión autónoma y no se ejecutó Noita. Ver docs/THERMODYNAMICS.md.

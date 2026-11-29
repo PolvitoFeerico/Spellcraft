@@ -2,7 +2,7 @@
 .code32
 .text
 # Markers: storage 0x11223344, active 0x11223345, state 0x11223346,
-# vtables 0x33445501..04, continuations 0x55667701..08.
+# vtables 0x33445501..04, continuations 0x55667701..09.
 # Header: lock +64, active +68, state +72, op +76, x/y +80/+84,
 # source/value +88/+92, width/height +96/+100, remaining +104, ok +108,
 # capacity +112, unsupported +116, batch +120, unset +124, numeric +128,
@@ -395,7 +395,7 @@ submit_end:
  pop ebp
  ret
 .org 0x740
-# int poll(void* result,int finish): double, batch, remaining, ok, full, unsupported, unset, numeric.
+# int poll(void* result,int finish): V7 adds axis at +44.
  push ebp
  push ebx
  mov ebp,0x11223344
@@ -434,6 +434,8 @@ poll_copy:
  mov [edx+36],eax
  mov eax,[ebp+148]
  mov [edx+40],eax
+ mov eax,[ebp+196]
+ mov [edx+44],eax
  cmp ebx,2
  jb poll_end
  mov dword ptr [ebp+72],0
@@ -587,18 +589,26 @@ pair_restore:
  add esp,128
  ret
 .org 0xc80
-# int pair_submit(int32 x,int32 y,uint32 fa_lo,uint32 fa_hi,uint32 fb_lo,uint32 fb_hi)
+# int pair_submit(int32 x,int32 y,uint32 fa_lo,uint32 fa_hi,uint32 fb_lo,uint32 fb_hi,uint32 axis)
  push ebp
  mov ebp,0x11223344
  call acquire
  xor eax,eax
  cmp dword ptr [ebp+72],0
  jne pair_submit_done
- mov ecx,[esp+8]
- mov edx,ecx
+ mov ecx,[esp+32]
+ cmp ecx,1
+ ja pair_submit_done
+ mov edx,[esp+8]
+ test ecx,ecx
+ jz pair_submit_check
+ mov edx,[esp+12]
+pair_submit_check:
  and edx,511
  cmp edx,511
  je pair_submit_done
+ mov [ebp+196],ecx
+ mov ecx,[esp+8]
  mov [ebp+80],ecx
  mov ecx,[esp+12]
  mov [ebp+84],ecx
@@ -621,31 +631,53 @@ pair_submit_done:
  pop ebp
  ret
 .org 0xd40
-# V6: two sampled temperatures, two reserved destinations, one commit.
-# Sample profile pointer +184 (zero for override), temperature bits +188/+192.
-# Scratch +0x400/+0x410 (identity, source record, result double),
-# destinations +0x420/+0x424; current source/profile +0x428/+0x42c.
+# V7: explicit horizontal/vertical contact; only visits in the same job.
+# Axis +196: 0 horizontal, 1 vertical. Scratch and sample layout as V6.
 pair_v6:
  mov ebp,0x11223344
  cmp dword ptr [ebp+72],1
  jne v6_done
+ mov ebx,eax
+ # Cheap bounds rejection; validate again under the lock.
+ mov esi,ecx
+ cmp dword ptr [ebp+196],1
+ je v7_fast_vertical
  cmp edx,[ebp+84]
  jne v6_done
- mov ebx,eax
- mov esi,ecx
- sub ecx,[ebp+80]
- cmp ecx,1
+ mov eax,ecx
+ sub eax,[ebp+80]
+ cmp eax,1
  ja v6_done
+ jmp v7_fast_ok
+v7_fast_vertical:
+ cmp ecx,[ebp+80]
+ jne v6_done
+ mov eax,edx
+ sub eax,[ebp+84]
+ cmp eax,1
+ ja v6_done
+v7_fast_ok:
  call acquire
  cmp dword ptr [ebp+72],1
  jne v6_release
  cmp dword ptr [ebp+76],5
  jne v6_release
+ cmp dword ptr [ebp+196],1
+ je v7_vertical
  cmp edx,[ebp+84]
  jne v6_release
  sub esi,[ebp+80]
  cmp esi,1
  ja v6_release
+ jmp v7_bounds_ok
+v7_vertical:
+ cmp esi,[ebp+80]
+ jne v6_release
+ mov esi,edx
+ sub esi,[ebp+84]
+ cmp esi,1
+ ja v6_release
+v7_bounds_ok:
  mov eax,[esp+8]
  sub eax,[esp+4]
  cmp [eax],ebx
@@ -682,7 +714,16 @@ v6_source:
  cmp [ebp+152],ebx
  je v6_sample
  mov eax,[esp]
+ cmp dword ptr [ebp+196],1
+ je v7_vertical_slot
  sub eax,[esp+8]
+ jmp v7_slot_check
+v7_vertical_slot:
+ # Native y loop decrements, so the preceding sample must be below.
+ test esi,esi
+ jnz v6_sample
+ add eax,2048
+v7_slot_check:
  cmp eax,[ebp+156]
  jne v6_sample
  mov ecx,[ebp+152]
@@ -709,7 +750,7 @@ v6_first_value:
  mov eax,[edx+12]
  cmp eax,[ebp+192]
  jne v6_sample
- # Copy both sources to private scratch records ordered left/right.
+ # Copy both sources to private scratch records ordered left/right or top/bottom.
  mov ecx,esi
  shl ecx,4
  lea edi,[ebp+ecx+0x400]
@@ -735,7 +776,6 @@ v6_first_value:
  call pair_compute
  cmp eax,2
  jne v6_fail
- # Reserve without writing any real record. Sentinel 1 means unchanged.
  xor edi,edi
  call v6_reserve
  test eax,eax
@@ -747,7 +787,6 @@ v6_first_value:
  test eax,eax
  jz v6_full
  mov [ebp+0x424],eax
- # Both destinations now known and disjoint; commit while still locked.
  lea esi,[ebp+0x400]
  mov edx,[ebp+0x420]
  call v6_write
@@ -787,7 +826,6 @@ v6_release:
 v6_done:
  ret
 # ESI scratch, EDI excluded slot; EAX=destination, 1 unchanged, 0 full.
-# Does not mutate the table. Preserves ESI/EDI/EBP/EBX.
 v6_reserve:
  mov edx,[esi+4]
  mov eax,[esi+8]
@@ -823,7 +861,6 @@ v6_found:
  mov eax,edx
  pop ebx
  ret
-# ESI scratch, EDX reserved destination. Skip unchanged result.
 v6_write:
  cmp edx,1
  je v6_write_done
@@ -835,4 +872,29 @@ v6_write:
  mov [edx],eax
 v6_write_done:
  ret
-.org 0x1100
+.org 0x1200
+# Worker entry: expire a candidate belonging to this worker before a new scan.
+ pushfd
+ cmp dword ptr [0x11223346],1
+ jne worker_continue
+ pushad
+ mov ebp,0x11223344
+ call acquire
+ cmp dword ptr [ebp+72],1
+ jne worker_release
+ cmp dword ptr [ebp+76],5
+ jne worker_release
+ cmp [ebp+160],ecx
+ jne worker_release
+ mov dword ptr [ebp+152],0
+worker_release:
+ call release
+ popad
+worker_continue:
+ popfd
+ push ebp
+ mov ebp,esp
+ and esp,-8
+ .byte 0xe9
+ .long 0x55667709
+.org 0x1280

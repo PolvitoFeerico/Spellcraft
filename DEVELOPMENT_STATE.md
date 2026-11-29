@@ -4,7 +4,7 @@ Actualizado: 2026-11-29. Rama única: main.
 
 ## Tarea activa
 
-EXT-003: etapas 1/2 completadas; compatibilidad general comunicada por el autor solo para V1 (40337bd). Etapas 3/4: puente y almacenamiento con perfiles/lotes. Etapa 5 en curso: V6 añade contacto horizontal explícito con temperaturas individuales o perfiles implícitos, cálculo en registros temporales y reserva conjunta de ambos destinos antes de escribir. No hay difusión autónoma, contactos verticales/entre chunks, perfiles físicos completos, cambios de materia, Box2D ni persistencia. V2–V6 sin validación específica en juego; cerrar Noita antes de actualizar. La estabilidad del material de la primera muestra durante el contacto no está garantizada. Ver docs/THERMODYNAMICS.md.
+EXT-003: etapas 1/2 completadas; compatibilidad general comunicada por el autor solo para V1 (40337bd). Etapas 3/4: puente y almacenamiento con perfiles/lotes. Etapa 5 en curso: V7 añade contactos verticales explícitos dentro del mismo chunk y una interceptación de inicio del trabajo (nueve detours) para invalidar muestras de ejecuciones previas. Mantiene reserva conjunta y perfiles/overrides. No hay difusión autónoma, contactos entre chunks, perfiles físicos completos, cambios de materia, Box2D ni persistencia. V2–V7 sin validación específica en juego; cerrar Noita antes de actualizar. Propiedad global y estabilidad del material durante contacto siguen sin demostrarse. Ver docs/THERMODYNAMICS.md.
 
 Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Los siete PNG requeridos están publicados y sus hashes Git coinciden con los del ZIP; la distribución de esta mecánica es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
@@ -59,7 +59,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Las cuatro etapas funcionales de muerte y reaparición siguen cerradas. EXT-003: continuar etapa 5, establecer propiedad de contactos verticales y planificación nativa autónoma, y comprobar identidad/material durante toda la ventana de contacto. Revisar capacidad y rendimiento. No introducir cambios de materia antes de etapa 6. No añadir sondas. No se requieren cambios a reaparición.
+- Las cuatro etapas funcionales de muerte y reaparición siguen cerradas. EXT-003: etapa 5, preparar perfiles físicos configurables y planificación de contactos/fuentes recurrentes con presupuestos acotados; revisar cobertura de cambios in situ y propiedad antes de ampliar a otros chunks. No confundir V7 con difusión autónoma ni validar por ausencia de crash. No introducir cambios de materia antes de etapa 6. No añadir sondas. No se requieren cambios a reaparición.
 
 ## Referencias
 

@@ -4,7 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x301000,0x2000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V6\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V7\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -23,25 +23,26 @@ local sites={
     {rva=0x32a5d7,original=original_visit,before=hex"ff 74 24 34",after=function() return hex"57 ff 74 24 38 ff 74 24 44 ff 50 54" end},
     {rva=0x32a691,original=original_visit,before=hex"ff 74 24 34",after=function() return hex"57 ff 74 24 38 ff 74 24 44 ff 50 54" end},
 }
+sites[#sites+1]={rva=0x32a150,slot=0x1200,original=hex"55 8b ec 83 e4 f8",after=function() return hex"83 ec 4c 53 56 57 8b f9 8d 4f 08" end}
 local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..hex"74 0a" end
-for i=1,#sites do local s=sites[i]; s.slot=(i-1)*0x40; s.after=s.after or life_after end
+for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x1100 then return nil end
+    if #body~=0x1280 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
         map[o]=u32(value); return true
     end
-    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41}) do if not set(o,0x11223344,storage) then return nil end end
+    for _,o in ipairs({0x22f,0x274,0x605,0x743,0x802,0x844,0x882,0xc82,0xd41,0x120c}) do if not set(o,0x11223344,storage) then return nil end end
     for i=0,5 do if not set(i*0x40+3,0x11223345,storage+68) then return nil end end
-    for _,o in ipairs({0x183,0x1c3}) do if not set(o,0x11223346,storage+72) then return nil end end
+    for _,o in ipairs({0x183,0x1c3,0x1203}) do if not set(o,0x11223346,storage+72) then return nil end end
     if not set(0x902,0x11223347,storage+76) then return nil end
     for i,v in ipairs({0xbf8a6c,0xc0bb90,0xc07bcc,0xc096e0}) do
         if not set(0x2e7+(i-1)*7,0x33445500+i,base+v)
-            or not set(0xdaa+(i-1)*7,0x33445500+i,base+v) then return nil end
+            or not set(0xdf0+(i-1)*7,0x33445500+i,base+v) then return nil end
     end
-    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec}) do
+    for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241}) do
         local s=sites[i]
         if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
     end
@@ -153,7 +154,7 @@ local function open(allow_install)
     local cancel=ffi.cast("void (__cdecl *)(void)",code+0x800)
     local reset=ffi.cast("void (__cdecl *)(void)",code+0x840)
     local default_set=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t,uint32_t)",code+0x880)
-    local pair_submit=ffi.cast("int (__cdecl *)(int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0xc80)
+    local pair_submit=ffi.cast("int (__cdecl *)(int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0xc80)
     local provider={}
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction)
@@ -211,27 +212,33 @@ local function open(allow_install)
         if f==nil then return nil,err end
         return request(4,x,y,target,w,h,1,f)
     end
-    -- One explicitly requested contact of adjacent cells with overrides or defaults.
-    -- The engine must visit both within the same row/worker; no cross-chunk reads.
-    function provider.exchange_pair(x,y,ca,cb,G,seconds)
-        if not coordinate(x) or not coordinate(y) or x==2147483647 or x%512==511 then
-            return nil,"invalid or cross-chunk pair"
-        end
+    -- Explicit contacts within one native scan and chunk, not a world snapshot.
+    local function exchange_pair(x,y,ca,cb,G,seconds,axis)
+        if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
+        local along=axis==1 and y or x
+        if along==2147483647 or along%512==511 then return nil,"invalid or cross-chunk pair" end
         local fa,fb=physics.pair_fractions(ca,cb,G,seconds)
         if fa==nil then return nil,fb end
         local a,b=ffi.new("double[1]",fa),ffi.new("double[1]",fb)
         local aw,bw=ffi.cast("uint32_t*",a),ffi.cast("uint32_t*",b)
-        if pair_submit(x,y,aw[0],aw[1],bw[0],bw[1])~=1 then return nil,"busy or rejected" end
+        if pair_submit(x,y,aw[0],aw[1],bw[0],bw[1],axis)~=1 then return nil,"busy or rejected" end
         return true
     end
+    function provider.exchange_pair(x,y,ca,cb,G,seconds)
+        return exchange_pair(x,y,ca,cb,G,seconds,0)
+    end
+    function provider.exchange_pair_vertical(x,y,ca,cb,G,seconds)
+        return exchange_pair(x,y,ca,cb,G,seconds,1)
+    end
     local function collect(finish)
-        local result=ffi.new("uint32_t[11]")
+        local result=ffi.new("uint32_t[12]")
         local state=tonumber(poll(result,finish and 1 or 0))
         if state~=0 and result[2]==2 then
             if state==2 then
                 local left,right=ffi.new("double[1]"),ffi.new("double[1]")
                 ffi.copy(left,result,8)
                 ffi.copy(right,ffi.cast("uint32_t*",result)+9,8)
+                if result[11]==1 then return "ok",{top=tonumber(left[0]),bottom=tonumber(right[0])} end
                 return "ok",{left=tonumber(left[0]),right=tonumber(right[0])}
             end
             return ({[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported",[7]="numeric"})[state] or "invalid"

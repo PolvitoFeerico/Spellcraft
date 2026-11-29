@@ -56,3 +56,7 @@ El autor confirma «comprobe y funciona» tras la integración publicada en cfbb
 Por instrucción expresa del autor se eliminan la sonda autónoma, la sonda automática del laboratorio principal y los scripts de pruebas añadidos para EXT-002/Arcángel. No se añaden más pruebas ni instrumentación sin petición explícita. El autor verifica el funcionamiento jugando normalmente. El historial de pruebas anteriores queda en Git y ENGINE_EXTENSIONS.md; no implica validación en el motor real. No se modifica la mecánica de otros contenidos.
 
 Referencias: https://noita.wiki.gg/wiki/Documentation:LuaComponent ; https://noita.wiki.gg/wiki/Damage_Types ; https://dexter.xn--dpping-wxa.eu/NoitaPatcher/noitapatcher.html .
+
+## Consumidor de informe de muerte — etapa 4
+
+El proveedor nativo añade a su evento normalizado el metadato opcional `lethal`: verdadero solo para una resta positiva que cruza de HP anterior > 0 a HP posterior <= 0. No se añaden hooks ni campos obligatorios al contrato de normalización. El informe de muerte consume este dato para el jugador normal, conserva el evento del fotograma actual o inmediatamente anterior, y no deduce el tipo ni el importe si no se dispone de un evento válido. La identidad se resuelve a partir de los IDs si las entidades siguen accesibles; no se garantiza identificar la carta exacta de hechizo. La cantidad se convierte a HP visible multiplicando por 25. La implementación del consumidor está en spellcraft/mechanics/death_screen.lua; se mantienen las limitaciones de cobertura y los resultados de validación anteriores.

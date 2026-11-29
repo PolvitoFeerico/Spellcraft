@@ -257,7 +257,12 @@ function N.install()
                         attacker=math.max(0,tonumber(r.attacker)),projectile=math.max(0,tonumber(r.projectile)),
                         kind=kind,amount=amount,holy_amount=kind=="MIXED" and 0 or nil,
                     })
-                    if e then out[#out+1]=e end
+                    if e then
+                        -- Optional metadata from the already captured HP write.
+                        -- A later hit on a dead entity must not replace the lethal hit.
+                        e.lethal=amount>0 and before>0 and after<=0
+                        out[#out+1]=e
+                    end
                 end
             end
         end

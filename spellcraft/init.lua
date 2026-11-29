@@ -42,7 +42,9 @@ ModLuaFileAppend("data/scripts/perks/perk_list.lua", "mods/spellcraft/perks/perk
 
 -- EXT-002: production-only native damage provider and its first consumer.
 -- An unsupported or conflicting executable leaves existing content untouched.
+local death_screen=dofile("mods/spellcraft/mechanics/death_screen.lua")
 local damage_provider
+local flush_damage
 local installed, result = pcall(function()
     return dofile("mods/spellcraft/extensions/damage/native.lua").install()
 end)
@@ -54,11 +56,14 @@ if damage_provider then
     function OnWorldInitialized()
         damage_provider.reset()
         sessions={}
+        death_screen.reset_events()
     end
-    function OnWorldPostUpdate()
+    flush_damage=function()
         local events=damage_provider.poll()
         if not events then return end
         for _,event in ipairs(events) do
+            -- Attribution is observational; a failure must not interrupt Arcángel.
+            pcall(death_screen.observe,event)
             local player=event.attacker
             if event.holy_amount>0 and player>0 and EntityGetIsAlive(player)
                 and EntityHasTag(player,"player_unit") and not EntityHasTag(player,"spellcraft_spirit") then
@@ -67,6 +72,7 @@ if damage_provider then
             end
         end
     end
+    function OnWorldPostUpdate() flush_damage() end
 end
 
 local native = dofile("mods/spellcraft/core/native_category.lua")
@@ -116,6 +122,7 @@ dofile("mods/spellcraft/mechanics/spirit/filter.lua")
 ModMaterialsFileAdd("mods/spellcraft/mechanics/checkpoint/materials.xml")
 ModLuaFileAppend("data/scripts/biomes/temple_altar.lua","mods/spellcraft/mechanics/checkpoint/temple_append.lua")
 local respawn = dofile("mods/spellcraft/mechanics/respawn.lua")
+respawn.configure(death_screen,flush_damage)
 local checkpoint = dofile("mods/spellcraft/mechanics/checkpoint.lua")
 local lives_hud = dofile("mods/spellcraft/mechanics/checkpoint/hud.lua")
 local spirit_hud = dofile("mods/spellcraft/mechanics/spirit.lua")
@@ -139,6 +146,8 @@ function OnWorldPostUpdate()
         checkpoint.ensure_existing()
         last_statue_scan=frame
     end
-    lives_hud.draw()
-    spirit_hud.draw()
+    local modal=death_screen.is_open()
+    lives_hud.draw(modal)
+    spirit_hud.draw(modal)
+    death_screen.draw(respawn.surrender)
 end

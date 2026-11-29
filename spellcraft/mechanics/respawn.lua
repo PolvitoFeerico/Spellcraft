@@ -4,6 +4,11 @@
 local R = {}
 local checkpoint = dofile("mods/spellcraft/mechanics/checkpoint.lua")
 local spirit = dofile("mods/spellcraft/mechanics/spirit.lua")
+local death_screen,flush_damage
+function R.configure(screen,flush)
+    death_screen,flush_damage=screen,flush
+end
+function R.surrender(player) return spirit.surrender(player) end
 local function finite(n)
     return type(n)=="number" and n==n and math.abs(n)<math.huge
 end
@@ -21,6 +26,7 @@ local function get_model(player)
     return EntityGetFirstComponent(player,"DamageModelComponent")
 end
 function R.update_player(player)
+    if GameHasFlagRun("spellcraft_run_surrendered") then return end
     if spirit.active(player) then spirit.update(player); return end
     local model=get_model(player)
     if not model then return end
@@ -50,10 +56,12 @@ function R.update_player(player)
     end
     -- Use the native lethal threshold; do not trigger on positive low HP.
     if hp>0 then return end
+    if flush_damage then flush_damage() end
     local next_state
     x,y,next_state=checkpoint.destination(x,y)
     if spirit.enter(player,model,x,y) then
         checkpoint.commit(next_state)
+        if death_screen then death_screen.open(player) end
         return
     end
     -- Retain the entity and its existing state. Full HP is provisional.

@@ -183,6 +183,25 @@ function S.enter(player,model,x,y)
     return true
 end
 local function down(k) return InputIsKeyDown(k) and 1 or 0 end
+function S.surrender(player)
+    if not S.active(player) then return false end
+    local x,y=EntityGetTransform(player)
+    local dx,dy=death_position()
+    if not finite(x) or not finite(y) or not restore_body(player,x,y) then return false end
+    -- Restore the engine's required components before invoking its terminal path.
+    GameAddFlagRun("spellcraft_run_surrendered")
+    if dx then
+        for _,e in ipairs(EntityGetInRadiusWithTag(dx,dy,32,CORPSE) or {}) do
+            if alive(e) then EntityKill(e) end
+        end
+    end
+    local model=EntityGetFirstComponentIncludingDisabled(player,"DamageModelComponent")
+    if model then ComponentSetValue2(model,"wait_for_kill_flag_on_death",false) end
+    GameDestroyInventoryItems(player)
+    EntityKill(player)
+    GameTriggerGameOver()
+    return true
+end
 function S.update(player)
     if not S.active(player) then return end
     suspend_controls(player)
@@ -193,6 +212,14 @@ function S.update(player)
     if not dx or not k then
         -- Recover the suspended player if persisted state is unavailable.
         restore_body(player,x,y)
+        return
+    end
+    if GameHasFlagRun("spellcraft_death_screen_open") then
+        last_move=GameGetFrameNum()
+        add_visual(player)
+        GameSetCameraFree(true)
+        GameSetCameraPos(x,y)
+        set_filter(true)
         return
     end
     local frame=GameGetFrameNum()
@@ -226,9 +253,10 @@ function S.update(player)
     GameSetCameraPos(x,y)
     set_filter(true)
 end
-function S.draw()
+function S.draw(hidden)
     gui=gui or GuiCreate()
     GuiStartFrame(gui)
+    if hidden then return end
     local player
     for _,e in ipairs(EntityGetWithTag(TAG) or {}) do
         if alive(e) then player=e; break end

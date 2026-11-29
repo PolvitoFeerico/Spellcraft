@@ -8,9 +8,10 @@ local X,Y=23,48
 local STEP=20
 local gui
 
-function H.draw()
+function H.draw(hidden)
     gui=gui or GuiCreate()
     GuiStartFrame(gui)
+    if hidden then return end
     local players=EntityGetWithTag("player_unit") or {}
     if #players==0 and #(EntityGetWithTag("polymorphed_player") or {})==0 then return end
     local lives=C.remaining()

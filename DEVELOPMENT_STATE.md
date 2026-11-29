@@ -4,16 +4,16 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4: diseño de la interfaz y pantalla de muerte pendiente de instrucciones del autor. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4: pantalla de muerte, informe y acciones implementados en Lua; recursos gráficos originales preparados en un ZIP separado (no publicados en Git por limitación de transferencia binaria). Pendiente integrar esos PNG en la carpeta instalable y validar jugando. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
 1. Hacer funcional la reaparición en el mismo mundo.
 2. Estatua de checkpoint junto al corazón de cada Montaña Sagrada, activación por interacción E, cinco vidas; quinta muerte devuelve al inicio y desactiva el checkpoint. Estatua con física e indestructibilidad prevista. HUD pequeño de corazones debajo de las varitas; cinco slots consumibles o un corazón infinito en inicio. Inicio ilimitado.
 3. Tras morir, regresar como alma al checkpoint o inicio; vuelo libre intangible, sin combate ni recogida, filtro etéreo blanco/azul, mano direccional que se reduce al acercarse al cadáver íntegro, E para resucitar.
-4. Interfaz cerrable con entidad causante, tipo de daño/hechizo y pantalla de muerte original estilo soulslike; diseñar al llegar a esa etapa.
+4. Pantalla Derrotado con Rendición (izquierda, fuego frío, finalizar partida actual y comenzar otra por menú nativo) y Resurrección (derecha, fuego cálido, cerrar y seguir como alma). Informe cerrable de causa, tipo, hechizo/proyectil y daño letal.
 
-Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 confirmada funcionalmente por el autor; etapa 4 pendiente de diseño. La recuperación de HP máximo continúa provisional.
+Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor; reemplazo y ajuste gráfico confirmados por el autor. Etapa 3 confirmada funcionalmente por el autor; etapa 4 implementada en código, recursos pendientes de incorporación al repositorio y validación manual. La recuperación de HP máximo continúa provisional.
 
 ## Decisiones confirmadas
 
@@ -26,6 +26,8 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 - Trabajar exclusivamente en el mod principal y main. El autor prueba manualmente jugando. No añadir automatizaciones de prueba, sondas, diagnósticos, scripts de test ni modificaciones de laboratorio sin petición explícita.
 
 ## Estado del código
+
+- Etapa 4: death_screen.lua presenta un modal al entrar en estado espiritual, congela su desplazamiento sin pausar el mundo, oculta HUD/guía, muestra informe cerrable y dos botones. EXT-002 agrega metadato opcional lethal desde HP antes/después sin modificar hooks. Rendición termina la partida por GameTriggerGameOver (la API pública no inicia otra automáticamente; se usa Nuevo juego nativo). Resurrección cierra modal y mantiene alma/cadáver. Se usa fallback textual si faltan las imágenes originales. El ZIP de recursos preserva los tres originales y contiene máscaras de brillo y llama; no están publicados en Git. Ver docs/RESPAWN.md.
 
 - Etapa 3: spirit.lua conserva la entidad jugador, suspende componentes y restaura los previamente activos al revivir. ControlsComponent permanece activo a nivel del motor con su miembro enabled=false durante el estado espiritual; se restaura su valor original. Cadáver visual intacto independiente, coordenadas guardadas, arte de alma GIF convertido a 12 fotogramas de 24x24 y mano direccional, filtro shader privado. Consumo de una vida solo al entrar al estado espiritual, sin devolución al recuperar cuerpo. Movimiento WASD a 4 unidades/frame y radio 14 provisionales. No se confirma cobertura de IA por scripts, efectos de eliminación directa, guardado/carga ni visibilidad a través de terreno. Si no puede comenzar, conserva retorno directo previo. Ver docs/RESPAWN.md.
 
@@ -51,7 +53,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Etapa 4: definir con el autor la pantalla de muerte original y el panel cerrable de entidad causante y tipo de daño/hechizo. No decidir por iniciativa propia estética, recursos, textos, transiciones ni comportamiento de cierre.
+- Etapa 4: incorporar los recursos gráficos del ZIP en spellcraft/mechanics/death_screen/assets/ y confirmar funcionamiento en Noita. No hay reinicio automático mediante API Lua pública; Rendición abre el fin de partida nativo. Ver límites del informe.
 
 ## Referencias
 

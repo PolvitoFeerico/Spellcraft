@@ -5,13 +5,17 @@ local ROOT="mods/spellcraft/mechanics/spirit/"
 local TAG="spellcraft_spirit"
 local SUSPENDED="spellcraft_spirit_suspended"
 local VISUAL="spellcraft_spirit_visual"
+local CONTROL_SNAPSHOT="spellcraft_spirit_controls_snapshot"
+local CONTROL_WAS_ENABLED="spellcraft_spirit_controls_was_enabled"
 local CORPSE="spellcraft_spirit_corpse"
 local KEY="spellcraft_spirit_death_v1"
 local SPEED=4
 local RADIUS=14
 local last_move=-1
 local gui
-local keep={Inventory2Component=true,WalletComponent=true,GameStatsComponent=true,
+-- The native player renderer dereferences an active ControlsComponent.
+-- Keep it registered; suppress its input via its own enabled member instead.
+local keep={ControlsComponent=true,Inventory2Component=true,WalletComponent=true,GameStatsComponent=true,
     StreamingKeepAliveComponent=true,AudioListenerComponent=true,LightComponent=true,
     VariableStorageComponent=true,HotspotComponent=true,InheritTransformComponent=true}
 local child_keep={VariableStorageComponent=true,ItemComponent=true,ItemActionComponent=true,
@@ -29,7 +33,24 @@ local function walk(e,fn,root)
     fn(e,root)
     for _,child in ipairs(EntityGetAllChildren(e) or {}) do walk(child,fn,false) end
 end
+local function suspend_controls(player)
+    for _,c in ipairs(EntityGetComponentIncludingDisabled(player,"ControlsComponent") or {}) do
+        if ComponentGetIsEnabled(c) or ComponentHasTag(c,SUSPENDED) then
+            if not ComponentHasTag(c,CONTROL_SNAPSHOT) then
+                if ComponentGetValue2(c,"enabled") then ComponentAddTag(c,CONTROL_WAS_ENABLED) end
+                ComponentAddTag(c,CONTROL_SNAPSHOT)
+            end
+            ComponentSetValue2(c,"enabled",false)
+            -- Recover components suspended by the previous version, including saved souls.
+            if ComponentHasTag(c,SUSPENDED) then
+                EntitySetComponentIsEnabled(player,c,true)
+                ComponentRemoveTag(c,SUSPENDED)
+            end
+        end
+    end
+end
 local function suspend(player)
+    suspend_controls(player)
     walk(player,function(e,root)
         local allowed=root and keep or child_keep
         for _,c in ipairs(EntityGetAllComponents(e) or {}) do
@@ -47,6 +68,13 @@ local function suspend(player)
     end
 end
 local function restore(player)
+    for _,c in ipairs(EntityGetComponentIncludingDisabled(player,"ControlsComponent") or {}) do
+        if ComponentHasTag(c,CONTROL_SNAPSHOT) then
+            ComponentSetValue2(c,"enabled",ComponentHasTag(c,CONTROL_WAS_ENABLED))
+            ComponentRemoveTag(c,CONTROL_WAS_ENABLED)
+            ComponentRemoveTag(c,CONTROL_SNAPSHOT)
+        end
+    end
     walk(player,function(e)
         for _,c in ipairs(EntityGetAllComponents(e) or {}) do
             if ComponentHasTag(c,SUSPENDED) then
@@ -157,6 +185,7 @@ end
 local function down(k) return InputIsKeyDown(k) and 1 or 0 end
 function S.update(player)
     if not S.active(player) then return end
+    suspend_controls(player)
     local dx,dy=death_position()
     local k=resolve_keys()
     local x,y=EntityGetTransform(player)

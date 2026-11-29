@@ -4,7 +4,7 @@ Actualizado: 2026-11-28. Rama única: main.
 
 ## Tarea activa
 
-Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3: recuperación del cadáver mediante estado espiritual implementada; pendiente de validación manual. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
+Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3: el autor comunica crash nativo al morir con bec08cb. Se corrige la suspensión de ControlsComponent; pendiente de comprobación manual. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
 ## Plan de reaparición confirmado por el autor
 
@@ -27,7 +27,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Estado del código
 
-- Etapa 3: spirit.lua conserva la entidad jugador, suspende componentes y restaura los previamente activos al revivir. Cadáver visual intacto independiente, coordenadas guardadas, arte de alma GIF convertido a 12 fotogramas de 24x24 y mano direccional, filtro shader privado. Consumo de una vida solo al entrar al estado espiritual, sin devolución al recuperar cuerpo. Movimiento WASD a 4 unidades/frame y radio 14 provisionales. No se confirma cobertura de IA por scripts, efectos de eliminación directa, guardado/carga ni visibilidad a través de terreno. Si no puede comenzar, conserva retorno directo previo. Ver docs/RESPAWN.md.
+- Etapa 3: spirit.lua conserva la entidad jugador, suspende componentes y restaura los previamente activos al revivir. ControlsComponent permanece activo a nivel del motor con su miembro enabled=false durante el estado espiritual; se restaura su valor original. Cadáver visual intacto independiente, coordenadas guardadas, arte de alma GIF convertido a 12 fotogramas de 24x24 y mano direccional, filtro shader privado. Consumo de una vida solo al entrar al estado espiritual, sin devolución al recuperar cuerpo. Movimiento WASD a 4 unidades/frame y radio 14 provisionales. No se confirma cobertura de IA por scripts, efectos de eliminación directa, guardado/carga ni visibilidad a través de terreno. Si no puede comenzar, conserva retorno directo previo. Ver docs/RESPAWN.md.
 
 - Reaparición etapa 2: checkpoint.lua v2 elimina detección por bioma. Estatua junto a spawn_hp (corazón), con InteractableComponent, material Box2D protegido y sin DamageModelComponent. Se guardan identidad de origen, posición móvil y cinco vidas. Se integra HUD de corazones (arte aportado por el autor) y migración de montañas ya generadas si conservan el marcador coop_respawn. Primera a cuarta muerte retornan junto a la estatua, quinta vuelve al inicio. Misma estatua activa no recarga. Ver docs/RESPAWN.md.
 
@@ -40,6 +40,8 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Validación y límites
 
+- Etapa 3 (bec08cb): captura del autor muestra acceso inválido en VA 0xB5176E, lectura de 0x130. Análisis estático de noita.exe aportado y SHA-256 coincidente: instrucción mov ecx,[eax+0x130] tras consulta de ControlsComponent habilitado (RTTI comprobado); al suspenderlo se obtiene NULL. Se conserva activo el componente y se bloquea la entrada mediante su campo enabled. No se modifica el ejecutable ni EXT-002. Corrección pendiente de prueba manual; no se garantiza ausencia de otras dependencias nativas.
+
 - Etapa 2 original (4c2a298): el autor informa que no se guardó su checkpoint en la Montaña Sagrada. La causa exacta no se confirmó; se elimina la dependencia de la detección por bioma. El reemplazo fue confirmado funcionalmente por el autor en 61a6323; las capturas muestran el contador de texto superpuesto a las varitas. Se sustituye por iconos y se desplaza de GUI (7,32) a (23,48). El autor confirma el funcionamiento del ajuste gráfico publicado en 015b240 («funciona, podemos continuar»). No se garantiza protección ante eliminación explícita por scripts ni montaje exacto del HUD en toda resolución.
 
 - Reaparición etapa 1: el autor confirma «funciona, podemos continuar» sobre el commit cfedf6c; confirmación funcional general, sin cobertura exhaustiva comunicada. Se conservan los límites de docs/RESPAWN.md.
@@ -49,7 +51,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- Etapa 3: el autor comprobará funcionamiento jugando; corregir únicamente según sus observaciones. No avanzar a interfaz de muerte (etapa 4) sin confirmación.
+- Etapa 3: el autor comprobará si la corrección permite entrar en estado espiritual y recuperar el cuerpo; corregir únicamente según sus observaciones. No avanzar a interfaz de muerte (etapa 4) sin confirmación.
 
 ## Referencias
 

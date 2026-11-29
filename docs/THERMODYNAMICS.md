@@ -1,6 +1,6 @@
 # EXT-003 — Termodinámica nativa
 
-Estado: etapas 1 y 2 completadas en el alcance de identificación y reconstrucción estática básica de cuadrícula; etapa 3 pendiente. Persisten requisitos de cobertura y sincronización antes de instalar hooks. EXT-003 es identificador provisional; todavía no hay implementación de termodinámica.
+Estado: etapas 1 y 2 completadas en el alcance de identificación y reconstrucción estática básica de cuadrícula; etapa 3 en curso (barreras de grupos y ABI parcialmente reconstruidas). Persisten requisitos de cobertura y sincronización antes de instalar hooks. EXT-003 es identificador provisional; todavía no hay implementación de termodinámica.
 
 ## Alcance y decisiones
 
@@ -148,3 +148,46 @@ El consumidor diferido de GridWorld es 0x71FDE0, llamado en 0x71A780 desde la ru
 Se considera completada la reconstrucción estática básica de las estructuras y operaciones de cuadrícula necesarias para iniciar la investigación de sincronización de etapa 3. No equivale a reconstrucción exhaustiva de todas las rutas ni a validación en juego. Se selecciona provisionalmente almacenamiento lateral nativo disperso, indexado por puntero y generación de vida, no por coordenada sola. No alterar tamaños/ABI ni el byte de combustión. Si no es posible instrumentar todas las asignaciones y destrucciones relevantes de manera fiable, reconsiderar la clave y la reconciliación al finalizar la simulación; no publicar temperaturas persistentes sin resolver ese problema.
 
 Siguiente paso: reconstruir llamadores de 0x71A6B0 y de la ruta que llama a 0x72ABF0; verificar la barrera efectiva de trabajos, propietarios, ABI real y ubicación segura para aplicar conversiones y mantener identidad, con guardas de versión/firmas. Examinar los caminos de guardado/descarga, reutilización y Box2D antes de habilitar almacenamiento para sus objetos. Ninguna dirección queda aprobada como hook hasta verificar estos requisitos. No se ejecutó Noita, no se modificó el ejecutable ni se añadió código funcional, pruebas o diagnóstico al mod.
+
+
+## Etapa 3 — Barreras de trabajo y ABI: reconocimiento parcial (2026-11-29)
+
+Análisis estático reproducido sobre noita.exe con SHA-256 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd. Se utilizó objdump -d -Mintel sobre los intervalos indicados, lectura directa de tablas virtuales de .rdata y resolución del directorio PE de importaciones. Se buscaron referencias E8 rel32 en .text y se confirmaron mediante desensamblado las llamadas mencionadas. Direcciones VA preferidas, no offsets de instalación aprobados.
+
+### ABI y orden de GridWorld
+
+La llamada directa localizada a 0x71A6B0 está en 0x6F1EED: 0x6F1EE5 carga XMM1 con float de [EBP-0x2C], 0x6F1EEA carga ECX desde [EDI+0x44]. El salto condicional 0x6F1EE3 omite la llamada cuando el byte global 0x1207E2E es distinto de cero. La entrada de 0x71A6B0 copia XMM1 (0x71A6DA) y guarda el float (0x71A6DD), conserva this en EDI (0x71A6E2), y termina con RET sin limpieza de argumentos (0x71A844). No modelarla como thiscall convencional con float en pila.
+
+Orden observado dentro de 0x71A6B0:
+
+- Si GridWorld+0x530 no es nulo, espera el trabajo de +0x4F8 si existe (0x71A6FC–0x71A70D), llama a otras rutinas de actualización y limpieza (0x71A741, 0x71A748, 0x71A74F, 0x71A75A).
+- Ejecuta 0x71A590 (0x71A769), opcionalmente 0x726340 (0x71A779), 0x71FDE0 (0x71A780) y 0x71D020 (0x71A787).
+- Puede ejecutar 0x71C600 (0x71A7B8), ejecuta 0x71CD10 (0x71A7BF), marca byte +0x191D8 del objeto GridWorld+0x530 mediante XCHG (0x71A7D2), crea un callable con vtable 0x1005CE0 y this capturado, lo programa mediante 0x84C1A0 (0x71A7F2), guarda el resultado en GridWorld+0x4F8 (0x71A801).
+- Finalmente llama 0x73D6A0 (0x71A825) y retorna. El llamador 0x6F1EED programa además otro callable mediante 0x84C1A0 (0x6F1F13). La vuelta de 0x71A6B0 no implica ausencia de trabajos concurrentes.
+
+### Sincronización demostrada de grupos de trabajos
+
+La rutina 0x45D040 recibe un objeto en ECX, conserva este en EBX, espera mientras [EBX+0x1C] > 0 (0x45D051–0x45D069) y retorna sin argumentos de pila. Las importaciones PE identifican 0xF074D0 como MSVCR120 ?_Id@_CurrentScheduler@details@Concurrency@@SAIXZ, 0xF07404 como MSVCR120 ?_Yield@_Context@details@Concurrency@@SAXXZ y 0xF071A8 como MSVCP120 _Thrd_yield. Por tanto es una espera activa con cesión de ejecución y no una llamada Win32 WaitForSingleObject.
+
+En la rama asíncrona de la rutina que contiene 0x728457, se distinguen al menos dos recorridos agrupados por paridad de coordenadas. En 0x728051 y 0x7282B5 llama a 0x84C240 con grupo y callable; las vtables 0x10271BC y 0xFF97DC tienen slot +0x08 en 0x9A4D90 y 0x9A4E70, respectivamente: ambos cargan el objeto capturado y saltan a 0x72A150 (actualización de región). Las variantes en 0x728083, 0x72814B, 0x7282E7 y 0x728391 llaman directamente a 0x72A150.
+
+El programador 0x84C240 incrementa atómicamente el contador del grupo en 0x84C281 (LOCK XADD a grupo+0x1C), enlaza el trabajo al grupo en 0x84C2A9 y programa el callback 0x84C430. Este ejecuta el callable mediante slot +0x08 en 0x84C446, decrementa atómicamente el contador del trabajo (0x84C44F) y, si llega a cero con grupo padre, pasa a 0x84C410. Esta última decrementa el contador +0x1C del grupo y propaga al padre si llega a cero (0x84C416–0x84C426). La variante síncrona de 0x84C240 ejecuta el callable directamente (0x84C269).
+
+Las esperas en 0x7280A2–0x7280C2 y 0x728301–0x728321 observan el contador del grupo y ceden mediante las mismas importaciones. Esto demuestra la finalización de los grupos de actualización programados por esos recorridos antes de pasar al siguiente grupo y, finalmente, al tramo 0x7283AD. La ruta alternativa ejecuta las actualizaciones directamente. No demuestra la inactividad de otros grupos o de todo el motor.
+
+Después de dichos recorridos, 0x728433 llama a 0x72A8F0 (dos argumentos de pila en ese callsite y ECX objeto); limpia flag del objeto en 0x72843C; luego 0x728457 llama a 0x72ABF0 para cada objeto. 0x72ABF0 conserva ECX en EBX, lee el mundo principal desde +0x458 y termina en RET 4 (0x72B032): consume un DWORD en pila. El llamador efectivamente hace PUSH ECX en 0x728453 antes de cargar ECX con el objeto en 0x728454. No asumir que el DWORD es un parámetro semántico de interés. 0x728461 es el punto posterior a la reproducción de esas colas (incluida salida sin objetos en 0x72844E); todavía siguen operaciones de consolidación y llamadas a 0x4AEA00 y 0x864590, entre otras, antes de RET 4 en 0x72875D.
+
+### Trabajo asíncrono adicional y candidatos de integración
+
+El callable de 0x71A7F2 tiene vtable 0x1005CE0 cuyo slot +0x08 apunta a 0x9A48D0. Este extrae el GridWorld capturado desde +0x04, obtiene GridWorld+0x530, activa byte +0x191D8 mediante XCHG, llama a 0x9C0D00 con ese objeto en ECX (0x9A48FF) y desactiva el byte al terminar (0x9A4911). La función 0x84C1A0 construye el registro de trabajo, inicia contador mediante XCHG en 0x84C1DE y programa 0x84C430. Hay un trabajo real entre el retorno de 0x71A6B0 y su espera en la actualización posterior; no se ha reconstruido todo su acceso a celdas.
+
+Ventanas candidatas, no autorizadas como hooks:
+
+1. 0x728461: tras esperas de los grupos de actualización y reproducción de las colas de los objetos de trabajo. Falta establecer el llamador exterior, su hilo propietario, las restantes consolidaciones y si otros trabajos acceden a las mismas regiones.
+2. 0x71A78C: tras las llamadas a 0x71FDE0 y 0x71D020, antes de nuevas operaciones y del lanzamiento asíncrono 0x71A7F2. Falta demostrar ausencia de acceso concurrente por los demás trabajos y conocer todas las rutas que pueden llegar a ese tramo.
+
+No usar automáticamente OnWorldPostUpdate como garantía de exclusión mutua. No ejecutar Lua desde los hilos nativos ni hacer una operación de conversión antes de identificar sus restricciones de propiedad y concurrencia. Se mantiene el diseño lateral por identidad y generación; todavía no se adopta una DLL, parche concreto ni contrato de inserción.
+
+### Estado y reanudación
+
+Etapa 3 en curso, con barreras de grupos y ABI parcialmente reconstruidas. Pendiente: reconstruir la función 0x9C0D00 y su relación con la cuadrícula, la función contenedora de 0x728457 y sus llamadores; estudiar 0x71D020, 0x71CD10 y las operaciones posteriores a 0x728461; contrastar las rutas de creación/destrucción de celdas en descarga/guardado y Box2D para decidir una primera integración segura. No se ha ejecutado el juego ni inspeccionado su proceso vivo. No se instaló hook ni modificó código funcional. Los requisitos de cobertura de ciclo de vida de etapa 2 permanecen vigentes.

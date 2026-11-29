@@ -586,3 +586,8 @@ Se vuelve a verificar SHA-256 del ejecutable aportado. RTTI confirma cuatro clas
 ### EXT-003 / etapa 2 — continuación y cierre de reconocimiento básico (2026-11-29)
 
 El análisis estático del mismo noita.exe confirma intercambio de punteros en las rutas de fuego, gas y líquido, sustitución con creación de objeto y cambio de material in situ en sólido y líquido. Se identifican productores/consumidores de operaciones diferidas y rutas distintas para cuerpos rígidos Box2D. Se elige provisionalmente almacenamiento lateral por puntero y generación. Se cierra la reconstrucción básica de cuadrícula para iniciar etapa 3, sin afirmar cobertura exhaustiva de guardado/descarga, cuerpos rígidos ni ciclo de vida. Antes de instalar hooks verificar barreras, ABI, cobertura de asignación/destrucción y versionado. Evidencia y direcciones en docs/THERMODYNAMICS.md. No se modificó código funcional ni se ejecutó el juego.
+
+
+### EXT-003 / etapa 3 — barreras y ABI (2026-11-29)
+
+Se verifica el mismo SHA-256 de noita.exe y se reconstruyen las esperas por contadores atómicos de los grupos de actualización, las rutas síncrona/asíncrona y la ABI de 0x71A6B0 y 0x72ABF0. Se identifica un trabajo asíncrono relanzado antes del retorno de GridWorld, cuyo callable alcanza 0x9C0D00. Los candidatos 0x728461 y 0x71A78C no se autorizan como hooks sin comprobar sus relaciones con otros trabajos, descarga/guardado y Box2D. Etapa 3 en curso; evidencia reproducible en docs/THERMODYNAMICS.md. Sin parches ni código funcional nuevo.

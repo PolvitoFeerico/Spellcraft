@@ -99,7 +99,7 @@ function M.new(provider,config)
     for i=1,count do
         local j=config.contacts[i]
         if type(j)~="table" or not coord(j.x) or not coord(j.y)
-            or (j.kind~="energy" and (not finite(j.seconds) or j.seconds<=0))
+            or (j.kind~="energy" and j.kind~="phase_retry" and (not finite(j.seconds) or j.seconds<=0))
             or not integer(j.interval_frames,1,2147483647) then
             return nil,"invalid contact"
         end
@@ -127,6 +127,13 @@ function M.new(provider,config)
             end
             job.kind="energy"
             job.a,job.heat_j=p,j.heat_j
+        elseif j.kind=="phase_retry" then
+            local p=profiles[j.material]
+            if not p or not phase_rules.manages(p.id) or not (cross_class or in_place_gas) then
+                return nil,"invalid phase retry contact or disabled conversion"
+            end
+            job.kind="phase_retry"
+            job.a=p
         elseif j.kind=="source" then
             local p=profiles[j.material]
             local w,h=dimensions(j)
@@ -248,6 +255,8 @@ function M.new(provider,config)
         local task={job=j,deadline=frame+j.timeout,phase="exchange"}
         if j.kind=="energy" then
             if provider.apply_energy(j.x,j.y,j.a.id,j.heat_j) then return task end
+        elseif j.kind=="phase_retry" then
+            if provider.retry_charged_phase(j.x,j.y,j.a.id) then return task end
         elseif j.kind=="phase_source" then
             if provider.exchange_phase_source(j.x,j.y,j.a.id,j.target,j.G,j.a.heat_capacity,j.seconds) then return task end
         elseif j.kind=="source" then
@@ -350,7 +359,7 @@ function M.new(provider,config)
             end
             local status,proposal=provider.poll()
             if status=="transition_required" and (in_place_gas or cross_class) and active.phase~="conversion"
-                and (j.kind=="energy" or j.kind=="phase_source") then
+                and (j.kind=="energy" or j.kind=="phase_source" or j.kind=="phase_retry") then
                 local prepared=phase_rules.prepare_conversion(proposal)
                 local destination=prepared and by_id[prepared.material]
                 local accepted

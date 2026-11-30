@@ -747,3 +747,7 @@ Preflight coteja clave 64 bits del cuerpo/celda, enlace inverso y duplicados de 
 ### EXT-003 / etapa 6 — V24, propiedad en mapa de listeners (2026-11-29)
 
 Se identifica mapa de ID de 64 bits a cuerpo (+0x18 del nodo) y se añade búsqueda acotada de propiedad al preflight con callback y único listener conocidos. La retirada por ID no coteja valor; el callback de fixture puede registrar punteros en vector temporal. No se demuestra recuperación postinserción, fusión sigue deshabilitada. Próximo avance independiente en líquido↔gas. Parche incremental ensamblado y cotejado, 13 detours, sin ejecución de Noita. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / etapa 6 — V25, reintento térmico sin aporte de energía (2026-11-29)
+
+Se añade propuesta explícita de fase líquido/gas completamente cargada con Q=0, reutilizando captura y commit existentes; contacto opcional phase_retry. Sin cambios de materia en consulta, ni ruta sólida habilitada. Por decisión del autor se aplazan fusión/solidificación y casos no bloqueantes hasta completar la etapa 8; continuar API propia y rendimiento/estabilidad/persistencia. Parche incremental ensamblado; 13 detours, sin validación Noita. Ver docs/THERMODYNAMICS.md.

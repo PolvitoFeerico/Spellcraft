@@ -1460,8 +1460,9 @@ phase_validate:
  mov eax,2
  jmp phase_restore
 phase_noop:
- # No energy supplied: no allocation, no transition, preserve existing progress.
- call phase_read
+ # Explicit op 7 may request a fully charged transition without new heat.
+ jmp phase_retry_zero
+phase_noop_resume:
  movsd xmm1,[edx+8]
  movsd [ebp+88],xmm1
  mov eax,2
@@ -4094,3 +4095,53 @@ sp_map_bad:
 sp_listener_no:
  jmp 0x4c4b
 .org 0x4f00
+phase_retry_zero:
+ # Only explicit zero-energy op 7; reservoir equilibrium remains a no-op.
+ cmp dword ptr [ebp+76],7
+ jne retry_noop
+ cmp edx,edi
+ jne retry_noop
+ cmp [edx],ebx
+ jne retry_noop
+ mov eax,[ebx+0x14]
+ test eax,eax
+ jz retry_noop
+ cmp dword ptr [eax+0x38],1
+ je retry_direction
+ cmp dword ptr [eax+0x38],2
+ jne retry_noop
+retry_direction:
+ mov ecx,[edx+4]
+ cmp ecx,1
+ je retry_rule
+ cmp ecx,-1
+ jne retry_noop
+ add esi,32
+retry_rule:
+ cmp dword ptr [esi],0
+ je retry_noop
+ mov eax,[edx+8]
+ cmp eax,[esi+8]
+ jne retry_noop
+ mov eax,[edx+12]
+ cmp eax,[esi+12]
+ jne retry_noop
+ mov eax,[edx+0x303000]
+ cmp eax,[esi+16]
+ jne retry_noop
+ mov eax,[edx+0x303004]
+ cmp eax,[esi+20]
+ jne retry_noop
+ and eax,0x7ff00000
+ cmp eax,0x7ff00000
+ je retry_noop
+ movsd xmm1,[esi+16]
+ pxor xmm0,xmm0
+ ucomisd xmm1,xmm0
+ jbe retry_noop
+ # Fully charged: metadata only, exact ticket, signed excess zero.
+ jmp phase_proposal
+retry_noop:
+ call phase_read
+ jmp phase_noop_resume
+.org 0x5000

@@ -21,6 +21,9 @@
 -- One outgoing rule per source/direction. Reverse thresholds may differ.
 -- Contact kind="energy": x,y,material,heat_j (signed J per application, nonzero),
 -- interval_frames, timeout_frames (optional); no seconds required. Conversion is opt-in.
+-- Contact kind="phase_retry": x,y,material,interval_frames,timeout_frames (optional).
+-- Requires an enabled conversion option; no heat_j or seconds needed. Retries a
+-- fully charged liquid/gas phase only; no new heat, no automatic region retries.
 -- Configured sources for phase-managed materials require width=height=1 and use a
 -- phase-aware reservoir step. Filtered pairs/batches may mix phase and ordinary
 -- materials using registered heat capacities; up to eight reductions of Q if a

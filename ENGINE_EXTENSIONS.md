@@ -743,3 +743,7 @@ Preflight añade comprobación de enlaces inversos body+0xB4; destructor físico
 ### EXT-003 / etapa 6 — V23, identidad lógica del cuerpo (2026-11-29)
 
 Preflight coteja clave 64 bits del cuerpo/celda, enlace inverso y duplicados de ID en lista física. La creación nativa permite ID suministrado, por lo que no se considera generación infalible. Listener 0x610EE0 elimina por clave sin cotejar puntero asociado; falta verificar mapa y acotar callbacks para recuperación dirigida. Parche incremental ensamblado y cotejado; 13 detours, sin fusión habilitada ni ejecución en Noita. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / etapa 6 — V24, propiedad en mapa de listeners (2026-11-29)
+
+Se identifica mapa de ID de 64 bits a cuerpo (+0x18 del nodo) y se añade búsqueda acotada de propiedad al preflight con callback y único listener conocidos. La retirada por ID no coteja valor; el callback de fixture puede registrar punteros en vector temporal. No se demuestra recuperación postinserción, fusión sigue deshabilitada. Próximo avance independiente en líquido↔gas. Parche incremental ensamblado y cotejado, 13 detours, sin ejecución de Noita. Ver docs/THERMODYNAMICS.md.

@@ -4017,9 +4017,80 @@ sp_id_next:
  jnz sp_id_bad
  pop ebx
  mov eax,[edx+0x11c]
- jmp 0x4bf0
+ .byte 0xe9
+ .long sp_listener_check - . - 4
 sp_id_bad:
  pop ebx
 sp_identity_no:
  jmp 0x4c4b
 .org 0x4e00
+sp_listener_check:
+ # Require the expected callback subobject and a single known listener.
+ mov eax,[esi+0x538]
+ test eax,eax
+ jz sp_listener_no
+ add eax,4
+ cmp eax,[edi+0x19254]
+ jne sp_listener_no
+ cmp dword ptr [eax],0x77889901
+ jne sp_listener_no
+ mov ecx,[eax+0x50018]
+ test ecx,ecx
+ jz sp_listener_no
+ mov eax,[eax+0x5001c]
+ sub eax,ecx
+ cmp eax,4
+ jne sp_listener_no
+ mov eax,[ecx]
+ test eax,eax
+ jz sp_listener_no
+ cmp eax,dword ptr [0x77889902]
+ jne sp_listener_no
+ cmp dword ptr [eax],0x77889903
+ jne sp_listener_no
+ # Listener map: header at +4, size +8. Read-only bounded lookup.
+ mov ecx,[eax+8]
+ test ecx,ecx
+ jz sp_listener_no
+ cmp ecx,64
+ jbe sp_map_count
+ mov ecx,64
+sp_map_count:
+ mov eax,[eax+4]
+ test eax,eax
+ jz sp_listener_no
+ cmp byte ptr [eax+0xd],1
+ jne sp_listener_no
+ mov eax,[eax+4]
+ push ebx
+sp_map_loop:
+ test eax,eax
+ jz sp_map_bad
+ cmp byte ptr [eax+0xd],0
+ jne sp_map_bad
+ mov ebx,[edx+0x114]
+ cmp ebx,[eax+0x14]
+ jb sp_map_left
+ ja sp_map_right
+ mov ebx,[edx+0x110]
+ cmp ebx,[eax+0x10]
+ jb sp_map_left
+ ja sp_map_right
+ cmp [eax+0x18],edx
+ jne sp_map_bad
+ pop ebx
+ mov eax,[edx+0x11c]
+ jmp 0x4bf0
+sp_map_left:
+ mov eax,[eax]
+ jmp sp_map_next
+sp_map_right:
+ mov eax,[eax+8]
+sp_map_next:
+ dec ecx
+ jnz sp_map_loop
+sp_map_bad:
+ pop ebx
+sp_listener_no:
+ jmp 0x4c4b
+.org 0x4f00

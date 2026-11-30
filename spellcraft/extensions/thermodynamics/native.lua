@@ -432,6 +432,8 @@ local function open(allow_install)
     local function collect(finish)
         local result=ffi.new("uint32_t[16]")
         local state=tonumber(poll(result,finish and 1 or 0))
+        -- Irreversible uncertainty takes priority over the payload layout.
+        if state==14 then return "converted_unconfirmed" end
         if state~=0 and result[2]==2 then
             if state==2 then
                 local left,right=ffi.new("double[1]"),ffi.new("double[1]")
@@ -453,7 +455,6 @@ local function open(allow_install)
             return "phase_charged",{from=tonumber(result[12]),to=tonumber(result[11]),
                 conversion_status=tonumber(result[7])}
         end
-        if state==14 then return "converted_unconfirmed" end
         if state==13 then
             return "cross_class_eligible",{from=tonumber(result[12]),to=tonumber(result[11]),
                 from_class=tonumber(result[9]),to_class=tonumber(result[10])}

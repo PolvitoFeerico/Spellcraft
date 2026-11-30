@@ -799,3 +799,7 @@ Se verifica body+0xB0 y fixture+0xC; se restringe preflight inicial a tipo de cu
 ### EXT-003 / revisión — núcleo de finalización de retirada estática
 
 La construcción 1x1 solicita cuerpo físico tipo 0 si solid_static_type>0 (material+0x1A4). solid_retirement.c distingue retirada confirmada de finalización dirigida tras 0x71C780, verifica cuerpo/ID/listener/destino térmico y limita llamada física 0x9BF200 a una única oportunidad dentro de la misma ventana. Compilación y enlace x86 verificados, sin instalación. Falta transacción y exclusividad; V27 intacto y fusión deshabilitada. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — contención de conversión incierta
+
+Estado 14 prioritario en proveedor; planificador suspende la sesión ante conversión incierta o timeout de conversión admitida, sin reprogramar ni resetear. Cola no enviada recibe session_suspended. Fusión y persistencia siguen deshabilitadas; V27 y 13 detours intactos. Ver docs/THERMODYNAMICS_API.md y docs/THERMODYNAMICS.md.

@@ -189,6 +189,7 @@ function M.new(provider,config)
     local scheduler={}
     local queue={}
     local running=false
+    local suspended=false
     local prefer_public=true
     local api={version=1}
     -- All native submissions remain owned by scheduler.update. A ticket
@@ -323,6 +324,8 @@ function M.new(provider,config)
         end
     end
     function scheduler.start()
+        -- An uncertain conversion cannot be resumed by restarting this controller.
+        if suspended then return nil,"thermal session suspended" end
         -- Call only immediately after provider.reset() for a new world.
         for _,name in ipairs(names) do
             local p=profiles[name]
@@ -430,11 +433,29 @@ function M.new(provider,config)
         j.ticket.status="pending"
         active={job=j,deadline=frame+j.timeout,phase="exchange"}
     end
-    local function finish(frame,status,a,b,c)
+    local function finish(frame,status,a,b,c,suspend)
         local j=active.job
+        suspend=suspend or status=="converted_unconfirmed"
         if j.ticket then resolve(j.ticket,status or "invalid",a,b,c)
-        else j.due=frame+j.interval end
+        elseif not suspend then j.due=frame+j.interval end
         active=nil
+        if suspend then
+            -- A destination may already belong to the world. Preserve its thermal
+            -- state; do not reset the provider or replay the recurring contact.
+            suspended=true
+            running=false
+            for _,queued in ipairs(queue) do resolve(queued.ticket,"session_suspended") end
+            queue={}
+        end
+    end
+    local function conversion_may_be_pending(task)
+        if task.phase=="conversion" then return true end
+        local j=task.job
+        -- Explicit pair conversion follows the world configuration, not the
+        -- per-request option. A region batch cannot replace a cell.
+        return (j.kind=="horizontal" or j.kind=="vertical")
+            and (in_place_gas or cross_class)
+            and (phase_rules.manages(j.a.id) or phase_rules.manages(j.b.id))
     end
     local function invalidate_requests()
         if active then
@@ -506,6 +527,11 @@ function M.new(provider,config)
             end
             if status=="pending" then
                 if frame<active.deadline then return end
+                if conversion_may_be_pending(active) then
+                    provider.cancel()
+                    finish(frame,"timeout_unconfirmed",nil,nil,nil,true)
+                    return
+                end
                 if j.ticket then
                     provider.cancel()
                     -- Completion may race cancellation. Do not claim rollback.

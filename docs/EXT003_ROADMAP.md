@@ -9,7 +9,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
 | 2. Seguridad y concurrencia | Evaluado; activación bloqueada (2A cerrado, 2B sin exclusión global, 2C decisión registrada) | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
 | 3. Integración y activación de fusión | Preparación privada 3A/3B completada; 3C bloqueada | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
-| 4. Solidificación | Pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
+| 4. Solidificación | Preparación privada 4.1; compilación pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
@@ -41,6 +41,12 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
   - [x] 3B.2. Reensamblado completo: run GitHub Actions 46457761501, de52a2a, 20480/20480 bytes idénticos, SHA-256 9171599b0299bf7a95b49800b08a1aace6baf8d4c5992d5f24c8b7acc96bec17. La construcción se trasladó a GitHub; la conectividad local no se reparó. Workflow puntual retirado.
   - [x] 3B.3. Dispatcher privado implementado y compilado: ticket local, wrapper cdecl con FXSAVE/FXRSTOR, gate externo atómico y cuarentena ante 14/entrega fallida. Run 46459124957. Contención del caller y exclusividad del mailbox quedan en 3C.
 - [ ] 3C. Resolver admisión R1/R2 y entrega/reentrada, enlazar e instalar únicamente cuando se acrediten; validación manual del autor. Revisión acotada: escritores de mailbox y consumidores de cancelación/reset delimitados, contrato de gate compartido propuesto (no implementado); R1/R2 permanecen sin exclusión acreditada. Avanzar preparación independiente del bloque 4, sin activar mutaciones.
+
+## Bloque 4 — solidificación estática 1x1
+
+- [ ] 4.1. Contrato de fábrica y verificación de publicación: análisis completado, helper privado thermal_solid_created_cell incorporado; falta acreditar compilación. No confundir retorno de cuerpo con publicación del slot.
+- [ ] 4.2. Preparación y recuperación de cuerpo parcial, conservación del líquido y transferencia térmica. No llamar a fábrica hasta acreditar exclusión y contrato de recuperación.
+- [ ] 4.3. Integración, entrega y validación manual; bloqueada por 2B/3C y contrato de creación.
 
 ## Pendientes y trazabilidad
 

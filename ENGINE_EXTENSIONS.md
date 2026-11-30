@@ -931,3 +931,7 @@ thermal_solid_dispatch(base,storage,world,gate) cdecl: wrapper alinea pila, FXSA
 ### EXT-003 / 3C — contrato de propiedad de solicitud
 
 Revisión estática de V27 y PE original recuperado con SHA-256 coincidente. Cancel/reset nativos 0x800/0x840 invalidan state/candidato sin gate; stop y retroceso de frame también pueden cancelar. Propuesto gate externo compartido por los providers, admisión bajo side lock, bloqueo de invalidación durante ejecución y cuarentena de proceso observada antes del mailbox. No implementado ni compilado. Lambdas alternativas 0x6CC2A0/0x6CC330 revisadas; R1/R2 no excluidos. Fusión no habilitada, V27 intacto. Próximo: preparación independiente de solidificación 1x1 sin mutación instalada. Ver docs/THERMODYNAMICS.md y docs/EXT003_ROADMAP.md.
+
+### EXT-003 / 4.1 — publicación de sólido 1x1
+
+0x71BDB0 retorna cuerpo aunque la ruta no escriba slot; notificación y vector de asociación se actualizan también en rechazo de slot. Flag de sustitución puede retirar líquido antes de comprobar inserción. thermal_solid_created_cell privado reutiliza source_ready y verifica slot fresco, pertenencia del cuerpo, asociación única y material; no muta ni acredita exclusión. Compilación pendiente en workflow puntual. V27 sin instalación ni cambios. Ver docs/THERMODYNAMICS.md.

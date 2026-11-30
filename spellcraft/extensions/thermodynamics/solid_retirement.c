@@ -702,3 +702,38 @@ __asm__(
     "ret\n"
     ".size thermal_solid_dispatch,.-thermal_solid_dispatch\n"
 );
+
+/* Private solidification postcondition (block 4.1). Read only, no engine
+ * calls, no thermal writes. The caller must already own the same exclusive
+ * world window across factory and verification and must pass the fresh body
+ * result from that one invocation. A nonzero result is a candidate for
+ * thermal transfer, not a committed conversion. Zero after any possible
+ * publication means uncertain, never automatic retry or reversible rejection.
+ * No retained pointers may be used after leaving this window. */
+u32 thermal_solid_created_cell(u32 base,u32 world,u32 physics,u32 body,
+                              u32 previous_liquid,i32 x,i32 y,u32 destination_id) {
+    retirement_ticket t={0};
+    u32 cell,association;
+    if (!base || !world || !physics || !body || (body&3) ||
+        !previous_liquid || (previous_liquid&3) ||
+        !destination_id || destination_id>65535 ||
+        !world_phase_ready(base,world) || word(world,0)!=base+0xc013bc ||
+        word(world,0x530)!=physics || !idle(world,physics) || word(world,0x5a0)) return 0;
+    t.world=world; t.physics=physics; t.old_body=body; t.x=x; t.y=y;
+    cell=current_cell(&t);
+    /* Only read the new identity from the current grid, never the former liquid. */
+    if (!cell || (cell&3) || cell==previous_liquid ||
+        word(cell,0)!=base+0xbf8a6c || word(cell,0x18)!=body ||
+        word(cell,0x48)!=(u32)x || word(cell,0x4c)!=(u32)y) return 0;
+    t.old_cell=cell; t.id_lo=word(cell,0x38); t.id_hi=word(cell,0x3c);
+    if (!(t.id_lo|t.id_hi) || (t.id_lo==0xffffffffu && t.id_hi==0xffffffffu) ||
+        !source_ready(base,&t,destination_id)) return 0;
+    /* source_ready established exact world/physics membership and ownership
+     * of this single cell. Only now read the body association directly. */
+    association=word(body,0x11c);
+    if (!association || word(association,0x18)!=1 ||
+        word(association,0x38)!=word(cell,0x14) ||
+        !world_phase_ready(base,world) || word(world,0x530)!=physics ||
+        !idle(world,physics) || word(world,0x5a0) || current_cell(&t)!=cell) return 0;
+    return cell;
+}

@@ -3934,5 +3934,34 @@ sp_body_preconditions:
  cmp dword ptr [eax+8],0
  jne 0x4c4b
  mov eax,[edx+0x11c]
+ .byte 0xe9
+ .long sp_list_links - . - 4
+.org 0x4cb0
+sp_list_links:
+ # Validate backlinks without dereferencing an unverified previous pointer.
+ push ebx
+ mov eax,[edi+0x1922c]
+ mov ecx,[edi+0x19234]
+ test ecx,ecx
+ jz sp_links_bad
+ cmp ecx,0x10000
+ ja sp_links_bad
+ xor ebx,ebx
+sp_links_loop:
+ test eax,eax
+ jz sp_links_bad
+ cmp [eax+0xb4],ebx
+ jne sp_links_bad
+ mov ebx,eax
+ mov eax,[eax+0xb8]
+ dec ecx
+ jnz sp_links_loop
+ test eax,eax
+ jnz sp_links_bad
+ pop ebx
+ mov eax,[edx+0x11c]
  jmp 0x4bf0
+sp_links_bad:
+ pop ebx
+ jmp 0x4c4b
 .org 0x4d00

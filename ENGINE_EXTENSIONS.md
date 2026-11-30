@@ -807,3 +807,7 @@ Estado 14 prioritario en proveedor; planificador suspende la sesión ante conver
 ### EXT-003 / revisión — entrega postinserción estática
 
 solid_retirement.c añade comprobación de entrada pendiente exacta por cuerpo/celda y coordinación de retirada tras publicación. Fuente completo compilado y enlazado x86, sin instalación; falta preparación/inserción y notificación exterior y exclusividad. V27 y fusión deshabilitada intactos. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — preparación privada y reserva térmica
+
+solid_retirement.c prepara líquido privado, calcula T desde propuesta revalidada antes y después de factoría, reserva sin publicar en grid y admite descarte previo a inserción. Modo interno 6 reservado, no despachado. Compilación y enlace x86 acreditados; .rodata requiere tratamiento de referencias absolutas. Fusión deshabilitada y V27 intacto. Ver docs/THERMODYNAMICS.md.

@@ -52,8 +52,8 @@ static int listener_key(u32 base,u32 world,u32 physics,const retirement_ticket *
     }
     return node==head?0:-1;
 }
-static int target_live(u32 base,const retirement_ticket *t) {
-    u32 w=t->world, table,chunk,grid,material,idx,materials;
+static u32 current_cell(const retirement_ticket *t) {
+    u32 w=t->world, table,chunk,grid,idx;
     if (t->x<(i32)word(w,0x520) || t->x>=(i32)word(w,0x528) ||
         t->y<(i32)word(w,0x524) || t->y>=(i32)word(w,0x52c)) return 0;
     table=word(w,0x508);
@@ -62,7 +62,11 @@ static int target_live(u32 base,const retirement_ticket *t) {
     chunk=word(table,idx*4);
     if (!chunk || !(grid=word(chunk,0))) return 0;
     idx=((u32)t->y&511u)*512u+((u32)t->x&511u);
-    if (word(grid,idx*4)!=t->liquid || word(t->liquid,0)!=base+0xc0bb90 ||
+    return word(grid,idx*4);
+}
+static int liquid_matches(u32 base,const retirement_ticket *t) {
+    u32 w=t->world,material,materials;
+    if (!t->liquid || word(t->liquid,0)!=base+0xc0bb90 ||
         word(t->liquid,0x3c) || word(t->liquid,0x18)!=(u32)t->x ||
         word(t->liquid,0x1c)!=(u32)t->y) return 0;
     material=word(t->liquid,0x14);
@@ -70,6 +74,9 @@ static int target_live(u32 base,const retirement_ticket *t) {
     return material && materials && t->material<word(materials,0x24) &&
         material==word(materials,0x18)+t->material*0x290u &&
         word(material,0x38)==1 && word(material,0x30)==t->material;
+}
+static int target_live(u32 base,const retirement_ticket *t) {
+    return t->liquid && current_cell(t)==t->liquid && liquid_matches(base,t);
 }
 static volatile u32 *bucket(volatile u32 *storage,u32 p) {
     return storage+1024+((((p>>2)*0x9e3779b1u)>>18)*32);
@@ -187,19 +194,9 @@ static int world_contains_once(const retirement_ticket *t) {
     return found==1;
 }
 
-/* Immediately after successful insertion and BEFORE world removal.
- * 1 exact pending handoff; 0 uncertain; -2 side lock occupied.
- * The caller still owns the exclusive world window. No game calls here.
- */
-int thermal_solid_pending_status(u32 base,volatile u32 *storage,const retirement_ticket *t,u32 source_id) {
-    u32 w,p,body,association,begin,end,material,materials,fixture;
-    int heat;
-    if (!ticket_valid(base,storage,t) || !source_id || source_id>65535 || source_id==t->material) return 0;
-    w=t->world; p=t->physics;
-    if (word(w,0)!=base+0xc013bc || word(w,0x530)!=p || !idle(w,p) ||
-        !target_live(base,t) || !pending_exact(t) || !world_contains_once(t) ||
-        !vector_absent(word(w,0x578),word(w,0x57c),0x48,0x48000,t->old_body) ||
-        physical_membership(t)!=1 || listener_key(base,w,p,t)!=1) return 0;
+/* Caller established current body membership and cell association lifetime. */
+static int source_attached(u32 base,const retirement_ticket *t,u32 source_id) {
+    u32 w=t->world,p=t->physics,body,association,begin,end,material,materials,fixture;
     body=t->old_body; /* Current member of both world and physics lists. */
     if (word(body,8) || word(body,0xb0)!=p || byte(body,0x119) ||
         word(body,0xc4) || word(body,0xc8) || word(body,0xc0)!=1) return 0;
@@ -210,7 +207,7 @@ int thermal_solid_pending_status(u32 base,volatile u32 *storage,const retirement
     begin=word(association,4); end=word(association,8);
     if (!begin || (begin&3) || end<=begin || end-begin!=4 ||
         word(association,0xc)<end || word(begin,0)!=t->old_cell) return 0;
-    /* The old cell is still owned by this association, not by the grid slot. */
+    /* Association owns the old cell; the caller separately checks the slot. */
     if (word(t->old_cell,0)!=base+0xbf8a6c || word(t->old_cell,0x18)!=body ||
         word(t->old_cell,0x38)!=t->id_lo || word(t->old_cell,0x3c)!=t->id_hi ||
         word(t->old_cell,0x48)!=(u32)t->x || word(t->old_cell,0x4c)!=(u32)t->y) return 0;
@@ -218,6 +215,23 @@ int thermal_solid_pending_status(u32 base,volatile u32 *storage,const retirement
     if (!material || !materials || source_id>=word(materials,0x24) ||
         material!=word(materials,0x18)+source_id*0x290u || word(material,0x30)!=source_id ||
         word(material,0x38)!=3 || word(material,0x204) || byte(material,0x1af)) return 0;
+    return 1;
+}
+
+/* Immediately after successful insertion and BEFORE world removal.
+ * 1 exact pending handoff; 0 uncertain; -2 side lock occupied.
+ * The caller still owns the exclusive world window. No game calls here.
+ */
+int thermal_solid_pending_status(u32 base,volatile u32 *storage,const retirement_ticket *t,u32 source_id) {
+    u32 w,p;
+    int heat;
+    if (!ticket_valid(base,storage,t) || !source_id || source_id>65535 || source_id==t->material) return 0;
+    w=t->world; p=t->physics;
+    if (word(w,0)!=base+0xc013bc || word(w,0x530)!=p || !idle(w,p) ||
+        !target_live(base,t) || !pending_exact(t) || !world_contains_once(t) ||
+        !vector_absent(word(w,0x578),word(w,0x57c),0x48,0x48000,t->old_body) ||
+        physical_membership(t)!=1 || listener_key(base,w,p,t)!=1) return 0;
+    if (!source_attached(base,t,source_id)) return 0;
     heat=thermal_live(storage,t,0);
     if (heat!=1) return heat;
     if (word(w,0x530)!=p || !idle(w,p) || !pending_exact(t) || !target_live(base,t)) return 0;
@@ -236,4 +250,187 @@ int thermal_solid_retire_published(u32 base,volatile u32 *storage,const retireme
     /* The world routine owns the old body and cancels its precise pending entry. */
     if (!((remove_world_body)(base+0x31c780))(t->world,t->old_body)) return 0;
     return thermal_solid_finish_retirement(base,storage,t)==1;
+}
+
+/* Private preparation: a future, dedicated mutation dispatcher must own the
+ * same world window across preparation, insertion (or discard), and retirement.
+ * The read-only preflight dispatcher must never call this function.
+ */
+typedef union { double value; u32 words[2]; } thermal_double;
+
+typedef struct {
+    u32 record, t_lo, t_hi, l_lo, l_hi, q_lo, q_hi, threshold_lo, threshold_hi;
+    u32 capacity_lo, capacity_hi, limit_lo, limit_hi, source_capacity_lo, source_capacity_hi;
+} fusion_snapshot;
+
+static int finite_double(thermal_double v) {
+    return (v.words[1]&0x7ff00000u)!=0x7ff00000u;
+}
+static thermal_double load_double(const volatile u32 *p) {
+    thermal_double v;
+    v.words[0]=p[0]; v.words[1]=p[1];
+    return v;
+}
+static int source_ready(u32 base,const retirement_ticket *t,u32 source_id) {
+    u32 w=t->world,p=t->physics;
+    return word(w,0)==base+0xc013bc && word(w,0x530)==p && idle(w,p) &&
+        !word(w,0x5a0) && current_cell(t)==t->old_cell &&
+        world_contains_once(t) && physical_membership(t)==1 && listener_key(base,w,p,t)==1 &&
+        vector_absent(word(w,0x578),word(w,0x57c),0x48,0x48000,t->old_body) &&
+        source_attached(base,t,source_id);
+}
+
+/* Called with the side lock held. Only the same live, positive latent solid
+ * proposal is accepted; a later dispatcher must distinguish its mutation
+ * request from the existing read-only eligibility request. Mode 6 is reserved
+ * here for that future private dispatcher; V27 never publishes mode 6.
+ */
+static int fusion_proposal(volatile u32 *s,const retirement_ticket *t,u32 source_id,
+                           fusion_snapshot *out,thermal_double *temperature) {
+    volatile u32 *r,*entry,*dest,*cap;
+    thermal_double threshold,limit,progress,excess,capacity,source_capacity,value;
+    u32 k,found=0;
+    if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 || s[0x468/4]!=t->world ||
+        s[20]!=(u32)t->x || s[21]!=(u32)t->y || s[36]!=3 || s[37]!=1 ||
+        s[38]!=t->old_cell || s[49]!=t->material || s[50]!=source_id ||
+        s[51]!=source_id || s[58]!=1 || s[0x444/4]!=1) return 0;
+    entry=bucket(s,t->old_cell);
+    r=0;
+    for(k=0;k<8;++k,entry+=4) if(entry[0]==t->old_cell) {r=entry;++found;}
+    if (found!=1 || (u32)r!=s[0x440/4] || r[1]!=1 || r[2]!=s[0x448/4] ||
+        r[3]!=s[0x44c/4] || r[0x303000/4]!=s[0x450/4] || r[0x303004/4]!=s[0x454/4]) return 0;
+    entry=s+0x504000/4+source_id*16;
+    if (entry[0]!=t->material || entry[2]!=r[2] || entry[3]!=r[3] ||
+        entry[2]!=s[22] || entry[3]!=s[23]) return 0;
+    threshold=load_double(entry+2); limit=load_double(entry+4);
+    source_capacity=load_double(entry+6); progress=load_double(r+0x303000/4);
+    excess=load_double(s+56); cap=s+0x904000/4+t->material*2; capacity=load_double(cap);
+    if (!finite_double(threshold) || threshold.value< -273.15 || !finite_double(limit) ||
+        !finite_double(progress) || progress.value<=0 || progress.value>limit.value ||
+        !finite_double(excess) || excess.value<0 || !finite_double(capacity) || capacity.value<=0 ||
+        !finite_double(source_capacity) || source_capacity.value<=0) return 0;
+    cap=s+0x904000/4+source_id*2;
+    if (cap[0]!=source_capacity.words[0] || cap[1]!=source_capacity.words[1]) return 0;
+    dest=s+0x504000/4+t->material*16;
+    if ((dest[0] && (dest[6]!=capacity.words[0] || dest[7]!=capacity.words[1])) ||
+        (dest[8] && (dest[14]!=capacity.words[0] || dest[15]!=capacity.words[1]))) return 0;
+    value.value=threshold.value+excess.value/capacity.value;
+    if (!finite_double(value) || value.value< -273.15) return 0;
+    if (dest[0]) {
+        thermal_double next=load_double(dest+2);
+        if (!finite_double(next) || value.value>next.value) return 0;
+    }
+    out->record=(u32)r; out->t_lo=r[2]; out->t_hi=r[3];
+    out->l_lo=progress.words[0]; out->l_hi=progress.words[1];
+    out->q_lo=excess.words[0]; out->q_hi=excess.words[1];
+    out->threshold_lo=threshold.words[0]; out->threshold_hi=threshold.words[1];
+    out->capacity_lo=capacity.words[0]; out->capacity_hi=capacity.words[1];
+    out->limit_lo=limit.words[0]; out->limit_hi=limit.words[1];
+    out->source_capacity_lo=source_capacity.words[0]; out->source_capacity_hi=source_capacity.words[1];
+    *temperature=value;
+    return 1;
+}
+static int same_snapshot(const fusion_snapshot *a,const fusion_snapshot *b) {
+    return a->record==b->record && a->t_lo==b->t_lo && a->t_hi==b->t_hi &&
+        a->l_lo==b->l_lo && a->l_hi==b->l_hi && a->q_lo==b->q_lo && a->q_hi==b->q_hi &&
+        a->threshold_lo==b->threshold_lo && a->threshold_hi==b->threshold_hi &&
+        a->capacity_lo==b->capacity_lo && a->capacity_hi==b->capacity_hi &&
+        a->limit_lo==b->limit_lo && a->limit_hi==b->limit_hi &&
+        a->source_capacity_lo==b->source_capacity_lo && a->source_capacity_hi==b->source_capacity_hi;
+}
+static int try_lock(volatile u32 *s) {
+    u32 expected=0;
+    return __atomic_compare_exchange_n(s+16,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED);
+}
+static void unlock(volatile u32 *s) { __atomic_store_n(s+16,0,__ATOMIC_RELEASE); }
+static int record_absent(volatile u32 *s,u32 object) {
+    volatile u32 *entry;
+    u32 k;
+    int absent;
+    if (!try_lock(s)) return 0;
+    absent=s[17]!=0;
+    entry=bucket(s,object);
+    for(k=0;k<8;++k,entry+=4) if(entry[0]==object) absent=0;
+    unlock(s);
+    return absent;
+}
+
+/* Only for a freshly returned, still private factory object. Caller has not
+ * called insertion. Native destruction invalidates any reserved thermal entry.
+ */
+static void discard_private(u32 object) {
+    typedef void (__attribute__((thiscall)) *cleanup)(u32);
+    typedef void (__attribute__((thiscall)) *destroy)(u32,u32);
+    ((cleanup)word(word(object,0),0x9c))(object);
+    ((destroy)word(word(object,0),0))(object,1);
+}
+
+/* 1 prepared (caller owns liquid and reservation); 0 rejected without insertion;
+ * -2 lock busy before creation; 14 ownership/cleanup uncertain, do not replay.
+ * No insertion or old-body retirement is performed here. On 1 the caller must
+ * immediately transfer ownership to insertion or discard while still private.
+ * Assumes same exclusive owner window and correct FP environment as cross_apply.
+ */
+int thermal_solid_prepare_liquid(u32 base,volatile u32 *storage,retirement_ticket *t,u32 source_id) {
+    typedef u32 (__attribute__((thiscall)) *factory)(u32,i32,i32,u32,u32);
+    fusion_snapshot before,after;
+    thermal_double temp,again;
+    u32 materials,material,object,k;
+    volatile u32 *entry,*free_entry=0;
+    int result=0;
+    if (!base || !storage || !t || !t->world || !t->physics || !t->old_body || !t->old_cell || t->liquid ||
+        !(t->id_lo|t->id_hi) || (t->id_lo==0xffffffffu && t->id_hi==0xffffffffu) ||
+        !source_id || source_id>65535 || !t->material || t->material>65535 || source_id==t->material) return 0;
+    if (!source_ready(base,t,source_id)) return 0;
+    materials=word(t->world,0x53c);
+    if (!materials || t->material>=word(materials,0x24) || !word(materials,0x18)) return 0;
+    material=word(materials,0x18)+t->material*0x290u;
+    if (word(material,0x30)!=t->material || word(material,0x38)!=1 || byte(material,0x8c)) return 0;
+    if (!try_lock(storage)) return -2;
+    k=fusion_proposal(storage,t,source_id,&before,&temp);
+    unlock(storage);
+    if (!k) return 0;
+    object=((factory)(base+0x3048c0))(t->world,t->x,t->y,material,0);
+    if (!object) return 0;
+    /* Never destroy a returned identity if its private ownership is ambiguous. */
+    if (object==t->old_cell || current_cell(t)==object) return 14;
+    t->liquid=object;
+    if (!source_ready(base,t,source_id) || !liquid_matches(base,t) || word(object,0x14)!=material) {
+        result=14; goto reject;
+    }
+    if (!try_lock(storage)) { result=14; goto reject; }
+    if (!fusion_proposal(storage,t,source_id,&after,&again) || !same_snapshot(&before,&after) ||
+        temp.words[0]!=again.words[0] || temp.words[1]!=again.words[1]) { result=14; goto reject_locked; }
+    entry=bucket(storage,object);
+    for(k=0;k<8;++k,entry+=4) {
+        if(entry[0]==object) goto uncertain_locked;
+        if(!entry[0] && !free_entry) free_entry=entry;
+    }
+    if(!free_entry) goto reject_locked;
+    t->t_lo=temp.words[0]; t->t_hi=temp.words[1];
+    free_entry[2]=t->t_lo; free_entry[3]=t->t_hi;
+    free_entry[0x303000/4]=0; free_entry[0x303004/4]=0;
+    free_entry[1]=0; free_entry[0]=object;
+    unlock(storage);
+    return 1;
+uncertain_locked:
+    unlock(storage);
+    return 14;
+reject_locked:
+    unlock(storage);
+reject:
+    if (current_cell(t)!=t->old_cell || !liquid_matches(base,t)) return 14;
+    discard_private(object); t->liquid=0;
+    return record_absent(storage,object)?result:14;
+}
+
+/* Explicit pre-insertion discard only; never use after calling insertion. */
+int thermal_solid_discard_prepared(u32 base,volatile u32 *storage,retirement_ticket *t) {
+    u32 object;
+    if (!ticket_valid(base,storage,t) || current_cell(t)!=t->old_cell ||
+        !liquid_matches(base,t) || thermal_live(storage,t,0)!=1) return 0;
+    object=t->liquid;
+    discard_private(object);
+    t->liquid=0;
+    return record_absent(storage,object);
 }

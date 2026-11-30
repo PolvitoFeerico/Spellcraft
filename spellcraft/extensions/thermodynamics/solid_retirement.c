@@ -567,3 +567,44 @@ int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u3
     if (!retired) return 14;
     return thermal_solid_retirement_status(base,storage,t)==1?12:14;
 }
+
+/* Terminal delivery for the future private, explicit mode-6 dispatcher.
+ * The dispatcher must own the SAME mailbox request from admission through
+ * delivery (no concurrent poll/cancel/reset/submit or recursive dispatcher).
+ * This is not a world lease or request generation check. Never dereference
+ * world/cell pointers here: lifecycle invalidation may have cleared +152.
+ * 1 delivered, 0 mismatch/invalid, -2 side lock busy. A delivery failure
+ * after execution is uncertain; the caller must contain it, never replay.
+ * V27 has no caller for this entry and never publishes mode 6.
+ */
+int thermal_solid_publish_result(volatile u32 *s,const retirement_ticket *t,u32 source_id,int status) {
+    thermal_double temp;
+    if (!s || !t || !t->world || !t->old_cell || !source_id || source_id>65535 ||
+        !t->material || t->material>65535 || source_id==t->material ||
+        (status!=5 && status!=12 && status!=14)) return 0;
+    if (status==12) {
+        temp.words[0]=t->t_lo; temp.words[1]=t->t_hi;
+        if (!t->liquid || t->liquid==t->old_cell || !valid_celsius(temp)) return 0;
+    }
+    if (!try_lock(s)) return -2;
+    if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 || s[0x468/4]!=t->world ||
+        s[20]!=(u32)t->x || s[21]!=(u32)t->y || s[24]!=1 || s[25]!=1 || s[26]!=1 ||
+        s[30]!=0 || s[36]!=3 || s[37]!=1 || s[49]!=t->material ||
+        s[50]!=source_id || s[51]!=source_id || s[58]!=1 ||
+        (s[38] && s[38]!=t->old_cell) || (status==5 && s[38]!=t->old_cell) ||
+        (status==12 && s[38])) {
+        unlock(s);
+        return 0;
+    }
+    if (status==12) {
+        s[22]=t->t_lo; s[23]=t->t_hi;
+        s[56]=0; s[57]=0; s[58]=0;
+        ++s[27];
+    } else if (status==5) {
+        ++s[29];
+    }
+    s[38]=0; s[0x458/4]=0; s[0x468/4]=0; s[26]=0;
+    s[18]=(u32)status; /* Publish terminal state last, under the side lock. */
+    unlock(s);
+    return 1;
+}

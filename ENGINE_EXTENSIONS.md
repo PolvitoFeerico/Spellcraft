@@ -803,3 +803,7 @@ La construcción 1x1 solicita cuerpo físico tipo 0 si solid_static_type>0 (mate
 ### EXT-003 / revisión — contención de conversión incierta
 
 Estado 14 prioritario en proveedor; planificador suspende la sesión ante conversión incierta o timeout de conversión admitida, sin reprogramar ni resetear. Cola no enviada recibe session_suspended. Fusión y persistencia siguen deshabilitadas; V27 y 13 detours intactos. Ver docs/THERMODYNAMICS_API.md y docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — entrega postinserción estática
+
+solid_retirement.c añade comprobación de entrada pendiente exacta por cuerpo/celda y coordinación de retirada tras publicación. Fuente completo compilado y enlazado x86, sin instalación; falta preparación/inserción y notificación exterior y exclusividad. V27 y fusión deshabilitada intactos. Ver docs/THERMODYNAMICS.md.

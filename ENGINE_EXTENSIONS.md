@@ -815,3 +815,7 @@ solid_retirement.c prepara líquido privado, calcula T desde propuesta revalidad
 ### EXT-003 / revisión — coordinador síncrono de fusión estática
 
 thermal_solid_execute une preparación, inserción, retirada, notificación y resultado terminal 5/12/14; compilación y enlace x86 verificados, .text 7116 bytes sin referencias absolutas a .rodata. Sin instalación ni dispatcher; falta exclusividad y publicación del resultado, V27 intacto. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — construcción reproducible y sincronización
+
+Identificado orden del llamador de física y WorldLightAndFogUpdateJob, con espera antes del retorno. Exclusividad de píxeles/streaming pendiente. tools/build_solid_retirement.py reproduce .text de 7116 bytes y manifiesto de construcción sin instalar código. V27 y configuración sin cambios. Ver docs/THERMODYNAMICS.md.

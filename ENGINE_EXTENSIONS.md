@@ -939,3 +939,7 @@ Revisión estática de V27 y PE original recuperado con SHA-256 coincidente. Can
 ### EXT-003 / 2B — reapertura prioritaria R1/R2
 
 Autor suspende 4.2 y bloques posteriores hasta resolver R1/R2. Registro Lua 0x7EBC39/0x7EBC9B identifica PhysicsComponentSetTransform/PhysicsBodyIDSetTransform, flags no exclusivos antes de 0x4AD3F0 y 0x9BCC40. Integración 0x73D6A0 tiene dos llamadas 0x71A825/0x7421A6; 0x740250 programa DeleteCellsJob y 0x7401E0 limpia handle antes de destructores. dispatch_core incorpora guarda de admisión -2 sin consumir mailbox ante globales de mapa/handle/cola no vacíos. Mitigación parcial R2, no exclusión. Run 46471962763, .text 10572 bytes, dos builds idénticos, V27 20480 bytes idénticos. Workflow retirado, no instalado. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / 2B — admisión atómica común privada
+
+Cotejadas cinco llamadas adicionales a 0x7EE340 y uso directo/por registro de IAT lua_pcall (33 FF15 y una carga EDI); 0x7401E0 tiene tres llamadores y el destructor CLiquidCell publica contador antes del puntero. thermal_solid_domain_enter/leave/domain_dispatch implementan contador de productores y exclusión atómica en DWORD externo, separado de mailbox. No hay productores conectados ni cobertura R1/R2 acreditada. Compilación pendiente, V27 no modificado. Ver docs/THERMODYNAMICS.md.

@@ -748,3 +748,67 @@ u32 thermal_solid_created_cell(u32 base,u32 world,u32 physics,u32 body,
         !idle(world,physics) || word(world,0x5a0) || current_cell(&t)!=cell) return 0;
     return cell;
 }
+
+/* Private common admission domain. No caller or native producer is installed.
+ * One aligned process-lifetime DWORD, initially zero, distinct from the
+ * thermal mailbox gate and resettable storage. Only these operations may
+ * write it. Low 31 bits count admitted external producer scopes (including
+ * outstanding child work); high bit alone denotes exclusive fusion.
+ * A producer must acquire BEFORE capturing native references and retain
+ * admission until its last child completes. A busy result never authorizes
+ * dropping vanilla work; callers need a separately verified safe admission
+ * boundary. Internal synchronous callees of the exclusive owner are NOT
+ * external producer entries. This primitive does not prove hook coverage.
+ */
+int thermal_solid_domain_enter(volatile u32 *domain) {
+    u32 seen,k;
+    if (!domain || ((u32)domain&3)) return -1;
+    for (k=0;k<16;++k) {
+        seen=__atomic_load_n(domain,__ATOMIC_ACQUIRE);
+        if (seen&0x80000000u) return seen==0x80000000u?0:-1;
+        if (seen==0x7fffffffu) return -1;
+        if (__atomic_compare_exchange_n(domain,&seen,seen+1,0,
+                __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return 1;
+    }
+    return 0;
+}
+
+/* Call exactly once for each successful enter, after native work completes.
+ * No bounded retry here: an admitted producer cannot abandon its release.
+ * This is a count, not a per-thread token; caller proves balanced ownership.
+ */
+int thermal_solid_domain_leave(volatile u32 *domain) {
+    u32 seen;
+    if (!domain || ((u32)domain&3)) return -1;
+    for (;;) {
+        seen=__atomic_load_n(domain,__ATOMIC_ACQUIRE);
+        if (!seen || (seen&0x80000000u)) return -1;
+        if (__atomic_compare_exchange_n(domain,&seen,seen-1,0,
+                __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return 1;
+    }
+}
+
+/* Future installation must use this entry rather than the unguarded private
+ * dispatcher. Coverage of R1/R2, native ownership and mailbox lifetime
+ * remain external prerequisites. Acquire exclusive admission before any
+ * world reads. Busy does not consume the request. Release on every normal
+ * return, including mailbox quarantine, to avoid disabling vanilla work.
+ * Caller supplies live disjoint domain/gate/storage and an audited ABI.
+ */
+int thermal_solid_domain_dispatch(u32 base,volatile u32 *storage,u32 world,
+        volatile u32 *gate,volatile u32 *domain) {
+    u32 expected=0;
+    int status;
+    if (!base || !world || !storage || !gate || !domain ||
+        ((u32)storage&3) || ((u32)gate&3) || ((u32)domain&3) ||
+        domain==gate || domain==storage || gate==storage) return 0;
+    if (!__atomic_compare_exchange_n(domain,&expected,0x80000000u,0,
+            __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return -2;
+    status=thermal_solid_dispatch(base,storage,world,gate);
+    expected=0x80000000u;
+    /* Failure means a broken admission contract; never overwrite a count
+     * or retry the conversion. The caller must suspend on status 14. */
+    if (!__atomic_compare_exchange_n(domain,&expected,0,0,
+            __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return 14;
+    return status;
+}

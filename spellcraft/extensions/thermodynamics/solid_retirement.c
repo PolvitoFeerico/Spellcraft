@@ -266,6 +266,11 @@ typedef struct {
 static int finite_double(thermal_double v) {
     return (v.words[1]&0x7ff00000u)!=0x7ff00000u;
 }
+/* IEEE-754 little-endian finite Celsius, without an absolute .rodata load. */
+static int valid_celsius(thermal_double v) {
+    return finite_double(v) && (v.words[1]<0xc0711266u ||
+        (v.words[1]==0xc0711266u && v.words[0]<=0x66666666u));
+}
 static thermal_double load_double(const volatile u32 *p) {
     thermal_double v;
     v.words[0]=p[0]; v.words[1]=p[1];
@@ -305,7 +310,7 @@ static int fusion_proposal(volatile u32 *s,const retirement_ticket *t,u32 source
     threshold=load_double(entry+2); limit=load_double(entry+4);
     source_capacity=load_double(entry+6); progress=load_double(r+0x303000/4);
     excess=load_double(s+56); cap=s+0x904000/4+t->material*2; capacity=load_double(cap);
-    if (!finite_double(threshold) || threshold.value< -273.15 || !finite_double(limit) ||
+    if (!valid_celsius(threshold) || !finite_double(limit) ||
         !finite_double(progress) || progress.value<=0 || progress.value>limit.value ||
         !finite_double(excess) || excess.value<0 || !finite_double(capacity) || capacity.value<=0 ||
         !finite_double(source_capacity) || source_capacity.value<=0) return 0;
@@ -315,7 +320,7 @@ static int fusion_proposal(volatile u32 *s,const retirement_ticket *t,u32 source
     if ((dest[0] && (dest[6]!=capacity.words[0] || dest[7]!=capacity.words[1])) ||
         (dest[8] && (dest[14]!=capacity.words[0] || dest[15]!=capacity.words[1]))) return 0;
     value.value=threshold.value+excess.value/capacity.value;
-    if (!finite_double(value) || value.value< -273.15) return 0;
+    if (!valid_celsius(value)) return 0;
     if (dest[0]) {
         thermal_double next=load_double(dest+2);
         if (!finite_double(next) || value.value>next.value) return 0;
@@ -433,4 +438,69 @@ int thermal_solid_discard_prepared(u32 base,volatile u32 *storage,retirement_tic
     discard_private(object);
     t->liquid=0;
     return record_absent(storage,object);
+}
+
+/* One synchronous owner transaction. This entry is NOT installed in V27.
+ * The caller supplies a fresh ticket, owns the world exclusively across every
+ * native call, and controls the floating-point environment. No ticket survives
+ * this invocation. Returns native terminal status 5, 12 or 14. No mailbox
+ * publication, retries or repair across frames. A failure before insertion may
+ * be classified as 5 only if the original state and private cleanup agree.
+ */
+int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u32 source_id) {
+    typedef u8 (__attribute__((thiscall)) *insert_cell)(u32,i32,i32,u32,u32);
+    typedef void (__attribute__((thiscall)) *notify_cell)(u32,i32,i32,u32);
+    fusion_snapshot before,after;
+    thermal_double temp,again;
+    u32 object,w;
+    int prepared,valid,retired;
+    if (!base || !storage || !t || !(w=t->world) || !t->physics || t->liquid ||
+        !source_id || source_id>65535 || !t->material || t->material>65535 ||
+        source_id==t->material || !t->old_body || !t->old_cell ||
+        !(t->id_lo|t->id_hi) || (t->id_lo==0xffffffffu && t->id_hi==0xffffffffu)) return 5;
+    if (!source_ready(base,t,source_id) || !word(w,0x5d0) ||
+        !word(word(w,0x5d0),0x40) || !try_lock(storage)) return 5;
+    valid=fusion_proposal(storage,t,source_id,&before,&temp);
+    unlock(storage);
+    if (!valid) return 5;
+    prepared=thermal_solid_prepare_liquid(base,storage,t,source_id);
+    if (prepared!=1) {
+        if (prepared==14 || t->liquid || !source_ready(base,t,source_id) || !try_lock(storage)) return 14;
+        valid=fusion_proposal(storage,t,source_id,&after,&again) && same_snapshot(&before,&after);
+        unlock(storage);
+        return valid?5:14;
+    }
+    object=t->liquid;
+    /* Last reversible check. Do not attempt cleanup if source ownership or
+     * destination lifetime became uncertain. No engine calls under side lock. */
+    if (!source_ready(base,t,source_id) || !liquid_matches(base,t)) return 14;
+    if (!try_lock(storage)) return 14;
+    valid=fusion_proposal(storage,t,source_id,&after,&again) && same_snapshot(&before,&after) &&
+        temp.words[0]==t->t_lo && temp.words[1]==t->t_hi &&
+        again.words[0]==t->t_lo && again.words[1]==t->t_hi;
+    unlock(storage);
+    if (!valid || thermal_live(storage,t,0)!=1 || !word(w,0x5d0) ||
+        !word(word(w,0x5d0),0x40)) {
+        /* Reservation may be lost, so use the private-discard contract only. */
+        (void)thermal_solid_discard_prepared(base,storage,t);
+        return 14;
+    }
+    /* Ownership transfers here even when insertion returns false. Never call
+     * discard_private or dereference the returned object on that failure path. */
+    if (!((insert_cell)(base+0x31b080))(w,t->x,t->y,object,0)) {
+        t->liquid=0;
+        if (!source_ready(base,t,source_id) || !record_absent(storage,object) || !try_lock(storage)) return 14;
+        valid=fusion_proposal(storage,t,source_id,&after,&again) && same_snapshot(&before,&after);
+        unlock(storage);
+        return valid?5:14;
+    }
+    retired=thermal_solid_retire_published(base,storage,t,source_id);
+    /* Match ordinary creation notification only if the destination still
+     * belongs to this world. A successful notification is not a rollback. */
+    if (word(w,0)!=base+0xc013bc || word(w,0x530)!=t->physics ||
+        !idle(w,t->physics) || !target_live(base,t) || !word(w,0x5d0) ||
+        !word(word(w,0x5d0),0x40)) return 14;
+    ((notify_cell)(base+0x318bb0))(w,t->x,t->y,1);
+    if (!retired) return 14;
+    return thermal_solid_retirement_status(base,storage,t)==1?12:14;
 }

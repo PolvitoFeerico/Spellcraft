@@ -811,3 +811,7 @@ solid_retirement.c añade comprobación de entrada pendiente exacta por cuerpo/c
 ### EXT-003 / revisión — preparación privada y reserva térmica
 
 solid_retirement.c prepara líquido privado, calcula T desde propuesta revalidada antes y después de factoría, reserva sin publicar en grid y admite descarte previo a inserción. Modo interno 6 reservado, no despachado. Compilación y enlace x86 acreditados; .rodata requiere tratamiento de referencias absolutas. Fusión deshabilitada y V27 intacto. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — coordinador síncrono de fusión estática
+
+thermal_solid_execute une preparación, inserción, retirada, notificación y resultado terminal 5/12/14; compilación y enlace x86 verificados, .text 7116 bytes sin referencias absolutas a .rodata. Sin instalación ni dispatcher; falta exclusividad y publicación del resultado, V27 intacto. Ver docs/THERMODYNAMICS.md.

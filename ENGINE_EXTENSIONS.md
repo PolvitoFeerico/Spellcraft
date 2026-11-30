@@ -783,3 +783,7 @@ capture.c copia registros V25 de líquido/gas bajo try-lock, sin retener puntero
 ### EXT-003 / etapa 8.2 — restauración y cierre de alcance
 
 restore.c reserva una imagen de registros antes de publicar overrides y energía; decode_native resuelve IDs. Compilación x86 verificada con relocación local .rodata.cst8 pendiente de enlace, sin instalación. Se identifica inserción posterior a marca de carga. Etapa 8 recorrida con persistencia incompleta y deshabilitada; revisión posterior a ocho etapas activa. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 / revisión posterior a etapa 8 — validación general y control de integridad V25 (2026-11-30)
+
+Autor confirma compatibilidad general de 061b3f3, incluidas reacciones vanilla. Se cotejan los 84 marcadores, las 13 firmas del PE y el parche aislado V25; se añade FNV-1a de todo el bloque al instalador. Bloque nativo sin cambios; no se acredita instalación efectiva ni operaciones desactivadas. Cotejo completo de fuente pendiente. Ver docs/THERMODYNAMICS.md.

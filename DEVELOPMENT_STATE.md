@@ -1,10 +1,10 @@
 # Estado de desarrollo — SpellCraft
 
-Actualizado: 2026-11-29. Rama única: main.
+Actualizado: 2026-11-30. Rama única: main.
 
 ## Tarea activa
 
-EXT-003: recorrido de las ocho etapas cerrado con alcance parcial. Etapas 1/2 completadas; V1/V9/V14 compatibles según autor (sin mediciones térmicas); 3/4/5 base acotada; 6 V25 conversiones líquido↔gas y gas→gas experimentales, sólidos aplazados; 7 API local y puente Globals limitado a callbacks serializados; 8.1 presupuesto fijo 9,535 MiB, escaneo remoto optimizado y aislamiento de sesiones. 8.2 persistencia incompleta/deshabilitada: rutas de E/S y consumidor de marca identificados, codec SCTHERM1, captura y restauración x86 compiladas pero no enlazadas/instaladas. Falta contrato global de ownership y guardado/carga. Sin medición de FPS; V15 en adelante pendientes de validación Noita. V25 y trece detours intactos; configuración vacía y conversiones opt-in. Revisión posterior a etapa 8 activa. Ver docs/THERMODYNAMICS_STABILITY.md. Cerrar Noita antes de actualizar.
+EXT-003: recorrido de las ocho etapas cerrado con alcance parcial. Etapas 1/2 completadas; V1/V9/V14 compatibles según autor (sin mediciones térmicas); 3/4/5 base acotada; 6 V25 conversiones líquido↔gas y gas→gas experimentales, sólidos aplazados; 7 API local y puente Globals limitado a callbacks serializados; 8.1 presupuesto fijo 9,535 MiB, escaneo remoto optimizado y aislamiento de sesiones. 8.2 persistencia incompleta/deshabilitada: rutas de E/S y consumidor de marca identificados, codec SCTHERM1, captura y restauración x86 compiladas pero no enlazadas/instaladas. Falta contrato global de ownership y guardado/carga. El 2026-11-30 el autor confirma compatibilidad general de 061b3f3, incluidas interacciones vanilla, partida, hechizos, ventajas, estrés lava, reaparición y guardado/carga normal; no acredita instalación efectiva de hooks ni rutas experimentales desactivadas. Sin medición de FPS. Auditoría inicial: 84/84 marcadores y 13/13 firmas de detour coinciden, FNV V25 1d940974 y parche de reintento reensamblado idéntico. Instalador añade comprobación de integridad completa; fuente combinado pendiente de reensamblaje. V25 y trece detours intactos; configuración vacía y conversiones opt-in. Revisión posterior a etapa 8 activa. Ver docs/THERMODYNAMICS_STABILITY.md. Cerrar Noita antes de actualizar.
 
 Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Los siete PNG requeridos están publicados y sus hashes Git coinciden con los del ZIP; la distribución de esta mecánica es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
@@ -59,13 +59,13 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- EXT-003: revisión posterior a las ocho etapas. Priorizar auditoría de fuente/bloque V25 e instalador y corregir inconsistencias que afecten ejecución antes de habilitar nuevas mutaciones. Retomar fusión/solidificación desde preflight V20–V24 y pendientes registrados, sin repetir investigaciones. Persistencia nativa permanece deshabilitada hasta resolver integración. Las cuatro etapas de reaparición siguen cerradas.
+- EXT-003: revisión posterior a las ocho etapas. Continuar cotejo independiente del fuente completo V25 con bloque publicado (auditoría de marcadores, firmas e incremento V25 completada); corregir discrepancias antes de habilitar nuevas mutaciones. Retomar fusión/solidificación desde preflight V20–V24 y pendientes registrados, sin repetir investigaciones. Persistencia nativa permanece deshabilitada hasta resolver integración. Las cuatro etapas de reaparición siguen cerradas.
 
 ## Pendientes de revisión posterior a la etapa 8
 
 - Fusión/solidificación y cuerpos rígidos: reutilizar preflight V20–V24; resolver recuperación tras inserción, callbacks/fixtures, identidad, mapeo térmico de supervivientes recreados y creación/rollback de sólidos. No habilitar rutas incompletas.
 - Conversiones regionales, reintento automático de pares/lotes cargados, continuación de excedente y exactitud numérica, casos límite de concurrencia y cruces de chunks que no impidan las etapas 7/8. Registrar fallos específicos nuevos aquí o en el documento técnico. Persistencia y estabilidad básicas sí pertenecen a la etapa 8; no aplazarlas por defecto.
-- Validación manual de V15 en adelante, correcciones no bloqueantes y auditoría completa de fuente/bloque; verificar lo imprescindible antes de cada nueva mutación. No declarar resuelto lo aplazado.
+- Compatibilidad general V25 validada por el autor sobre 061b3f3; quedan por validar rutas experimentales activadas, instalación efectiva del proveedor, el nuevo control de integridad y cotejo completo de fuente/bloque; verificar lo imprescindible antes de cada nueva mutación. No declarar resuelto lo aplazado.
 - Persistencia: reutilizar SCTHERM1, capture.c y restore.c; completar vida/transferencia de imagen asíncrona, exclusividad global, compatibilidad/compresión, integración nativa y validación de guardado/carga. No modificar partidas hasta resolver el contrato.
 
 ## Referencias

@@ -32,7 +32,16 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x5000 then return nil end
+    if type(body)~="string" or #body~=CODE_SIZE then return nil end
+    -- Check the complete unrelocated V25 payload, not only its markers.
+    -- Split FNV multiplication to keep every intermediate exact in Lua doubles.
+    local bxor=require("bit").bxor
+    local hash=2166136261
+    for i=1,#body do
+        hash=bxor(hash,body:byte(i))%U32
+        hash=(hash*403+(hash%256)*16777216)%U32
+    end
+    if hash~=0x1d940974 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end

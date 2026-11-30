@@ -937,3 +937,7 @@ Identificados el callable de franjas 0x7406B0, el serializador bidireccional de 
 ## Etapa 8.2 — Checkpoint 2: enlace con el flujo serializado (2026-11-29)
 
 La ruta 0x56CCC0/0x921F10 no propaga confirmación inequívoca de escritura; sidecar separado no ofrece sincronización suficiente. Se identifica alternativa de apéndice opcional dentro del mismo payload antes de compresión (0x921F71), lectura tras el prefijo original (0x921B20) y marca de publicación descriptor+0xC8 posterior a reconstrucción (0x73B35A). Compatibilidad, ownership y formato todavía pendientes; no se habilita persistencia ni modifica código. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+## Etapa 8.2 — Checkpoint 3: codec y staging térmico (2026-11-29)
+
+Se incorpora persistence.lua con formato SCTHERM1 little endian, manifiesto físico exacto, CRC-32, registros de 24 bytes y captura limitada a 32768 entradas por imagen. No se vincula a guardado ni carga; requiere transferencia desde ownership nativo acreditado, no Lua en workers. Se preserva V25. Ver docs/THERMODYNAMICS_STABILITY.md.

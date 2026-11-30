@@ -771,3 +771,7 @@ Análisis estático del PE de referencia identifica 0x7406B0 (franjas de captura
 ### EXT-003 / etapa 8.2 — checkpoint 2, sincronización en un flujo (2026-11-29)
 
 Escritor nativo no propaga éxito inequívoco; se descarta sidecar independiente sin contrato de generación. Candidatos 0x921F71/0x921B20 para apéndice del mismo payload y marca descriptor+0xC8 publicada tras reconstrucción. Se documentan string, cursor, límites, E/S y vida asíncrona. Sin modificación de guardado, código o hooks; ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 / etapa 8.2 — checkpoint 3, codec SCTHERM1 (2026-11-29)
+
+Formato y staging Lua acotados implementados, validación íntegra de apéndice sin mutar mundo. Manifiesto exacto por nombre, CRC-32, clase y estado latente. Sin hooks nuevos ni guardado funcional; falta transferencia y ownership de imagen, compatibilidad con compresión. Ver docs/THERMODYNAMICS_STABILITY.md.

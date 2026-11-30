@@ -145,3 +145,43 @@ objdump -d -M intel --start-address=0x73b33a --stop-address=0x73b361 noita.exe
 objdump -d -M intel --start-address=0x73af60 --stop-address=0x73b037 noita.exe
 ```
 Escaneo rel32 según checkpoint anterior para 0x73E950, 0x921AB0 y 0x921F10; respectivamente 0x73B343, 0x73EB0C y 0x74063B/0x740A36, contrastados en desensamblado. Próximo avance: verificar consumidores de descriptor+0xC8 y vida útil del objeto imagen, definir almacenamiento de captura acotado y el formato propio; implementar únicamente los componentes con contrato verificado, manteniendo la persistencia opt-in y deshabilitada hasta integración segura. Sin cambios funcionales, 13 hooks, V25 intacto, sin validación en Noita. No se requieren recursos nuevos.
+
+
+## 8.2 — Checkpoint 3: codec binario y preparación de capturas (2026-11-29)
+
+Avance funcional independiente de los hooks de E/S: `spellcraft/extensions/thermodynamics/persistence.lua`. No se carga desde init.lua, no se habilita guardado térmico todavía. No hay nueva dependencia externa: LuaJIT ffi/bit y phase.lua existentes. Se ejecutó sha256sum sobre /mnt/data/files/noita.exe (808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd), y se reconfirmaron los tramos 0x921F71, 0x921B20, 0x73B343–0x73B35A y 0x73EC7B–0x73ECCF por objdump. 0x73ECCD es el primer punto común tras los setters, pero también se alcanza con ESI nulo (0x73EC80); no es garantía de celda válida. 0x73AF60 consulta descriptor+0x30, recorre el bloque y publica mapa auxiliar en descriptor+0x7C (0x73B02D), si existe el objeto auxiliar. La publicación +0xC8 posterior no demuestra aún exclusividad respecto de otros consumidores. No se introduce ningún hook, offset de escritura o llamada al juego nuevos.
+
+### Formato SCTHERM1
+
+El codec trabaja sobre dos strings distintos: prefijo original descomprimido y apéndice propio; la futura integración nativa debe preservar su pertenencia a la misma imagen. Todos los enteros se codifican little endian, coordenadas i32 en complemento a dos; doubles IEEE-754 de 8 bytes en plataforma little endian. El formato no usa IDs de material de Noita ni punteros. CRC-32/ISO-HDLC (polinomio reflejado 0xEDB88320, inicial/final XOR 0xFFFFFFFF) para detectar corrupción accidental; no es autenticación ni identifica por sí solo dos generaciones idénticas.
+
+| Offset | Bytes | Campo |
+|---|---:|---|
+| 0 | 8 | ASCII SCTHERM1, versión 1 |
+| 8 | 4 | Longitud del prefijo original |
+| 12 | 4 | CRC-32 del prefijo |
+| 16 | 4 | Coordenada X del chunk (misma convención en captura/carga) |
+| 20 | 4 | Coordenada Y del chunk |
+| 24 | 4 | Longitud del manifiesto |
+| 28 | 4 | Número de registros |
+| 32 | variable | Manifiesto de perfiles y reglas |
+| 32 + manifiesto | 24 por celda | Registros térmicos |
+| final - 4 | 4 | CRC-32 de todo el apéndice anterior al checksum |
+
+Manifiesto canónico: u16 número de perfiles, orden lexicográfico de nombres, cada nombre precedido por longitud u8 (1..128 bytes, sin NUL), temperatura por defecto, conductividad y capacidad calorífica (tres f64), dos reglas en orden calentamiento/enfriamiento. Cada regla es u8 presente (0/1), y si presente u16 ordinal de destino más umbral y calor latente f64. Los ordinales empiezan en 1 y no corresponden a IDs nativos. Se valida configuration.lua con las restricciones de perfiles del planificador y phase.compile para coherencia de reglas; no se registran en el juego. La comparación de bytes del manifiesto completo es exacta, por lo que un cambio de perfil o regla, incluso no utilizado en el chunk, descarta conservadoramente el apéndice. Las opciones de conversión y contactos no forman parte de los datos físicos persistidos.
+
+Cada registro: índice local u32 (0..262143, fila*512+columna); ordinal u16; clase u8 (1 líquido, 2 gas); dirección u8 (0 sensible, 1 calentamiento, 2 enfriamiento); temperatura f64; energía latente f64 no negativa. Si dirección es 0, energía debe ser cero. Para dirección activa se exige regla vigente, temperatura exactamente en umbral y 0 < progreso <= calor latente. Los números deben ser finitos y temperatura >= -273,15. No se aceptan sólidos, fuego, materiales sin perfil ni posiciones duplicadas. La clase declarada debe contrastarse posteriormente con la celda real y su vtable/material; el codec no tiene acceso al grid.
+
+**Presupuestos iniciales deliberadamente conservadores:** prefijo máximo 8 MiB, manifiesto máximo 64 KiB, 32768 registros (768 KiB de registros), apéndice máximo 851 972 bytes (32 + 65536 + 32768*24 + 4). Estas cifras limitan esta capa, no certifican compatibilidad con la compresión nativa. Se adopta un subconjunto de la capacidad teórica nativa para no acumular datos sin límite. Si se alcanza capacidad, se descarta la captura completa; no se publica un subconjunto silencioso. Los objetos Lua/strings temporales añaden memoria sobre el tamaño binario. CRC-32 en Lua es lineal y no se ejecuta por frame.
+
+### Procedimiento y ciclo de vida
+
+1. Desde el estado Lua propietario, crear codec con persistence.new(config) usando los perfiles del mundo. La instancia mantiene copia de propiedades físicas y manifiesto, no punteros.
+2. Abrir codec.begin_capture(cx,cy): solo una captura activa por instancia. capture.add({index,material,class,temperature,latent_j,direction}) recibe datos ya normalizados por una futura ruta de captura nativa. Conserva registros binarios y unicidad de índices; un error de datos o capacidad cierra y descarta toda la captura. capture.discard() libera el staging sin escritura.
+3. Cuando el propietario disponga del prefijo original de la *misma* imagen, capture.seal(prefix) cierra y devuelve apéndice; si no hay registros devuelve string vacío (sin modificación del formato original). El codec no conserva staging después de sellar. No llamar a Lua desde jobs nativos; el método futuro de transferencia tiene que entregar una copia con ownership resuelto.
+4. Tras identificar el fin exacto del prefijo en carga, codec.decode(cx,cy,prefix,appendix) valida longitudes y límites antes de acceder a registros, CRC de prefijo y apéndice, manifiesto y todas las entradas. Devuelve lista de datos o nil,motivo, nunca escribe celdas. Apéndice vacío devuelve lista vacía. Cualquier apéndice desconocido o inválido se rechaza. No interpretar bytes sobrantes del archivo nativo como estado térmico.
+5. La integración futura debe validar identidades nuevas, coordenada, material, clase y regla, reservar slots y publicar temperatura/dirección/energía conjuntamente; no reejecutar solicitudes ni añadir calor. No utilizar set_temperature+apply_energy como sustituto de restauración exacta.
+
+**Límite del avance:** staging y codec implementados en Lua sin integración a las rutas de guardado/carga. No se ha capturado ningún píxel real ni escrito datos en una partida. El paso pendiente de captura nativa debe ocurrir antes de destrucción de los originales y conservar vida de imagen hasta E/S; no se puede acceder a punteros antiguos en 0x921F71. La alternativa de Lua sobre worker nativo se descarta. Falta comprobar exclusividad de publicación, manejo de imagen asíncrona y límites de compresión; si no resulta posible integrarlo con seguridad, registrar persistencia incompleta sin detener indefinidamente el recorrido. No se reabre fusión de sólidos.
+
+Reproducción de evidencia: sha256sum /mnt/data/files/noita.exe; objdump -d -M intel --start-address=0x921f10 --stop-address=0x921fb0, 0x921ab0–0x921b75, 0x73b280–0x73b3b0, 0x73af60–0x73b090 y 0x73e950–0x73ed42 sobre el mismo archivo. Revisión del codec por lectura, estructura, límites, propiedad y comparación con phase.lua/configuration.lua; sin ejecutar Lua/Noita ni introducir pruebas, sondas o diagnósticos. No se modifica el PE ni el bloque V25. Reversión: retirar persistence.lua y actualizar documentos, con Noita cerrado. Siguiente paso: determinar mecanismo acotado de transferencia nativa de captura y asociación con imagen temporal, y decidir integración segura o cierre de alcance pendiente tras etapa 8.

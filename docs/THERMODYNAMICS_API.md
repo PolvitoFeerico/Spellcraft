@@ -45,7 +45,7 @@ Cola FIFO de hasta 64 solicitudes en espera más un único trabajo activo; se al
 
 ## Integración y reutilización
 
-1. Mantener configuration.lua con perfiles y reglas declarados; V28 activa cross_class_conversion, pero por defecto no inventa perfiles ni fuentes. Sin ellos no se producen cambios visibles de material.
+1. Mantener configuration.lua con perfiles y reglas declarados; V28 activa cross_class_conversion y configura perfiles experimentales ice_glass→water y rock_box2d→lava; automatic.reservoirs/melting aplica fuente de fase unilateral tras detectar y releer material caliente vecino. No es una pareja conservativa ni instantánea. La limitación 1x1 estático sigue vigente.
 2. Obtener API con api.lua en estado propietario; comprobar disponibilidad.
 3. Encolar operación, conservar ticket y consultar su estado en actualizaciones posteriores.
 4. Tratar converted_unconfirmed, phase_charged y timeout_unconfirmed de forma explícita; nunca reenviar energía automáticamente.

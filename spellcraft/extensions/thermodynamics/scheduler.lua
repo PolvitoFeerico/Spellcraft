@@ -182,6 +182,30 @@ function M.new(provider,config)
         automatic={radius=radius,area=auto.area,distance=auto.distance,seconds=auto.seconds,
             interval=auto.interval_frames,timeout=timeout}
     end
+    -- Optional sampled hot-material reservoirs. This is a bounded one-sided
+    -- exchange, not the conservative two-cell conduction transaction.
+    local reservoirs,melting={},{};
+    if auto and auto.reservoirs~=nil then
+        if not automatic or type(auto.reservoirs)~="table" or not cross_class then
+            return nil,"invalid automatic fusion reservoirs"
+        end
+        for name in pairs(auto.reservoirs) do
+            local p=profiles[name]
+            if not p or auto.reservoirs[name]~=true or p.conductivity<=0 then
+                return nil,"invalid hot reservoir"
+            end
+            reservoirs[p.id]=p
+        end
+        if type(auto.melting)~="table" then return nil,"invalid automatic fusion materials" end
+        for name in pairs(auto.melting) do
+            local p=profiles[name]
+            if not p or auto.melting[name]~=true or not phase_rules.manages(p.id) or p.conductivity<=0 then
+                return nil,"invalid automatic fusion target"
+            end
+            melting[p.id]=p
+        end
+        automatic.reservoirs=true
+    end
     local fixed_jobs=jobs
     local automatic_jobs={}
     local anchor_x,anchor_y,last_refresh
@@ -303,7 +327,8 @@ function M.new(provider,config)
                                 distance=automatic.distance,seconds=automatic.seconds,
                                 interval=automatic.interval,timeout=automatic.timeout,due=frame,
                                 horizontal=(w-1)*h,edges=(w-1)*h+w*(h-1),edge=0,auto_key=key,
-                                skip_top=iy%TILES_PER_CHUNK~=0,skip_left=ix%TILES_PER_CHUNK~=0}
+                                skip_top=iy%TILES_PER_CHUNK~=0,skip_left=ix%TILES_PER_CHUNK~=0,
+                                hot_contacts=automatic.reservoirs}
                         end
                         next_auto[key]=j
                         next_jobs[#next_jobs+1]=j
@@ -312,7 +337,8 @@ function M.new(provider,config)
             end
         end
         -- Cancel only our request for a tile that left the active neighborhood.
-        if active and active.job.auto_key and not next_auto[active.job.auto_key] then
+        if active and active.job.auto_key and not next_auto[active.job.auto_key]
+            and active.phase~="conversion" then
             provider.cancel()
             active=nil
         end
@@ -369,6 +395,47 @@ function M.new(provider,config)
                 return
             end
             local entries={}
+            -- Hot reservoir contacts use a separate native material read before
+            -- applying heat. Advance the edge cursor before submission, so an
+            -- unsupported multicell solid cannot monopolize a whole window.
+            if j.hot_contacts then
+                local count=math.min(SAMPLE_EDGES,j.edges-j.edge,j.sample_edges)
+                for _=1,count do
+                    local edge=j.edge
+                    j.edge=j.edge+1
+                    j.sample_edges=j.sample_edges-1
+                    local x,y,axis,ai,bi
+                    if edge<j.horizontal then
+                        x=edge%(j.w-1); y=math.floor(edge/(j.w-1)); axis=0
+                        ai=y*j.w+x; bi=ai+1
+                    else
+                        edge=edge-j.horizontal
+                        x=edge%j.w; y=math.floor(edge/j.w); axis=1
+                        ai=y*j.w+x; bi=ai+j.w
+                    end
+                    local id_a,id_b=tonumber(j.samples[ai]),tonumber(j.samples[bi])
+                    local ax,ay=j.x+x,j.y+y
+                    local bx,by=ax+(axis==0 and 1 or 0),ay+(axis==1 and 1 or 0)
+                    local target,hot,tx,ty,hx,hy
+                    if melting[id_a] and reservoirs[id_b] then
+                        target,hot,tx,ty,hx,hy=melting[id_a],reservoirs[id_b],ax,ay,bx,by
+                    elseif melting[id_b] and reservoirs[id_a] then
+                        target,hot,tx,ty,hx,hy=melting[id_b],reservoirs[id_a],bx,by,ax,ay
+                    end
+                    local owned=not (axis==0 and j.skip_top and y==0)
+                        and not (axis==1 and j.skip_left and x==0)
+                    local along=axis==0 and ax or ay
+                    if owned and target and along%512~=511 and provider.get(hx,hy) then
+                        task.phase="hot_check"
+                        task.target=target
+                        task.hot=hot
+                        task.tx,task.ty=tx,ty
+                        return task
+                    end
+                end
+                if j.edge>=j.edges then j.edge=0; j.samples=nil end
+                return
+            end
             -- Inspect a bounded run of edges; one native batch per turn.
             local count=math.min(REGION_BATCH,j.edges-j.edge,j.sample_edges)
             for _=1,count do
@@ -488,7 +555,9 @@ function M.new(provider,config)
                 if status=="complete" or status=="partial" then
                     j.samples=ids
                     j.sample_until=frame+SAMPLE_FRAMES
-                    j.sample_edges=SAMPLE_EDGES
+                    -- A hot window inspects up to one full sampled region;
+                    -- each subsequent turn still examines at most 256 edges.
+                    j.sample_edges=j.hot_contacts and j.edges or SAMPLE_EDGES
                 end
                 finish(frame)
                 return
@@ -506,9 +575,31 @@ function M.new(provider,config)
                 return
             end
             local status,proposal,material,details=provider.poll()
+            if active.phase=="hot_check" then
+                if status=="pending" and frame<active.deadline then return end
+                if status=="pending" then provider.cancel(); finish(frame); return end
+                -- The reservoir is re-read by material ID, and the native
+                -- phase source independently filters the target at its visit.
+                -- The two visits are not an atomic pair: heat is from an
+                -- observed reservoir, with no debit to its thermal record.
+                if status=="ok" and material==active.hot.id
+                    and temperature(proposal) and proposal>active.target.temperature then
+                    local G=physics.interface_conductance(active.hot.conductivity,
+                        active.target.conductivity,j.area,j.distance)
+                    if G and G>0 and provider.exchange_phase_source(active.tx,active.ty,
+                            active.target.id,proposal,G,active.target.heat_capacity,j.seconds) then
+                        active.phase="hot_exchange"
+                        active.deadline=frame+j.timeout
+                        return
+                    end
+                end
+                finish(frame)
+                return
+            end
             if status=="transition_required" and (not j.ticket or j.convert)
                 and (in_place_gas or cross_class) and active.phase~="conversion"
-                and (j.kind=="energy" or j.kind=="phase_source" or j.kind=="phase_retry") then
+                and (j.kind=="energy" or j.kind=="phase_source" or j.kind=="phase_retry"
+                    or active.phase=="hot_exchange") then
                 local prepared=phase_rules.prepare_conversion(proposal)
                 local destination=prepared and by_id[prepared.material]
                 local accepted

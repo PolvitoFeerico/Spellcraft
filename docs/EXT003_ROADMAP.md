@@ -7,8 +7,8 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | Bloque | Estado actual | Criterio de salida |
 |---|---|---|
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
-| 2. Seguridad y concurrencia | V28 integrado, validación manual pendiente; alcance experimental | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
-| 3. Integración y activación de fusión | V28 activo por regla explícita; validación manual pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
+| 2. Seguridad y concurrencia | V28 integrado; compatibilidad general aceptada por autor | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
+| 3. Integración y activación de fusión | Perfiles y contacto automático activos; fusión efectiva pendiente de prueba | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
 | 4. Solidificación | Pausado por decisión del autor; 4.1 privado completado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
@@ -17,6 +17,8 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 ## Entrega funcional V28 — 2026-11-30
 
 Decisión del autor: cerrar la integración en una única entrega funcional, no acumular más helpers privados. V28 conecta dominio común a productores nativos comprobados, protege `lua_pcall` del PE y excluye nuevas publicaciones en tres entradas del scheduler; bajo exclusión comprueba 16384 slots nativos, difiere si alguno está activo. Modo 6 conectado al recorrido de propuesta y despacho de mundo. Configuración habilita conversiones cross-class con perfiles explícitos. Instalador verifica las 53 firmas/punteros, mantiene V27 como plantilla base y añade payload compilado, página de control y cuatro overlays. No equivale a prueba manual ni a exclusión de cualquier código arbitrario/FFI fuera del dominio; no afirmar R1/R2 universalmente resueltos. Validación del autor: arranque en frío, juego normal y transición 1x1 con regla y aporte de calor. 4.2 y siguientes permanecen pausados hasta resultado. Las siguientes secciones conservan la trazabilidad de la investigación anterior; los estados privados de 3B y bloqueos históricos no describen la instalación V28 actual.
+
+**Validación V28 (2026-11-30):** el autor comunica que todo funciona según lo esperado en 85c937b. Se acepta compatibilidad general, no instalación efectiva ni mutación confirmada. Se añade integración jugable de calentamiento por reservorios fire/lava para ice_glass→water y rock_box2d→lava, mediante descubrimiento local y fuente de fase nativa. Parámetros provisionales, cuerpos únicamente 1x1 estáticos aceptados por el coordinador. Pendiente observación real de conversión; no avanzar 4.2 por ahora.
 
 ## Bloque 2 — alcance finito
 

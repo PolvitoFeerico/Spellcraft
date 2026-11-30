@@ -39,4 +39,30 @@
 -- Explicit pairs may complete one positive latent heat transition before a deferred
 -- zero-excess replacement; regional batches still do not replace instances.
 -- Both options may be enabled together. The world-update phase processes one request.
-return {materials={},contacts={},automatic={enabled=false},phase_transitions={},in_place_gas_conversion=false,cross_class_conversion=true}
+-- First ordinary gameplay integration: two vanilla physical solids and
+-- hot-material reservoirs. Experimental normalized per-cell capacities/latent
+-- energies; Noita does not define a real mass/size per pixel. No test content.
+-- Automatic reservoir mode scans local 64x64 windows, rechecks the hot
+-- material, and applies a one-sided phase-aware source to the neighbor.
+return {
+    materials={
+        ice_glass={temperature=-10,conductivity=2.2,heat_capacity=0.0021},
+        water={temperature=20,conductivity=0.6,heat_capacity=0.00418},
+        rock_box2d={temperature=20,conductivity=2.5,heat_capacity=0.001},
+        lava={temperature=1400,conductivity=1.5,heat_capacity=0.0012},
+        fire={temperature=850,conductivity=0.12,heat_capacity=0.001},
+    },
+    contacts={},
+    automatic={
+        enabled=true,radius_tiles=1,area=0.000001,distance=0.001,
+        seconds=1,interval_frames=1,timeout_frames=180,
+        reservoirs={lava=true,fire=true},
+        melting={ice_glass=true,rock_box2d=true},
+    },
+    phase_transitions={
+        {from="ice_glass",to="water",direction="heating",threshold=0,latent_heat=0.334},
+        {from="rock_box2d",to="lava",direction="heating",threshold=1100,latent_heat=0.4},
+    },
+    in_place_gas_conversion=false,
+    cross_class_conversion=true,
+}

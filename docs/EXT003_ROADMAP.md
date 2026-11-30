@@ -36,7 +36,7 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 2C termina como evaluación con bloqueo, no como cierre seguro. Se pasa a la preparación independiente de bloque 3 sin activar nada. El futuro dispatcher debe adquirir/poseer la solicitud exclusiva, impedir reentrada propia, formar ticket local y preservar FP, ejecutar una sola vez y publicar resultado terminal. Si la entrega no puede realizarse, debe impedir otra ejecución y suspender la sesión sin reintentar energía ni reparar estructuras inciertas. El timeout existente contiene únicamente la solicitud original todavía pendiente; no acredita protección contra reutilización de mailbox. Antes de integración resolver este último contrato (latch de contención o propiedad de solicitud demostrada). No instalar hasta resolver R1/R2.
 
 - [x] 3A. Primera pieza privada: thermal_solid_publish_result, estados 5/12/14 y entrega bajo side lock, compilada. Sin caller.
-- [ ] 3B. Cotejar native.S completo y plantilla de native.lua; después preparar dispatcher privado no enlazado y conservar ABI/FP.
+- [ ] 3B. Plantilla V27 y firmas cotejadas: 20480 bytes, FNV 791dd700, 84/84 marcadores, 13/13 detours. Herramienta tools/verify_native_block.py disponible; reensamblado completo pendiente de transferencia íntegra de los tres archivos (DNS directo no funciona). Después preparar dispatcher privado no enlazado y conservar ABI/FP.
 - [ ] 3C. Resolver admisión R1/R2 y entrega/reentrada, enlazar e instalar únicamente cuando se acrediten; validación manual del autor.
 
 ## Pendientes y trazabilidad

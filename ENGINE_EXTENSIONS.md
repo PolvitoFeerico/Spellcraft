@@ -787,3 +787,7 @@ restore.c reserva una imagen de registros antes de publicar overrides y energía
 ### EXT-003 / revisión posterior a etapa 8 — validación general y control de integridad V25 (2026-11-30)
 
 Autor confirma compatibilidad general de 061b3f3, incluidas reacciones vanilla. Se cotejan los 84 marcadores, las 13 firmas del PE y el parche aislado V25; se añade FNV-1a de todo el bloque al instalador. Bloque nativo sin cambios; no se acredita instalación efectiva ni operaciones desactivadas. Cotejo completo de fuente pendiente. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — V26, guarda de job previo en preflight sólido
+
+Reensamblaje independiente 0x4800–0x4F00 (seis segmentos coincidentes), guarda world+0x4F8 añadida antes de comprobar física. No se habilitan sólidos ni nuevos detours. FNV 2b502278, resto del fuente combinado pendiente de transferencia local. Ver docs/THERMODYNAMICS.md.

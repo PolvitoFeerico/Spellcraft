@@ -4,7 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x984000,0x5000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V25\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V26\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -33,7 +33,7 @@ for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
     if type(body)~="string" or #body~=CODE_SIZE then return nil end
-    -- Check the complete unrelocated V25 payload, not only its markers.
+    -- Check the complete unrelocated V26 payload, not only its markers.
     -- Split FNV multiplication to keep every intermediate exact in Lua doubles.
     local bxor=require("bit").bxor
     local hash=2166136261
@@ -41,7 +41,7 @@ local function build(base,storage)
         hash=bxor(hash,body:byte(i))%U32
         hash=(hash*403+(hash%256)*16777216)%U32
     end
-    if hash~=0x1d940974 then return nil end
+    if hash~=0x2b502278 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end

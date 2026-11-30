@@ -3807,7 +3807,9 @@ sp_record:
  jne sp_stale
  # Inactive physics and empty pending removal map. Conservative global
  # restriction deliberately avoids touching the tree while qualifying.
- mov edi,[esi+0x530]
+ .byte 0xe9
+ .long sp_world_idle - . - 4
+ nop
  test edi,edi
  jz sp_no
  test byte ptr [edi+0x191d4],2
@@ -4094,6 +4096,13 @@ sp_map_bad:
  pop ebx
 sp_listener_no:
  jmp 0x4c4b
+.org 0x4ed0
+sp_world_idle:
+ # The preceding physics job must have been joined and cleared by the owner.
+ cmp dword ptr [esi+0x4f8],0
+ jne 0x4c4b
+ mov edi,[esi+0x530]
+ jmp 0x4b10
 .org 0x4f00
 phase_retry_zero:
  # Only explicit zero-energy op 7; reservoir equilibrium remains a no-op.

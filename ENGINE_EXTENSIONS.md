@@ -863,3 +863,7 @@ Descriptor+0xA4/A8 recorre registros de cuerpo de 0x70 bytes; +0xB0/B4 recorre r
 ### EXT-003 / revisión — callbacks globales Lua y registro de VM
 
 0x7EE340 ejecuta callbacks vía lua_pcall síncrono. OnWorldPreUpdate en 0x6B3220 y OnWorldPostUpdate en 0x6B330F delimitan el ciclo físico ordinario; mismo vector global de contextos. Registro de API corregido a 0x7EA410 (0x7EA140 es StreamingSetVotingEnabled); creación de estado 0x7EF130 llama registro. Otras rutas de VM y afinidad/reentrada pendientes. V27 intacto, modo 6 no publicado. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — retirada física y geometría del fixture
+
+Para las precondiciones V27, 0x9BF200 omite listas de contactos/uniones; listener +0xC=0x6F8FF0, con body+0x119=1, invoca único listener +0x10=0x610EE0 y borra clave del árbol. Fixture estático sale temprano de 0x6F8F80 (ya acreditado). 0x9BD610 llama shape+vtable[2] y destructor; RTTI y tipos de polygon/circle/edge verificados. Falta comprobar forma real 1x1 y añadir guarda coherente de shape antes de integración. No se modifica binario/runtime. Ver docs/THERMODYNAMICS.md.

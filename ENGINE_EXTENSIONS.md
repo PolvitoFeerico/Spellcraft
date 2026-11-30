@@ -943,3 +943,7 @@ Autor suspende 4.2 y bloques posteriores hasta resolver R1/R2. Registro Lua 0x7E
 ### EXT-003 / 2B — admisión atómica común privada
 
 Cotejadas cinco llamadas adicionales a 0x7EE340 y uso directo/por registro de IAT lua_pcall (33 FF15 y una carga EDI); 0x7401E0 tiene tres llamadores y el destructor CLiquidCell publica contador antes del puntero. thermal_solid_domain_enter/leave/domain_dispatch implementan contador de productores y exclusión atómica en DWORD externo, separado de mailbox. No hay productores conectados ni cobertura R1/R2 acreditada. Run 46473901272, .text 10944 bytes, dos builds idénticos; V27 20480 bytes idénticos. Workflow retirado, no instalado. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / 2B — transferencia de admisión a trabajos R2
+
+Cotejados encolados 0x7404F2/0x7405AD/0x861905/0x73C3F1 y vtables+8 correspondientes; writer no publica handle, reserva de scope hijo debe preceder al encolado. Adaptadores privados submit_stream_job/complete_stream_job con selección cerrada de cuatro thunks y CAS para retener admisión. Sin instalación ni conexiones reales; falta cubrir raíces, correspondencia exacta de callbacks y limpieza posterior, R1 pendiente. Compilación pendiente. Ver docs/THERMODYNAMICS.md.

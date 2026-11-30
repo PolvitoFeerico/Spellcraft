@@ -812,3 +812,79 @@ int thermal_solid_domain_dispatch(u32 base,volatile u32 *storage,u32 world,
             __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return 14;
     return status;
 }
+
+/* Private R2 scheduler handoff. These adapters are NOT installed.
+ * The parent producer must already own a counted domain scope, acquired
+ * before touching engine objects. Reserve a distinct scope before enqueue;
+ * a worker may finish before the submission call returns. Parent and child
+ * releases are independent. No waiting for fusion from inside a producer.
+ */
+static int domain_retain_child(volatile u32 *domain) {
+    u32 seen;
+    if (!domain || ((u32)domain&3)) return 0;
+    for (;;) {
+        seen=__atomic_load_n(domain,__ATOMIC_ACQUIRE);
+        if (!seen || seen>=0x7fffffffu) return 0;
+        if (__atomic_compare_exchange_n(domain,&seen,seen+1,0,
+                __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return 1;
+    }
+}
+
+/* Verified callback classes and original thunk RVAs in the reference PE.
+ * Caller guarantees callable lifetime and exact build. Do not follow an
+ * arbitrary virtual pointer. A future installation must pair all relevant
+ * enqueue sites with completion sites, and must not change original thunks.
+ */
+static u32 stream_job_thunk(u32 base,u32 object) {
+    u32 vt;
+    if (!base || !object || (object&3)) return 0;
+    vt=word(object,0);
+    if (vt==base+0xbfe8a4) return base+0x5a5110; /* DeleteCellsJob */
+    if (vt==base+0xbe82dc) return base+0x5a5350; /* retired descriptor writer */
+    if (vt==base+0xbf61b8) return base+0x5a6120; /* world+0x544 job */
+    if (vt==base+0xbfe57c) return base+0x5a4f50; /* descriptor preparation */
+    return 0;
+}
+
+/* Original 0x84C1A0 thiscall: ECX scheduler, one stack argument, RET 4.
+ * The source callable holder has its object pointer at +0x10.
+ * Zero before admission means unsupported; never treat it as permission to
+ * drop native work. A zero native result after admission is uncertain:
+ * keep the child scope rather than risk premature fusion or double release.
+ * Exceptional exits also retain admission. No retry after native enqueue.
+ */
+u32 thermal_solid_domain_submit_stream_job(u32 base,volatile u32 *domain,
+        u32 scheduler,u32 holder) {
+    typedef u32 (__attribute__((thiscall)) *submit_job)(u32,u32);
+    u32 object,thunk,expected_scheduler;
+    if (!base || !domain || ((u32)domain&3) || !scheduler ||
+        !holder || (holder&3)) return 0;
+    object=word(holder,0x10);
+    thunk=stream_job_thunk(base,object);
+    if (!thunk) return 0;
+    expected_scheduler=word(base,thunk==base+0x5a6120?0xe051c0:0xe051c4);
+    if (scheduler!=expected_scheduler || !domain_retain_child(domain)) return 0;
+    return ((submit_job)(base+0x44c1a0))(scheduler,holder);
+}
+
+/* Private adapter for the matching callback's virtual +8 dispatch.
+ * Original thunk receives ECX=callable, no stack arguments; scheduler
+ * ignores its return. The caller must prove this is exactly one callback
+ * of a previously admitted job, not an old/untracked job or a direct call.
+ * Call the original thunk once, then release the child's scope on normal
+ * return. The parent's independent scope may still be held.
+ * No exception recovery, no arbitrary fallback, no vtable patch here.
+ * Return -1 if contract invalid; integration cannot silently omit work.
+ */
+int thermal_solid_domain_complete_stream_job(u32 base,volatile u32 *domain,
+        u32 object) {
+    typedef void (__attribute__((thiscall)) *run_job)(u32);
+    u32 thunk,seen;
+    if (!domain || ((u32)domain&3)) return -1;
+    seen=__atomic_load_n(domain,__ATOMIC_ACQUIRE);
+    if (!seen || (seen&0x80000000u)) return -1;
+    thunk=stream_job_thunk(base,object);
+    if (!thunk) return -1;
+    ((run_job)thunk)(object);
+    return thermal_solid_domain_leave(domain);
+}

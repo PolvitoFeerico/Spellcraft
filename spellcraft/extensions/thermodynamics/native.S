@@ -2010,7 +2010,7 @@ cross_visit:
  cmp eax,0x33445502
  je cross_liquid
  cmp eax,0x33445503
- jne gas_unsupported
+ jne solid_preflight_visit
  mov eax,[ebx+0x20]
  cmp eax,[ebp+80]
  jne gas_stale
@@ -2121,7 +2121,7 @@ world_phase:
  and esp,-16
  sub esp,512
  fxsave [esp]
- call cross_apply
+ call solid_preflight_dispatch
  fxrstor [esp]
  mov esp,ebx
 world_saved:
@@ -3652,3 +3652,269 @@ pc_ca_clear:
  mov dword ptr [ebp+152],0
  jmp v19_ca_resume
 .org 0x4800
+# Explicit preflight only: worker does not inspect the body. The owner visit
+# already checked the ticket and scan slot. Defer the full read to world phase.
+solid_preflight_visit:
+ cmp dword ptr [ebp+0x458],2
+ jne 0x24cd
+ cmp eax,0x33445501
+ jne 0x24cd
+ cmp dword ptr [ebp+232],1
+ jne 0x24cd
+ mov eax,[ebx+0x48]
+ cmp eax,[ebp+80]
+ jne 0x24b3
+ mov eax,[ebx+0x4c]
+ cmp eax,[ebp+84]
+ jne 0x24b3
+ mov eax,[esp+12]
+ test eax,eax
+ jz 0x24cd
+ cmp dword ptr [eax],0x33445505
+ jne 0x24cd
+ mov eax,[eax+0x458]
+ test eax,eax
+ jz 0x24cd
+ cmp dword ptr [eax],0x33445506
+ jne 0x24cd
+ mov [ebp+0x468],eax
+ mov dword ptr [ebp+144],3
+ mov dword ptr [ebp+148],1
+ mov dword ptr [ebp+0x458],4
+ jmp 0x3d7
+.org 0x4900
+# ESI world, EBP storage. Preserve EBX (saved stack anchor) and EDI.
+# Only mode 2 can publish class 3 in deferred mode 4.
+solid_preflight_dispatch:
+ cmp dword ptr [ebp+144],3
+ jne 0x2c1d
+ push ebx
+ push edi
+ call 0x219
+ cmp dword ptr [ebp+72],1
+ jne sp_release
+ cmp dword ptr [ebp+76],9
+ jne sp_release
+ cmp dword ptr [ebp+0x458],4
+ jne sp_release
+ cmp esi,[ebp+0x468]
+ jne sp_release
+ cmp dword ptr [ebp+144],3
+ jne sp_release
+ call solid_preflight_check
+ cmp eax,13
+ jne sp_rejected
+ inc dword ptr [ebp+108]
+ jmp sp_publish
+sp_rejected:
+ inc dword ptr [ebp+116]
+sp_publish:
+ mov dword ptr [ebp+152],0
+ mov dword ptr [ebp+0x458],0
+ mov dword ptr [ebp+0x468],0
+ mov dword ptr [ebp+104],0
+ mov [ebp+72],eax
+sp_release:
+ call 0x226
+ pop edi
+ pop ebx
+ ret
+solid_preflight_check:
+ call 0x2900
+ test eax,eax
+ jz sp_stale
+ mov ebx,[eax]
+ test ebx,ebx
+ jz sp_stale
+ cmp ebx,[ebp+152]
+ jne sp_stale
+ cmp dword ptr [ebx],0x33445501
+ jne sp_stale
+ mov eax,[ebx+0x48]
+ cmp eax,[ebp+80]
+ jne sp_stale
+ mov eax,[ebx+0x4c]
+ cmp eax,[ebp+84]
+ jne sp_stale
+ cmp dword ptr [ebp+232],1
+ jne sp_no
+ cmp dword ptr [ebp+148],1
+ jne sp_no
+ # Material table and proposal identity.
+ mov eax,[esi+0x53c]
+ test eax,eax
+ jz sp_no
+ mov ecx,[ebp+204]
+ test ecx,ecx
+ jz sp_no
+ cmp ecx,[eax+0x24]
+ jae sp_no
+ imul ecx,ecx,0x290
+ add ecx,[eax+0x18]
+ cmp ecx,[ebx+0x14]
+ jne sp_stale
+ cmp dword ptr [ecx+0x38],3
+ jne sp_no
+ mov edx,[ecx+0x30]
+ cmp edx,[ebp+204]
+ jne sp_stale
+ cmp byte ptr [ecx+0x1af],0
+ jne sp_no
+ cmp dword ptr [ecx+0x204],0
+ jne sp_no
+ mov edx,[ebp+196]
+ test edx,edx
+ jz sp_no
+ cmp edx,[eax+0x24]
+ jae sp_no
+ imul edx,edx,0x290
+ add edx,[eax+0x18]
+ cmp dword ptr [edx+0x38],1
+ jne sp_no
+ mov eax,[edx+0x30]
+ cmp eax,[ebp+196]
+ jne sp_no
+ cmp byte ptr [edx+0x8c],0
+ jne sp_no
+ # Same exact record as the preceding phase proposal.
+ mov eax,ebx
+ call 0x90c
+ test edx,edx
+ jnz sp_record
+ call 0x3dd
+ test edx,edx
+ jz sp_stale
+sp_record:
+ cmp edx,[ebp+0x440]
+ jne sp_stale
+ mov eax,[edx+4]
+ cmp eax,[ebp+0x444]
+ jne sp_stale
+ mov ecx,[edx+8]
+ cmp ecx,[ebp+0x448]
+ jne sp_stale
+ mov ecx,[edx+12]
+ cmp ecx,[ebp+0x44c]
+ jne sp_stale
+ test eax,eax
+ jz sp_no
+ mov ecx,[edx+0x303000]
+ cmp ecx,[ebp+0x450]
+ jne sp_stale
+ mov ecx,[edx+0x303004]
+ cmp ecx,[ebp+0x454]
+ jne sp_stale
+ # Inactive physics and empty pending removal map. Conservative global
+ # restriction deliberately avoids touching the tree while qualifying.
+ mov edi,[esi+0x530]
+ test edi,edi
+ jz sp_no
+ test byte ptr [edi+0x191d4],2
+ jnz sp_no
+ cmp byte ptr [edi+0x191d8],0
+ jne sp_no
+ cmp byte ptr [edi+0x191d9],0
+ jne sp_no
+ cmp dword ptr [esi+0x5a0],0
+ jne sp_no
+ # World body vector: exact single occurrence; bound the scan.
+ mov edx,[ebx+0x18]
+ test edx,edx
+ jz sp_no
+ mov eax,[esi+0x560]
+ mov ecx,[esi+0x564]
+ test eax,eax
+ jz sp_no
+ sub ecx,eax
+ jbe sp_no
+ test ecx,3
+ jnz sp_no
+ cmp ecx,0x40000
+ ja sp_no
+ shr ecx,2
+ push ebx
+ xor ebx,ebx
+sp_world_loop:
+ cmp [eax],edx
+ jne sp_world_next
+ inc ebx
+sp_world_next:
+ add eax,4
+ dec ecx
+ jnz sp_world_loop
+ cmp ebx,1
+ pop ebx
+ jne sp_no
+ # Physics body list: bounded by native count, reject duplicates/cycles.
+ mov eax,[edi+0x1922c]
+ mov ecx,[edi+0x19234]
+ test ecx,ecx
+ jz sp_no
+ cmp ecx,0x10000
+ ja sp_no
+ push ebx
+ xor ebx,ebx
+sp_phys_loop:
+ test eax,eax
+ jz sp_phys_bad
+ cmp eax,edx
+ jne sp_phys_next
+ inc ebx
+sp_phys_next:
+ mov eax,[eax+0xb8]
+ dec ecx
+ jnz sp_phys_loop
+ test eax,eax
+ jnz sp_phys_bad
+ cmp ebx,1
+ pop ebx
+ jne sp_no
+ jmp sp_assoc
+sp_phys_bad:
+ pop ebx
+ jmp sp_no
+sp_assoc:
+ # Only after both memberships have been established dereference body.
+ mov eax,[edx+0x11c]
+ test eax,eax
+ jz sp_no
+ mov ecx,[eax+4]
+ test ecx,ecx
+ jz sp_no
+ mov eax,[eax+8]
+ sub eax,ecx
+ cmp eax,4
+ jne sp_no
+ cmp [ecx],ebx
+ jne sp_no
+ # Exclude all bodies referenced by the GridWorld connection vector.
+ mov eax,[esi+0x578]
+ mov ecx,[esi+0x57c]
+ cmp ecx,eax
+ je sp_ok
+ jb sp_no
+ test eax,eax
+ jz sp_no
+ sub ecx,eax
+ cmp ecx,0x48000
+ ja sp_no
+sp_conn_loop:
+ cmp ecx,0x48
+ jb sp_no
+ cmp [eax],edx
+ je sp_no
+ cmp [eax+4],edx
+ je sp_no
+ add eax,0x48
+ sub ecx,0x48
+ jnz sp_conn_loop
+sp_ok:
+ mov eax,13
+ ret
+sp_stale:
+ mov eax,11
+ ret
+sp_no:
+ mov eax,5
+ ret
+.org 0x4d00

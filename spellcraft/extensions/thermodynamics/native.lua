@@ -4,7 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x984000,0x5000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V19\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V20\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -32,7 +32,7 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x4800 then return nil end
+    if #body~=0x4d00 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end
@@ -65,6 +65,10 @@ local function build(base,storage)
         or not set(0x4168,0x33445506,base+0xc013bc)
         or not set(0x45be,0x33445505,base+0xc17b24)
         or not set(0x45d8,0x33445506,base+0xc013bc) then return nil end
+    if not set(0x480e,0x33445501,base+0xbf8a6c)
+        or not set(0x484b,0x33445505,base+0xc17b24)
+        or not set(0x4865,0x33445506,base+0xc013bc)
+        or not set(0x49a1,0x33445501,base+0xbf8a6c) then return nil end
     for i,o in ipairs({0x1a,0x5c,0x9b,0xdc,0x11c,0x15c,0x1ac,0x1ec,0x1241,0x13bb,0x13fb,0x143c,0x28cc}) do
         local s=sites[i]
         if not set(o,0x55667700+i,base+s.rva+#s.original-(storage+DATA_SIZE+o+4)) then return nil end
@@ -389,6 +393,8 @@ local function open(allow_install)
     end
     -- Read-only eligibility for the next cross-class transaction. Not a
     -- reservation or authorization; consumes the preceding proposal once.
+    -- V20 solid->liquid eligibility is deferred to the owning world phase;
+    -- the result does not enable a solid commit.
     function provider.preflight_cross_class()
         if cross_submit(0,0)~=1 then return nil,"no eligible transition proposal" end
         return true

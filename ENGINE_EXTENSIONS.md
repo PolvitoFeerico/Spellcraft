@@ -839,3 +839,7 @@ RTTI CLiquidCell e ICell, vtable GridWorld y enlace opcional VegetationSprite+0x
 ### EXT-003 / revisión — transferencia de sprite y notificación regional
 
 Objeto de desvinculación gráfico registrado por 0xDB6C20 en vector global 0x1227014/18/1C; destructor 0xDB7C90 destruye sprite poseído. Consumidor 0xDB6A10 y llamada ordinaria 0x6B3279 antes del ciclo físico identificados; otras llamadas pendientes. Singleton 0x122374C con +0x10 inicialmente nulo; igualdad con mundo candidato no acreditada. Notificación 0x718BB0→0x725A30 actualiza índice regional. Avance documental, modo 6 no publicado. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — contexto de worker y efectos de retirada 1x1
+
+Contexto worker+0x458 asignado por 0x729EB0 en construcción/reutilización desde [scheduler+0x40]+0x10 en camino estudiado. Retirada de sólido usa accessor de coordenadas y cleanup vacío; omite notificación rectangular para 1x1. Inserción normal también puede marcar asociación del vecino superior y notifica dos coordenadas, aun con material origen+0x204 nulo. Igualdad con singleton, consumo de marca vecina y exclusividad global pendientes. Sin cambios ejecutables. Ver docs/THERMODYNAMICS.md.

@@ -87,3 +87,61 @@ objdump -d -M intel --start-address=0x73e430 --stop-address=0x73ed50 noita.exe
 objdump -d -M intel --start-address=0x921ab0 --stop-address=0x921c00 noita.exe
 ```
 Escaneo de CALL rel32: sobre .text (offset archivo 0x400, longitud 0xB05E1E, VA 0x401000), para cada byte E8 calcular VA+5+int32 little-endian siguiente; cotejar candidatos mediante desensamblado, no asumir instrucciones válidas a partir del patrón. Resultados confirmados 0x73EAF7/0x740337→0x73E2B0; 0x74063B/0x740A36→0x921F10; 0x741AB8→0x740250. La entrada 0x7406B0 se alcanza por JMP de 0x9A5033, no por CALL rel32 directo. No se analizaron datos reales de partidas. Sin hooks nuevos, cambios de código, pruebas ni mediciones. Proveedor V25 sigue intacto. El hallazgo corrige la duda sobre relación de píxel guardado y reconstruido, pero no acredita persistencia implementada. Próximo avance: cerrar sincronización de escritura/carga de imagen y almacenamiento auxiliar (ruta, confirmación, generación, exclusión de workers), después implementar captura/restauración acotada de líquidos/gases. No solicitar archivos de guardado al autor.
+
+
+## 8.2 — Checkpoint 2: flujo compartido de persistencia y publicación (2026-11-29)
+
+Base 945768e. Se verificó SHA-256 de /mnt/data/files/noita.exe: 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd, PE32 i386, VA preferidas base 0x400000. No se ejecutó el juego. Se reutilizan las rutas del checkpoint anterior.
+
+### Resultado de E/S y alternativa al sidecar
+
+0x921F10 serializa primero toda la imagen mediante 0x73E590 (CALL 0x921F6C); inmediatamente después, LEA EDX,[ESP+0x14] en 0x921F71 prepara el string de bytes y ECX=EDI (ruta) para 0x56CCC0 (CALL 0x921F77). La escritura no retorna un indicador inequívoco: 0x56CCC0 obtiene el backend a través de virtual +0x24 de objeto VA 0x1221BC0. En rama de tamaño <128, comprueba puntero de flujo [EBP-0x34] antes de las tres llamadas virtual +0x10 de 0x56CD80/92/AB. Si es nulo pasa a cierre 0x56CDBD. Rama comprimida (0x56CDF6 en adelante) usa 0x422350 para tamaño <65536 y 0x4228B0 en caso contrario. Escribe longitud original, longitud comprimida y bytes; comprueba [EBP-0x2C] antes de llamadas 0x56CE5C/6E/7E. No se observa verificación de resultado tras cada escritura; cierre y destructor por virtual +0x1C/+0x20/+0, epílogo común 0x56CEFB RET. El llamador 0x921F10 libera el string y retorna 0x921FAC sin examinar resultado; las rutas 0x74063B y 0x740A36 tampoco comprueban éxito. No equiparar retorno con commit durable. Una actualización separada del sidecar al retornar podría dejar datos térmicos nuevos al lado de una imagen antigua, incluso si sus materiales coinciden. No habilitar esa alternativa sin una confirmación real y un identificador común de generación.
+
+**Alternativa preferida para investigar:** un registro térmico opcional, estrictamente delimitado, al final del *payload descomprimido de la propia imagen*, antes de la compresión y escritura nativas. No es un segundo archivo ni un añadido de bytes fuera del contenedor comprimido. Ambas partes pertenecerían al mismo flujo, eliminando la carrera entre dos publicaciones independientes. No garantiza integridad de una escritura interrumpida. Se debe verificar compatibilidad y límites antes de modificar formatos guardados. Conservar el prefijo original y la versión nativa 24 únicamente si la compatibilidad queda demostrada; no reutilizar los bits de material ni declarar soportado el archivo original modificado todavía.
+
+### Contrato de búfer en memoria
+
+El constructor escritor 0x44E080 instala vbtable 0x10046A0, cuyo segundo DWORD es 0x2C, y vtable del subobjeto escritor 0xFF9A7C (0x44E0B4–D0). El objeto contiene string MSVC a +4, longitud +0x14 y capacidad +0x18 (SSO si capacidad <16); contador +0x20 y flag +0x24. Inicialización del string: 0x44E0E3–F1, reserva de 0x400 en 0x44E102–135, contador cero en 0x44E135. El constructor lector 0x44E790 (RET8) usa vbtable 0x101150C, mismo desplazamiento 0x2C, vtable secundaria 0x1022890 (0x44E7C2–DB), copia el string recibido en +4 y pone a cero cursor +0x1C y flag +0x24; copia **capacidad** del string +0x18 a +0x20 en 0x44E81A–1D (no se debe usar ese valor como longitud lógica). Para ambos objetos las entradas de vtable ajustan ECX por [ECX-4] mediante thunks 0x9B3142–0x9B31A1 y 0x9B31B2–0x9B3211.
+
+Ejemplos: writer vtable+0x3C contiene 0x9B3142 -> 0x44E160 (byte por puntero en pila, RET4; append de un byte e incremento de contador en 0x44E178–7D); +0x2C contiene 0x9B3162 -> 0x44E2E0 (DWORD por puntero, conversión y append); +0x28 contiene 0x9B316A -> 0x44E370. Para un apéndice de bytes completos sin llamadas virtuales por cada byte, el contrato reutilizable de append es la función de string 0x43A890: ECX destino, argumentos pila string fuente, offset, count, RET0xC. Comprueba offset y tamaño (0x43A89B–D4), prepara capacidad, copia bytes con longitud explícita (0x43A901–913), actualiza longitud y terminador (0x43A916–93F). Acepta ceros embebidos; no construir un falso objeto MSVC sin demostrar allocator/ownership. Se observa llamada a 0x43A890 desde 0x44E20E/0x44E29E/0x44E32D y 0x44E6D2. No llamar desde Lua ni retener puntero del string si el append lo realoca.
+
+La lectura de bytes en 0x44E840 comprueba flag, cursor+1 contra [ECX-0xC] y luego lee desde string, incrementando cursor. Las lecturas WORD/DWORD en 0x44E8C0/0x44E940 convierten orden de bytes; 0x44E940 usa BSWAP. **Advertencia:** el límite usado por esas rutas corresponde al campo inicializado desde capacidad en 0x44E81A, no se ha demostrado que sea la longitud lógica. Para el bloque propio se debe validar cursor y tamaños mediante la longitud real del string +0x14 y operaciones sin overflow; no utilizar las lecturas nativas como parser de un footer no confiable. En 0x56CAA0 se leen dos longitudes; rama <128 copia bytes directamente (0x56CB82–8C), rama comprimida usa 0x4226E0/0x422D70 según primer byte del payload (0x56CC2D–54). No se ha acreditado una comprobación completa de error de descompresión ni de integridad en esa ruta.
+
+### Puntos de enlace delimitados
+
+0x921F71, inmediatamente después de serializar la imagen y antes de pasar su string a 0x56CCC0, es candidato para adjuntar los datos propios a los bytes nativos. No es seguro recuperar allí los punteros de píxeles originales: 0x7405FC los elimina antes de escribir en la variante síncrona; la variante asíncrona programa DeleteCellsJob en 0x7404F2 y escritura en 0x7405AD. En esta última 0x7409E0 construye string de ruta desde el objeto de trabajo, carga imagen desde [ESI+0x18] y llama 0x921F10 en 0x740A36; al retornar realiza LOCK XADD sobre imagen+0xA0 (0x740A76), y condicionalmente libera buffers e imagen (0x740A7E–A4). El contador es parte de la vida útil observada, no confirmación de éxito de E/S. La captura debe preceder ambas eliminaciones; necesita almacenamiento lateral asociado a la *imagen temporal*, no al bloque liberado, con liberación inequívoca incluso en errores o rutas sin escritura. No retener el lock térmico mientras se llama a funciones de guardado.
+
+0x921AB0 obtiene el payload a través de 0x56CAA0 (0x921AF7), crea lector a [EBP-0x58] (0x921B04), pasa subobjeto +0x2C a 0x73E590 (0x921B1B) y libera sus strings a partir de 0x921B20. El cursor del lector tras interpretar los campos originales está disponible allí (objeto+0x1C). El serializador lee/escribe el último vector mediante 0x921A20 cuando versión >=18 decimal (0x73E809–16); luego reconstruye IDs y sale (0x73E81B–0x73E946). 0x921A20 procesa su contador de elementos de 0x88 bytes y no inspecciona fin de stream al retornar. En esta ruta se comprueba estáticamente que no se exige que el cursor final coincida con longitud del payload. Ello permite estudiar una extensión opcional detrás del prefijo, no demuestra compatibilidad universal con otros lectores, builds, guardados corruptos o herramientas externas. 0x921B20 es un candidato para obtener el bloque térmico mientras vive el lector, y vincularlo a ESI (imagen conservada por el llamador; inmediatamente después ESI cambia a la función de liberación). La restauración física sigue en 0x73E950 tras el último setter de cada celda. No usar una variable global única para varias cargas concurrentes.
+
+El único CALL rel32 a 0x73E950 encontrado en .text es 0x73B343; al retorno invoca 0x73AF60 (0x73B34A), que recorre el bloque descriptor+0x30 y construye un mapa auxiliar; finalmente ejecuta XCHG DWORD PTR [EBX+0xC8],ECX con ECX=1 (0x73B34F–5A). Es una publicación atómica de marca después de reconstrucción y posprocesamiento. Falta seguir los lectores de +0xC8 para probar que ningún worker toca el bloque antes de esa marca. No se aprueba aún un hook de restauración ni se fuerza la marca.
+
+### Formato candidato, no implementado
+
+Para una primera cobertura de líquidos y gases, el apéndice debería contener magic y versión propia, tamaño total acotado, cantidad de registros <=131072 y <=262144 posiciones, identidad del chunk, huella del prefijo original completo y comprobación de integridad del apéndice. Cada registro contiene índice local único, material de nombre estable (o referencia a paleta explícita y verificada), temperatura y energía latente double, dirección y firma exacta de las reglas de fase pertinentes. Si falta el magic, tratar como guardado vanilla sin estado térmico; si magic presente y formato/tamaño/huella/regla inválidos, descartar la extensión sin escribir registros, no intentar reparar el juego original. Verificar el conjunto completo antes de aplicar cualquier override. La coincidencia de prefijo no sustituye una transacción del sistema de archivos; una huella reduce riesgo de mezclar datos en un guardado parcial. Sin punteros, tickets, locks o snapshots globales de memoria. El límite de bytes debe derivarse de tamaño de registro/paleta y ser compatible con los límites del escritor y descompresor; no se fija todavía una representación en disco definitiva. No hay codec, escritura ni carga añadidos.
+
+### Reproducción
+
+En el directorio que contiene la copia aportada:
+```sh
+sha256sum noita.exe
+objdump -d -M intel --start-address=0x921f10 --stop-address=0x921fb0 noita.exe
+objdump -d -M intel --start-address=0x56ccc0 --stop-address=0x56cf00 noita.exe
+objdump -d -M intel --start-address=0x56caa0 --stop-address=0x56ccc0 noita.exe
+objdump -d -M intel --start-address=0x740440 --stop-address=0x740650 noita.exe
+objdump -d -M intel --start-address=0x7409e0 --stop-address=0x740ab9 noita.exe
+objdump -d -M intel --start-address=0x44e080 --stop-address=0x44e350 noita.exe
+objdump -d -M intel --start-address=0x44e670 --stop-address=0x44e790 noita.exe
+objdump -d -M intel --start-address=0x44e790 --stop-address=0x44ebf8 noita.exe
+objdump -s --start-address=0xff9a7c --stop-address=0xff9abc noita.exe
+objdump -s --start-address=0x1022890 --stop-address=0x10228d0 noita.exe
+objdump -s --start-address=0x10046a0 --stop-address=0x10046a8 noita.exe
+objdump -s --start-address=0x101150c --stop-address=0x1011514 noita.exe
+objdump -d -M intel --start-address=0x9b312a --stop-address=0x9b321b noita.exe
+objdump -d -M intel --start-address=0x43a890 --stop-address=0x43a946 noita.exe
+objdump -d -M intel --start-address=0x921ab0 --stop-address=0x921b75 noita.exe
+objdump -d -M intel --start-address=0x921a20 --stop-address=0x921ab0 noita.exe
+objdump -d -M intel --start-address=0x73e590 --stop-address=0x73e950 noita.exe
+objdump -d -M intel --start-address=0x73b33a --stop-address=0x73b361 noita.exe
+objdump -d -M intel --start-address=0x73af60 --stop-address=0x73b037 noita.exe
+```
+Escaneo rel32 según checkpoint anterior para 0x73E950, 0x921AB0 y 0x921F10; respectivamente 0x73B343, 0x73EB0C y 0x74063B/0x740A36, contrastados en desensamblado. Próximo avance: verificar consumidores de descriptor+0xC8 y vida útil del objeto imagen, definir almacenamiento de captura acotado y el formato propio; implementar únicamente los componentes con contrato verificado, manteniendo la persistencia opt-in y deshabilitada hasta integración segura. Sin cambios funcionales, 13 hooks, V25 intacto, sin validación en Noita. No se requieren recursos nuevos.

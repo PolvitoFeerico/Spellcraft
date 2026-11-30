@@ -767,3 +767,7 @@ Reserva fija 9,535 MiB, 131072 overrides teóricos sujetos a saturación de buck
 ### EXT-003 / etapa 8.2 — imagen de guardado y reconstrucción de chunk (2026-11-29)
 
 Análisis estático del PE de referencia identifica 0x7406B0 (franjas de captura), 0x73E590 (serializador bidireccional), 0x921F10/0x921AB0 (E/S) y 0x73E950 (reconstrucción no rígida). Índice local en la misma imagen es candidato de enlace térmico; falta sincronía de snapshot, ownership y confirmación de escritura. Sin código nuevo ni persistencia habilitada. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 / etapa 8.2 — checkpoint 2, sincronización en un flujo (2026-11-29)
+
+Escritor nativo no propaga éxito inequívoco; se descarta sidecar independiente sin contrato de generación. Candidatos 0x921F71/0x921B20 para apéndice del mismo payload y marca descriptor+0xC8 publicada tras reconstrucción. Se documentan string, cursor, límites, E/S y vida asíncrona. Sin modificación de guardado, código o hooks; ver docs/THERMODYNAMICS_STABILITY.md.

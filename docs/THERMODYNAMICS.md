@@ -933,3 +933,7 @@ Reserva fija V25 de 9 998 336 bytes, capacidad teórica 131072 overrides, sin me
 ## Etapa 8.2 — Reconstrucción de guardado y carga de celdas (2026-11-29)
 
 Identificados el callable de franjas 0x7406B0, el serializador bidireccional de imagen 0x73E590, las rutas 0x921F10/0x921AB0 y reconstrucción de celdas no rígidas 0x73E950. Existe correspondencia por índice local de la misma imagen guardada, no por puntero ni coordenada aislada. Falta acreditar sincronización de snapshot y publicación de datos auxiliares; no se introduce hook ni persistencia todavía. Evidencia, reproducción y contrato propuesto en docs/THERMODYNAMICS_STABILITY.md.
+
+## Etapa 8.2 — Checkpoint 2: enlace con el flujo serializado (2026-11-29)
+
+La ruta 0x56CCC0/0x921F10 no propaga confirmación inequívoca de escritura; sidecar separado no ofrece sincronización suficiente. Se identifica alternativa de apéndice opcional dentro del mismo payload antes de compresión (0x921F71), lectura tras el prefijo original (0x921B20) y marca de publicación descriptor+0xC8 posterior a reconstrucción (0x73B35A). Compatibilidad, ownership y formato todavía pendientes; no se habilita persistencia ni modifica código. Ver docs/THERMODYNAMICS_STABILITY.md.

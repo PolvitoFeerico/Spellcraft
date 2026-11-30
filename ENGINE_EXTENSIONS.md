@@ -739,3 +739,7 @@ Se corrige la llamada de 0x4A8F que apuntaba al interior de una instrucción (0x
 ### EXT-003 / etapa 6 — V22, integridad de lista y finalización dirigida (2026-11-29)
 
 Preflight añade comprobación de enlaces inversos body+0xB4; destructor físico los usa al retirar el cuerpo. Se distingue rechazo temprano AL=0 de 0x9BF200 y retorno enmascarado de 0x71C780. Se documenta candidato de finalización dirigida sin repetir destrucción de celdas, no habilitado ni rollback demostrado. Parche incremental ensamblado y cotejado, trece detours. Sin ejecución de Noita. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / etapa 6 — V23, identidad lógica del cuerpo (2026-11-29)
+
+Preflight coteja clave 64 bits del cuerpo/celda, enlace inverso y duplicados de ID en lista física. La creación nativa permite ID suministrado, por lo que no se considera generación infalible. Listener 0x610EE0 elimina por clave sin cotejar puntero asociado; falta verificar mapa y acotar callbacks para recuperación dirigida. Parche incremental ensamblado y cotejado; 13 detours, sin fusión habilitada ni ejecución en Noita. Ver docs/THERMODYNAMICS.md.

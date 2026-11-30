@@ -3960,8 +3960,66 @@ sp_links_loop:
  jnz sp_links_bad
  pop ebx
  mov eax,[edx+0x11c]
- jmp 0x4bf0
+ .byte 0xe9
+ .long sp_identity - . - 4
 sp_links_bad:
  pop ebx
  jmp 0x4c4b
 .org 0x4d00
+sp_identity:
+ # EDX is the body already found in both current lists; EBX is the cell.
+ mov eax,[edx+0x110]
+ mov ecx,[edx+0x114]
+ cmp eax,[ebx+0x38]
+ jne sp_identity_no
+ cmp ecx,[ebx+0x3c]
+ jne sp_identity_no
+ # Reject sentinel identities and bodies already marked as removed.
+ mov eax,[edx+0x110]
+ or eax,ecx
+ jz sp_identity_no
+ cmp dword ptr [edx+0x110],-1
+ jne sp_identity_live
+ cmp ecx,-1
+ je sp_identity_no
+sp_identity_live:
+ cmp byte ptr [edx+0x119],0
+ jne sp_identity_no
+ mov eax,[edx+0x11c]
+ test eax,eax
+ jz sp_identity_no
+ cmp [eax],edx
+ jne sp_identity_no
+ # Restrict duplicate logical IDs even if distinct pointers are registered.
+ push ebx
+ mov ecx,[edi+0x19234]
+ test ecx,ecx
+ jz sp_id_bad
+ cmp ecx,0x10000
+ ja sp_id_bad
+ mov eax,[edi+0x1922c]
+sp_id_loop:
+ test eax,eax
+ jz sp_id_bad
+ cmp eax,edx
+ je sp_id_next
+ mov ebx,[eax+0x110]
+ cmp ebx,[edx+0x110]
+ jne sp_id_next
+ mov ebx,[eax+0x114]
+ cmp ebx,[edx+0x114]
+ je sp_id_bad
+sp_id_next:
+ mov eax,[eax+0xb8]
+ dec ecx
+ jnz sp_id_loop
+ test eax,eax
+ jnz sp_id_bad
+ pop ebx
+ mov eax,[edx+0x11c]
+ jmp 0x4bf0
+sp_id_bad:
+ pop ebx
+sp_identity_no:
+ jmp 0x4c4b
+.org 0x4e00

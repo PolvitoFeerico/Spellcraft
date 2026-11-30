@@ -4,7 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x984000,0x5000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V22\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V23\0"
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -32,7 +32,7 @@ local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
 local function build(base,storage)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
-    if #body~=0x4d00 then return nil end
+    if #body~=0x4e00 then return nil end
     local map={}
     local function set(o,marker,value)
         if get32(body,o)~=marker then return false end

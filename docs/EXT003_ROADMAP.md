@@ -9,7 +9,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
 | 2. Seguridad y concurrencia | Evaluado; activación bloqueada (2A cerrado, 2B sin exclusión global, 2C decisión registrada) | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
 | 3. Integración y activación de fusión | Preparación privada 3A/3B completada; 3C bloqueada | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
-| 4. Solidificación | Preparación privada 4.1; compilación pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
+| 4. Solidificación | 4.1 completado en alcance privado; 4.2 pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
@@ -44,13 +44,13 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 
 ## Bloque 4 — solidificación estática 1x1
 
-- [ ] 4.1. Contrato de fábrica y verificación de publicación: análisis completado, helper privado thermal_solid_created_cell incorporado; falta acreditar compilación. No confundir retorno de cuerpo con publicación del slot.
+- [x] 4.1. Contrato de fábrica y verificación de publicación: análisis completado, helper privado thermal_solid_created_cell compilado, run 46469754726 (10524 bytes, entrada 0x2720). No confundir retorno de cuerpo con publicación del slot.
 - [ ] 4.2. Preparación y recuperación de cuerpo parcial, conservación del líquido y transferencia térmica. No llamar a fábrica hasta acreditar exclusión y contrato de recuperación.
 - [ ] 4.3. Integración, entrega y validación manual; bloqueada por 2B/3C y contrato de creación.
 
 ## Pendientes y trazabilidad
 
-- Cotejo completo de native.S terminado (3B.2). Reutilizar tools/verify_native_block.py desde una copia exacta del repo o mediante construcción puntual GitHub Actions si no hay DNS/conexión local; ver procedimiento en docs/THERMODYNAMICS.md. V27 runtime FNV 791dd700 y 13 detours intactos; primera ruta estática 1x1 tipo 0. El último build privado 3B.3 es 10012 bytes, dispatch 0, execute 0x1C10, publish_result 0x20E0, no instalado; GCC 15.2.0, binutils 2.46. No reutilizar offsets históricos de otros builds.
+- Cotejo completo de native.S terminado (3B.2). Reutilizar tools/verify_native_block.py desde una copia exacta del repo o mediante construcción puntual GitHub Actions si no hay DNS/conexión local; ver procedimiento en docs/THERMODYNAMICS.md. V27 runtime FNV 791dd700 y 13 detours intactos; primera ruta estática 1x1 tipo 0. Build privado 4.1: 10524 bytes, dispatch 0, execute 0x1C10, publish_result 0x20E0, created_cell 0x2720, no instalado; GCC 15.2.0, binutils 2.46. No reutilizar offsets históricos de otros builds.
 - Conservar investigaciones de vida de GridWorld y retirada de referencias, escritores de estados, dominios de Lua/0xC42D30 y callbacks indirectos, física y chunk ownership en docs/THERMODYNAMICS.md. No repetirlas ni completarlas exhaustivamente si no afectan al contrato concreto.
 - Cotejo de otros despachos de VM, transición por contador y scheduler global según relevancia a 2B/2C; evidencia histórica no se borra.
 - Reintentos regionales, pares/lotes, excedente, exactitud numérica, casos límite y cruces de chunks: bloques 5/7 según dependencia. Persistencia SCTHERM1 y compatibilidad/compresión: bloque 6.

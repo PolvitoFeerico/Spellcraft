@@ -751,3 +751,7 @@ Se identifica mapa de ID de 64 bits a cuerpo (+0x18 del nodo) y se añade búsqu
 ### EXT-003 / etapa 6 — V25, reintento térmico sin aporte de energía (2026-11-29)
 
 Se añade propuesta explícita de fase líquido/gas completamente cargada con Q=0, reutilizando captura y commit existentes; contacto opcional phase_retry. Sin cambios de materia en consulta, ni ruta sólida habilitada. Por decisión del autor se aplazan fusión/solidificación y casos no bloqueantes hasta completar la etapa 8; continuar API propia y rendimiento/estabilidad/persistencia. Parche incremental ensamblado; 13 detours, sin validación Noita. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / etapa 7 — API termodinámica propia v1 (2026-11-29)
+
+Etapa 6 cerrada con alcance V25, sólidos y otros casos aplazados. API pública asíncrona Lua: cola FIFO de 64, resultados por ticket, arbitraje con contactos recurrentes, publicación y retirada por ciclo de mundo. Se conserva proveedor V25 y sus trece detours, sin modificación del bloque nativo. Solo estado Lua propietario; puente inter-VM y validación en juego pendientes. Ver docs/THERMODYNAMICS_API.md.

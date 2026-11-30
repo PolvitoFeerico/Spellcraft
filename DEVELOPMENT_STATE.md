@@ -4,7 +4,7 @@ Actualizado: 2026-11-29. Rama única: main.
 
 ## Tarea activa
 
-EXT-003: etapas 1/2 completadas; V1/V9/V14 compatibles según autor (sin mediciones térmicas); etapas 3/4/5 base acotada implementada. Etapa 6: V19 pares líquido↔gas con carga latente positiva y sustitución diferida; V20–V24 preflight sólido→líquido de solo lectura, recuperación no demostrada. V25 reintento explícito de fase líquido/gas completamente cargada sin aportar calor (provider.retry_charged_phase, contacto opcional phase_retry); propuesta y commit revalidado separados, reserva de código 0x5000 completa. Configuración vacía, conversiones opt-in, trece detours. Ensamblaje incremental y bloque compuesto cotejados, no recompilación independiente completa; V15–V25 pendientes de validación en Noita. Decisión del autor: avanzar etapas 6→7→8, posponer limitaciones no bloqueantes y fusión/solidificación hasta completar etapa 8. Ver docs/THERMODYNAMICS.md. Cerrar Noita antes de actualizar.
+EXT-003: etapas 1/2 completadas; V1/V9/V14 compatibles según autor (sin mediciones térmicas); etapas 3/4/5 base acotada implementada. Etapa 6 cerrada en alcance acotado V25 (gas→gas, líquido↔gas y reintento de fase cargada experimentales; sólidos aplazados). Etapa 7 iniciada: API v1 Lua sobre proveedor V25, cola FIFO de 64 solicitudes, tickets, arbitraje con trabajos recurrentes y ciclo de vida por mundo. Disponible solo en estado Lua propietario; puente inter-VM pendiente. Configuración vacía y conversiones opt-in, trece detours, bloque nativo sin cambios. Revisión de código estática; fuente nativo completo no recompilado independientemente; V15 en adelante pendientes de validación en Noita. Ver docs/THERMODYNAMICS.md y docs/THERMODYNAMICS_API.md. Cerrar Noita antes de actualizar.
 
 Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Los siete PNG requeridos están publicados y sus hashes Git coinciden con los del ZIP; la distribución de esta mecánica es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
@@ -59,7 +59,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- EXT-003: cerrar el alcance acotado de la etapa 6 sin resolver casos aplazados; avanzar etapa 7 (API propia) y luego etapa 8 (rendimiento, estabilidad y persistencia). Revisar interfaces, separar propuestas de mutaciones, mantener opciones opt-in. No reabrir investigación de sólidos ni introducir sondas. Las cuatro etapas de reaparición permanecen cerradas.
+- EXT-003: etapa 7, API v1 en estado propietario publicada. Próximo paso: definir y verificar comunicación desde estados Lua de entidades/hechizos, sin exponer un segundo propietario del buzón; completar integración pública y avanzar etapa 8 (rendimiento, estabilidad y persistencia). Mantener pendientes aplazados y opciones opt-in. Las cuatro etapas de reaparición siguen cerradas.
 
 ## Pendientes aplazados de EXT-003 (revisión posterior a la etapa 8)
 
@@ -70,6 +70,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 ## Referencias
 
 - docs/THERMODYNAMICS.md: plan y evidencia estática de EXT-003.
+- docs/THERMODYNAMICS_API.md: contrato, propiedad, uso y límites de API v1.
 - AGENTS.md: instrucciones permanentes.
 - ENGINE_EXTENSIONS.md: historial técnico.
 - docs/DAMAGE_API.md: contrato y limitaciones de EXT-002.

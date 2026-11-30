@@ -155,6 +155,8 @@ end
 
 -- EXT-003: native thermal storage; no default heat sources or material changes.
 -- A conflicting or unsupported executable leaves existing mechanics intact.
+-- Public API is published only after a complete successful world initialization.
+SpellCraftThermodynamics=nil
 local thermal_ok,thermal_provider=pcall(function()
     return dofile("mods/spellcraft/extensions/thermodynamics/native.lua").install()
 end)
@@ -162,8 +164,10 @@ if thermal_ok and thermal_provider then
     local thermal_scheduler
     local previous_thermal_world=OnWorldInitialized
     function OnWorldInitialized()
-        if previous_thermal_world then previous_thermal_world() end
+        SpellCraftThermodynamics=nil
+        if thermal_scheduler then thermal_scheduler.stop() end
         thermal_scheduler=nil
+        if previous_thermal_world then previous_thermal_world() end
         thermal_provider.reset()
         local ok,controller=pcall(function()
             local config=dofile("mods/spellcraft/extensions/thermodynamics/configuration.lua")
@@ -173,6 +177,7 @@ if thermal_ok and thermal_provider then
         end)
         if ok and controller then
             thermal_scheduler=controller
+            SpellCraftThermodynamics=controller.api
         else
             -- Discard any partially registered defaults during initialization.
             thermal_provider.reset()

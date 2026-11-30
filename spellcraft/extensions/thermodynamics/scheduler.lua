@@ -4,6 +4,7 @@ local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local phase=dofile("mods/spellcraft/extensions/thermodynamics/phase.lua")
 local LIMIT=256
+local PUBLIC_QUEUE_LIMIT=64
 local REGION_BATCH=64
 local SAMPLE_EDGES=256
 local SAMPLE_FRAMES=180
@@ -186,6 +187,95 @@ function M.new(provider,config)
     local anchor_x,anchor_y,last_refresh
     local active,cursor,last=nil,1,nil
     local scheduler={}
+    local queue={}
+    local running=false
+    local prefer_public=true
+    local api={version=1}
+    -- All native submissions remain owned by scheduler.update. A ticket
+    -- retains its result only as long as its consumer retains the closure.
+    local function resolve(ticket,status,a,b,c)
+        ticket.status,ticket.a,ticket.b,ticket.c=status,a,b,c
+    end
+    local function enqueue(job,options)
+        if not running then return nil,"thermodynamics unavailable" end
+        if #queue>=PUBLIC_QUEUE_LIMIT then return nil,"thermal queue full" end
+        if not coord(job.x) or not coord(job.y) then return nil,"invalid coordinates" end
+        if options==nil then options={} end
+        if type(options)~="table" or (options.convert~=nil and type(options.convert)~="boolean") then
+            return nil,"invalid request options"
+        end
+        local timeout=options.timeout_frames
+        if timeout==nil then timeout=30 end
+        if not integer(timeout,1,3600) then return nil,"invalid timeout" end
+        if options.convert and not (cross_class or in_place_gas) then
+            return nil,"conversion disabled"
+        end
+        job.timeout=timeout
+        job.convert=options.convert==true
+        local ticket={status="queued"}
+        job.ticket=ticket
+        queue[#queue+1]=job
+        -- No provider access, cancellation or raw pointer is exposed.
+        return {poll=function() return ticket.status,ticket.a,ticket.b,ticket.c end}
+    end
+    local function get_profile(material)
+        local id=provider.material_id(material)
+        return id and by_id[id]
+    end
+    function api.available() return running end
+    function api.get_temperature(x,y,options)
+        return enqueue({kind="get",x=x,y=y},options)
+    end
+    function api.set_temperature(x,y,celsius,options)
+        if not temperature(celsius) then return nil,"invalid temperature" end
+        return enqueue({kind="set",x=x,y=y,value=celsius},options)
+    end
+    function api.clear_temperature(x,y,options)
+        return enqueue({kind="clear",x=x,y=y},options)
+    end
+    function api.apply_energy(x,y,material,heat_j,options)
+        local p=get_profile(material)
+        if not p or not phase_rules.manages(p.id) or not finite(heat_j) or heat_j==0 then
+            return nil,"invalid phase profile or energy"
+        end
+        return enqueue({kind="energy",x=x,y=y,a=p,heat_j=heat_j},options)
+    end
+    function api.retry_charged_phase(x,y,material,options)
+        local p=get_profile(material)
+        if not p or not phase_rules.manages(p.id) then return nil,"invalid phase profile" end
+        return enqueue({kind="phase_retry",x=x,y=y,a=p},options)
+    end
+    function api.exchange_source(x,y,material,target,G,seconds,options)
+        local p=get_profile(material)
+        if not p or not temperature(target) then return nil,"invalid source profile or temperature" end
+        local f,err=physics.source_fraction(G,p.heat_capacity,seconds)
+        if f==nil then return nil,err end
+        local kind=phase_rules.manages(p.id) and "phase_source" or "source"
+        return enqueue({kind=kind,x=x,y=y,a=p,target=target,G=G,seconds=seconds},options)
+    end
+    -- Pair conversion, if enabled, is inherent to the native pair operation.
+    -- It cannot be enabled or disabled per request without changing native ABI.
+    function api.exchange_pair(x,y,axis,material_a,material_b,area,distance,seconds,options)
+        local a,b=get_profile(material_a),get_profile(material_b)
+        if not a or not b or not coord(x) or not coord(y)
+            or (axis~="horizontal" and axis~="vertical")
+            or not geometry({area=area,distance=distance}) then
+            return nil,"invalid pair profiles or geometry"
+        end
+        local along=axis=="vertical" and y or x
+        if along==2147483647 or along%512==511 then return nil,"cross-chunk pair" end
+        if options~=nil and (type(options)~="table" or options.convert~=nil) then
+            return nil,"pair conversion follows world configuration"
+        end
+        local G,err=physics.interface_conductance(a.conductivity,b.conductivity,area,distance)
+        if G==nil then return nil,err end
+        local fa,fb=physics.pair_fractions(a.heat_capacity,b.heat_capacity,G,seconds)
+        if fa==nil then return nil,fb end
+        return enqueue({kind=axis,x=x,y=y,a=a,b=b,G=G,seconds=seconds},options)
+    end
+    api.propose_phase=phase_rules.advance
+    api.prepare_conversion=phase_rules.prepare_conversion
+    scheduler.api=api
     -- Pure proposal remains available; native energy contacts stop before conversion.
     scheduler.propose_phase=phase_rules.advance
     scheduler.prepare_conversion=phase_rules.prepare_conversion
@@ -245,7 +335,10 @@ function M.new(provider,config)
         if not ok then return nil,err end
         ok,err=provider.enable_pair_gas_conversion(in_place_gas==true)
         if not ok then return nil,err end
-        return provider.enable_pair_cross_conversion(cross_class==true)
+        ok,err=provider.enable_pair_cross_conversion(cross_class==true)
+        if not ok then return nil,err end
+        running=true
+        return true
     end
     local function exchange(axis,x,y,a,b,G,seconds)
         local fn=axis=="vertical" and provider.exchange_pair_vertical or provider.exchange_pair
@@ -318,20 +411,54 @@ function M.new(provider,config)
             return task
         end
     end
-    local function finish(frame)
-        active.job.due=frame+active.job.interval
+    local function begin_public(frame)
+        local j=table.remove(queue,1)
+        if not j then return end
+        prefer_public=false
+        local ok,err
+        if j.kind=="get" then ok,err=provider.get(j.x,j.y)
+        elseif j.kind=="set" then ok,err=provider.set(j.x,j.y,j.value)
+        elseif j.kind=="clear" then ok,err=provider.clear(j.x,j.y)
+        elseif j.kind=="energy" then ok,err=provider.apply_energy(j.x,j.y,j.a.id,j.heat_j)
+        elseif j.kind=="phase_retry" then ok,err=provider.retry_charged_phase(j.x,j.y,j.a.id)
+        elseif j.kind=="phase_source" then
+            ok,err=provider.exchange_phase_source(j.x,j.y,j.a.id,j.target,j.G,j.a.heat_capacity,j.seconds)
+        elseif j.kind=="source" then
+            ok,err=provider.exchange_source(j.x,j.y,j.target,j.G,j.a.heat_capacity,j.seconds,j.a.id)
+        else ok,err=exchange(j.kind,j.x,j.y,j.a,j.b,j.G,j.seconds) end
+        if not ok then resolve(j.ticket,"rejected",err); return end
+        j.ticket.status="pending"
+        active={job=j,deadline=frame+j.timeout,phase="exchange"}
+    end
+    local function finish(frame,status,a,b,c)
+        local j=active.job
+        if j.ticket then resolve(j.ticket,status or "invalid",a,b,c)
+        else j.due=frame+j.interval end
         active=nil
     end
+    local function invalidate_requests()
+        if active then
+            provider.cancel()
+            if active.job.ticket then resolve(active.job.ticket,"world_reset_unconfirmed") end
+            active=nil
+        end
+        for _,j in ipairs(queue) do resolve(j.ticket,"world_reset") end
+        queue={}
+        prefer_public=true
+    end
+    function scheduler.stop()
+        running=false
+        invalidate_requests()
+    end
     function scheduler.update(frame)
-        if not integer(frame,0,2147483647) or frame==last then return end
+        if not running or not integer(frame,0,2147483647) or frame==last then return end
         if last and frame<last then
-            if active then provider.cancel(); active=nil end
+            invalidate_requests()
             for _,j in ipairs(jobs) do j.due=frame; j.samples=nil end
             last_refresh=nil
         end
         last=frame
         refresh_automatic(frame)
-        if #jobs==0 then return end
         if active then
             local j=active.job
             if active.phase=="scan" then
@@ -357,8 +484,9 @@ function M.new(provider,config)
                 finish(frame)
                 return
             end
-            local status,proposal=provider.poll()
-            if status=="transition_required" and (in_place_gas or cross_class) and active.phase~="conversion"
+            local status,proposal,material,details=provider.poll()
+            if status=="transition_required" and (not j.ticket or j.convert)
+                and (in_place_gas or cross_class) and active.phase~="conversion"
                 and (j.kind=="energy" or j.kind=="phase_source" or j.kind=="phase_retry") then
                 local prepared=phase_rules.prepare_conversion(proposal)
                 local destination=prepared and by_id[prepared.material]
@@ -378,21 +506,31 @@ function M.new(provider,config)
             end
             if status=="pending" then
                 if frame<active.deadline then return end
+                if j.ticket then
+                    provider.cancel()
+                    -- Completion may race cancellation. Do not claim rollback.
+                    finish(frame,"timeout_unconfirmed")
+                    return
+                end
                 if j.kind=="source" then provider.finish_batch() else provider.cancel() end
             end
-            finish(frame)
+            finish(frame,status,proposal,material,details)
             return
         end
+        -- Alternate public and due recurring jobs when both have work.
         -- At most one submission attempt per frame, no accumulated catch-up.
+        if prefer_public and #queue>0 then begin_public(frame); return end
         for _=1,#jobs do
             local j=jobs[cursor]
             cursor=cursor%#jobs+1
             if frame>=j.due then
+                prefer_public=true
                 active=begin(j,frame)
                 if not active then j.due=frame+j.interval end
                 return
             end
         end
+        if #queue>0 then begin_public(frame) end
     end
     return scheduler
 end

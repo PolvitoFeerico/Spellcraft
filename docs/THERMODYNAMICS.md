@@ -945,3 +945,7 @@ Se incorpora persistence.lua con formato SCTHERM1 little endian, manifiesto fís
 ## Etapa 8.2 — Checkpoint 4: captura nativa por fila
 
 Se implementa y compila capture.c (x86 freestanding, no instalado) para copiar registros V25 de líquido/gas asociados a palabras de una fila serializada; try-lock, sin punteros en salida. persistence.lua añade adaptación de IDs runtime a manifiesto SCTHERM1. Sin hook ni guardado funcional; asociación y ownership pendientes. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+## Etapa 8.2 — Checkpoint 5 y cierre del recorrido
+
+Identificado consumidor de marca descriptor+0xC8 en 0x73D746–0x73D78F, inserción de bloque 0x73C47A. restore.c y decode_native preparan restauración de imagen con validación y reservas conjuntas; componente x86 compilado, sin enlazar ni instalar. No se ha demostrado integración segura con guardado/carga. Etapa 8 recorrida con persistencia pendiente/deshabilitada; comienza revisión posterior a las ocho etapas por decisión del autor. Ver docs/THERMODYNAMICS_STABILITY.md.

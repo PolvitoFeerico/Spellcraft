@@ -256,6 +256,33 @@ function M.new(config)
         end
         return records
     end
+    -- Owner-side conversion of a fully validated appendix to native input.
+    -- No pointer is serialized, and no restoration is performed here.
+    function codec.decode_native(cx,cy,prefix,appendix)
+        local records,why=codec.decode(cx,cy,prefix,appendix)
+        if not records then return nil,why end
+        if #records==0 then return "",0 end
+        if type(CellFactory_GetName)~="function" or type(CellFactory_GetType)~="function" then
+            return nil,"material resolver unavailable"
+        end
+        local ids,bytes={},{}
+        table.sort(records,function(a,b) return a.index<b.index end)
+        for _,r in ipairs(records) do
+            local id=ids[r.material]
+            if not id then
+                local ok,v=pcall(CellFactory_GetType,r.material)
+                if not ok or not integer(v,1,65535) then return nil,"unknown native material" end
+                local found,name=pcall(CellFactory_GetName,v)
+                if not found or name~=r.material then return nil,"native material changed" end
+                id=v
+                ids[r.material]=v
+            end
+            local dir=r.direction==1 and 1 or (r.direction==-1 and 2 or 0)
+            bytes[#bytes+1]=u32(r.index)..u16(id)..string.char(r.class,dir)
+                ..f64(r.temperature)..f64(r.latent_j==0 and 0 or r.latent_j)
+        end
+        return table.concat(bytes),#records
+    end
     return codec
 end
 return M

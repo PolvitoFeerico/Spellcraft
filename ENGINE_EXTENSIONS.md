@@ -779,3 +779,7 @@ Formato y staging Lua acotados implementados, validación íntegra de apéndice 
 ### EXT-003 / etapa 8.2 — checkpoint 4, captura nativa por fila
 
 capture.c copia registros V25 de líquido/gas bajo try-lock, sin retener punteros; compilado ELF32-i386 sin relocaciones. Adaptador Lua convierte IDs runtime a nombres y manifiesto. No se instala ni se escribe partida: ownership de imagen y restauración pendientes. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 / etapa 8.2 — restauración y cierre de alcance
+
+restore.c reserva una imagen de registros antes de publicar overrides y energía; decode_native resuelve IDs. Compilación x86 verificada con relocación local .rodata.cst8 pendiente de enlace, sin instalación. Se identifica inserción posterior a marca de carga. Etapa 8 recorrida con persistencia incompleta y deshabilitada; revisión posterior a ocho etapas activa. Ver docs/THERMODYNAMICS_STABILITY.md.

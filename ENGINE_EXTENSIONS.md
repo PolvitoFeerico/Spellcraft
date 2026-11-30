@@ -879,3 +879,7 @@ Resuelto el bloqueo de transferencia del coordinador C del commit 09a1d4d sin de
 ### EXT-003 / revisión — pertenencia del proxy al árbol físico
 
 0x9BD6E0/0x9BD820 y 0x9B7590/0x9B7E90 identifican árbol broadphase physics+0x191DC, stride de nodo 0x38, hoja activa con altura 0, hijos -1 y referencia proxy+0x28→nodo+0x20. Guarda proxy_tree_ready comprueba límites, ascendencia y hermanos locales hasta raíz, con máximo de 64 pasos; no acredita subárboles completos ni exclusividad. Componente privado recompilado dos veces, .text 7772 bytes, SHA-256 0e76ed1bd479733964e183da563e32ade414e44e1a196bcdba1c14bd1aef099e, entrada 0x1A20. Sin instalación ni cambios en runtime V27. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — rebalanceo nativo y publicación del mundo
+
+0x9B8040 rota nodos locales según diferencia de alturas; sus ocho CALL estáticos son a 0x9B3360 (combinación AABB, sin llamadas). 0x9B7E90 retorna si retira raíz, sustituye padre por hermano y rebalancea ascendencia si existe abuelo. 0x9B76A0 también retira/reinserta hojas. No añadir recorrido total ni sustituir invariantes nativas. Publicación: 0x6F1933 construye GridWorld, 0x6F1940 guarda coordinator+0x44; 0x6AFF33 guarda coordinator en propietario+0x20; 0x636119/0x636122 publica singleton+0xC/+0x10 desde el mismo coordinador. Identidad inicial acreditada, retirada/afinidad pendientes. Componente 743d358 y V27 sin cambios. Ver docs/THERMODYNAMICS.md.

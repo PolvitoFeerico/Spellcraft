@@ -8,7 +8,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 |---|---|---|
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
 | 2. Seguridad y concurrencia | Evaluado; activación bloqueada (2A cerrado, 2B sin exclusión global, 2C decisión registrada) | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
-| 3. Integración y activación de fusión | Preparación privada 3A iniciada; activación bloqueada | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
+| 3. Integración y activación de fusión | Preparación privada 3A/3B completada; 3C bloqueada | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
 | 4. Solidificación | Pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
@@ -36,15 +36,15 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 2C termina como evaluación con bloqueo, no como cierre seguro. Se pasa a la preparación independiente de bloque 3 sin activar nada. El futuro dispatcher debe adquirir/poseer la solicitud exclusiva, impedir reentrada propia, formar ticket local y preservar FP, ejecutar una sola vez y publicar resultado terminal. Si la entrega no puede realizarse, debe impedir otra ejecución y suspender la sesión sin reintentar energía ni reparar estructuras inciertas. El timeout existente contiene únicamente la solicitud original todavía pendiente; no acredita protección contra reutilización de mailbox. Antes de integración resolver este último contrato (latch de contención o propiedad de solicitud demostrada). No instalar hasta resolver R1/R2.
 
 - [x] 3A. Primera pieza privada: thermal_solid_publish_result, estados 5/12/14 y entrega bajo side lock, compilada. Sin caller.
-- [ ] 3B. Preparación del dispatcher privado.
+- [x] 3B. Preparación del dispatcher privado (sin integración en runtime).
   - [x] 3B.1. Integridad de plantilla V27 y firmas: 20480 bytes, FNV 791dd700, 84/84 marcadores, 13/13 detours.
   - [x] 3B.2. Reensamblado completo: run GitHub Actions 46457761501, de52a2a, 20480/20480 bytes idénticos, SHA-256 9171599b0299bf7a95b49800b08a1aace6baf8d4c5992d5f24c8b7acc96bec17. La construcción se trasladó a GitHub; la conectividad local no se reparó. Workflow puntual retirado.
-  - [ ] 3B.3. Preparar dispatcher privado no enlazado, ticket local, ABI/FP y contención de fallo de entrega.
+  - [x] 3B.3. Dispatcher privado implementado y compilado: ticket local, wrapper cdecl con FXSAVE/FXRSTOR, gate externo atómico y cuarentena ante 14/entrega fallida. Run 46459124957. Contención del caller y exclusividad del mailbox quedan en 3C.
 - [ ] 3C. Resolver admisión R1/R2 y entrega/reentrada, enlazar e instalar únicamente cuando se acrediten; validación manual del autor.
 
 ## Pendientes y trazabilidad
 
-- Cotejo completo de native.S terminado (3B.2). Reutilizar tools/verify_native_block.py desde una copia exacta del repo o mediante construcción puntual GitHub Actions si no hay DNS/conexión local; ver procedimiento en docs/THERMODYNAMICS.md. V27 runtime FNV 791dd700 y 13 detours intactos; primera ruta estática 1x1 tipo 0. El último build privado 3A es 8646 bytes, execute 0x1AD0, publish_result 0x1F40, no instalado.
+- Cotejo completo de native.S terminado (3B.2). Reutilizar tools/verify_native_block.py desde una copia exacta del repo o mediante construcción puntual GitHub Actions si no hay DNS/conexión local; ver procedimiento en docs/THERMODYNAMICS.md. V27 runtime FNV 791dd700 y 13 detours intactos; primera ruta estática 1x1 tipo 0. El último build privado 3B.3 es 10012 bytes, dispatch 0, execute 0x1C10, publish_result 0x20E0, no instalado; GCC 15.2.0, binutils 2.46. No reutilizar offsets históricos de otros builds.
 - Conservar investigaciones de vida de GridWorld y retirada de referencias, escritores de estados, dominios de Lua/0xC42D30 y callbacks indirectos, física y chunk ownership en docs/THERMODYNAMICS.md. No repetirlas ni completarlas exhaustivamente si no afectan al contrato concreto.
 - Cotejo de otros despachos de VM, transición por contador y scheduler global según relevancia a 2B/2C; evidencia histórica no se borra.
 - Reintentos regionales, pares/lotes, excedente, exactitud numérica, casos límite y cruces de chunks: bloques 5/7 según dependencia. Persistencia SCTHERM1 y compatibilidad/compresión: bloque 6.

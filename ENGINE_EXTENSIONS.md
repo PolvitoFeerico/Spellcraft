@@ -859,3 +859,7 @@ Descriptor+0xA4/A8 recorre registros de cuerpo de 0x70 bytes; +0xB0/B4 recorre r
 ### EXT-003 / revisión — dominio de guardado y transición Lua
 
 0x620D50 guarda por petición antes de física en la invocación de DeathMatch estudiada. 0x6B1B30 es otro slot de la misma vtable; 0x6E9CC0 se llama durante ruta de finalización que marca estado 2. Registro Lua confirma BiomeMapLoad→0x7A75C0→guardado y BiomeMapLoad_KeepPlayer→0x7A71D0→transición. 0xC43B52 pertenece a transición por contador, con dos llamadores del contenedor superior. No se acredita afinidad de hilo de scripts ni despacho virtual. V27 intacto. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — callbacks globales Lua y registro de VM
+
+0x7EE340 ejecuta callbacks vía lua_pcall síncrono. OnWorldPreUpdate en 0x6B3220 y OnWorldPostUpdate en 0x6B330F delimitan el ciclo físico ordinario; mismo vector global de contextos. Registro de API corregido a 0x7EA410 (0x7EA140 es StreamingSetVotingEnabled); creación de estado 0x7EF130 llama registro. Otras rutas de VM y afinidad/reentrada pendientes. V27 intacto, modo 6 no publicado. Ver docs/THERMODYNAMICS.md.

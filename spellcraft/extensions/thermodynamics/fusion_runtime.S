@@ -169,3 +169,52 @@ fusion_world:
  cmp dword ptr [STATE],1
  push WORLD_CONT
  ret
+
+# Ordinary class-1 materials include powders implemented as CLiquidCell.
+# Keep the existing factory, insertion, ownership and snapshot validation.
+# Only relax the source/destination class matrix to 1->1. No solid/fires
+# are accepted through this path; gas->gas retains its separate setter.
+.equ ORD_VISIT_CONT,0xa1b20010
+.equ ORD_VALIDATE_CONT,0xa1b20011
+.equ ORD_PAIR_CONT,0xa1b20012
+.equ ORD_PAIR_REJECT,0xa1b20013
+.globl fusion_ordinary_visit
+fusion_ordinary_visit:
+ mov eax,edi
+ cmp edi,1
+ jne 1f
+ cmp dword ptr [esi+0x38],1
+ je 2f
+1:
+ xor eax,3
+2:
+ push ORD_VISIT_CONT
+ ret
+.globl fusion_ordinary_validate
+fusion_ordinary_validate:
+ mov eax,edi
+ cmp edi,1
+ jne 1f
+ cmp dword ptr [edx+0x38],1
+ je 2f
+1:
+ xor eax,3
+2:
+ push ORD_VALIDATE_CONT
+ ret
+.globl fusion_ordinary_pair
+fusion_ordinary_pair:
+ cmp dword ptr [esp+8],1
+ jne 1f
+ cmp dword ptr [edi+0x38],1
+ jne 1f
+ mov ecx,1
+ mov [esp+12],ecx
+1:
+ cmp [edi+0x38],ecx
+ jne 2f
+ push ORD_PAIR_CONT
+ ret
+2:
+ push ORD_PAIR_REJECT
+ ret

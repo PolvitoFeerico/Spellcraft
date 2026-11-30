@@ -357,24 +357,41 @@ static int fusion_proposal(volatile u32 *s,const retirement_ticket *t,u32 source
                            fusion_snapshot *out,thermal_double *temperature) {
     volatile u32 *r,*entry,*dest,*cap;
     thermal_double threshold,limit,progress,excess,capacity,source_capacity,value;
-    u32 k,found=0;
+    u32 k,found=0,direction=s[0x444/4];
     if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 || s[0x468/4]!=t->world ||
         s[20]!=(u32)t->x || s[21]!=(u32)t->y || s[36]!=3 || s[37]!=1 ||
         s[38]!=t->old_cell || s[49]!=t->material || s[50]!=source_id ||
-        s[51]!=source_id || s[58]!=1 || s[0x444/4]!=1) return 0;
+        s[51]!=source_id || s[58]!=1 || direction>1) return 0;
     entry=bucket(s,t->old_cell);
     r=0;
     for(k=0;k<8;++k,entry+=4) if(entry[0]==t->old_cell) {r=entry;++found;}
-    if (found!=1 || (u32)r!=s[0x440/4] || r[1]!=1 || r[2]!=s[0x448/4] ||
-        r[3]!=s[0x44c/4] || r[0x303000/4]!=s[0x450/4] || r[0x303004/4]!=s[0x454/4]) return 0;
+    /* A proposal may reach the threshold in one energy operation, starting
+     * from a default profile or a sensible override with no latent progress.
+     * The captured record pointer and bits must still be exact. Never read
+     * latent storage via the implicit profile (it has a different layout). */
+    if (found>1) return 0;
+    if (!found) {
+        r=s+0x201000/4+source_id*4;
+        if (r[0]!=1 || direction) return 0;
+    }
+    if ((u32)r!=s[0x440/4] || r[1]!=direction || r[2]!=s[0x448/4] ||
+        r[3]!=s[0x44c/4]) return 0;
+    progress.words[0]=0; progress.words[1]=0;
+    if (direction) {
+        if (!found || r[0x303000/4]!=s[0x450/4] ||
+            r[0x303004/4]!=s[0x454/4]) return 0;
+        progress=load_double(r+0x303000/4);
+    }
     entry=s+0x504000/4+source_id*16;
-    if (entry[0]!=t->material || entry[2]!=r[2] || entry[3]!=r[3] ||
-        entry[2]!=s[22] || entry[3]!=s[23]) return 0;
+    if (entry[0]!=t->material || entry[2]!=s[22] || entry[3]!=s[23] ||
+        (direction && (entry[2]!=r[2] || entry[3]!=r[3])) ||
+        !valid_celsius(load_double(r+2))) return 0;
     threshold=load_double(entry+2); limit=load_double(entry+4);
-    source_capacity=load_double(entry+6); progress=load_double(r+0x303000/4);
+    source_capacity=load_double(entry+6);
     excess=load_double(s+56); cap=s+0x904000/4+t->material*2; capacity=load_double(cap);
     if (!valid_celsius(threshold) || !finite_double(limit) ||
-        !finite_double(progress) || progress.value<=0 || progress.value>limit.value ||
+        limit.value<0 || !finite_double(progress) ||
+        (direction && progress.value<=0) || progress.value>limit.value ||
         !finite_double(excess) || excess.value<0 || !finite_double(capacity) || capacity.value<=0 ||
         !finite_double(source_capacity) || source_capacity.value<=0) return 0;
     cap=s+0x904000/4+source_id*2;

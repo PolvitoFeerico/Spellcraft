@@ -851,3 +851,7 @@ Marca asociación+0x2F consumida en 0x718EA8 y 0x73F747: llaman 0x4AD3F0(body,1)
 ### EXT-003 / revisión — espera condicional de integración de chunks
 
 Descriptor+0xA4/A8 recorre registros de cuerpo de 0x70 bytes; +0xB0/B4 recorre registros de unión de 0x88 bytes. Si ambos vacíos se omite espera y reconstrucción de cuerpos, pero permanece recorrido de bordes, activación y limpieza de slots de sólidos por identidad. Creación física 0x9BF120/0x9BF3D0 comprueba flags localmente, no son mutex. La integración ordinaria ocurre después del candidato; dominio de otros llamadores e identidad descriptor/mundo global pendientes. V27 intacto. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — integración alternativa durante guardado/transición
+
+0x7420F0 drena cola de carga, consolida mapa auxiliar, recorre grid y descarga bloques con argumento 0. Dos llamadores directos: guardado 0x7422C0 (archivos .stream_info, world_pixel_scenes.bin, worldsim.bin, .autosave) y transición 0x7A6BA0. Se localizaron cuatro y dos sitios de llamada respectivos; falta acreditar dominio de ejecución común y reentrada. V27 intacto; sin activación de fusión. Ver docs/THERMODYNAMICS.md.

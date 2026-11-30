@@ -168,9 +168,12 @@ function OnWorldInitialized()
     if thermal_bridge_module then pcall(thermal_bridge_module.disable) end
     if previous_thermal_bridge_world then previous_thermal_bridge_world() end
 end
-local thermal_ok,thermal_provider=pcall(function()
+local thermal_ok,thermal_provider,thermal_reason=pcall(function()
     return dofile("mods/spellcraft/extensions/thermodynamics/native.lua").install()
 end)
+if not thermal_ok or not thermal_provider then
+    print("[SpellCraft EXT-003] V28 installation: "..tostring(thermal_ok and thermal_reason or thermal_provider))
+end
 if thermal_ok and thermal_provider then
     local thermal_scheduler,thermal_bridge,last_thermal_frame
     local function start_thermal_bridge()

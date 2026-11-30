@@ -3,8 +3,10 @@
 local M={}
 local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
-local DATA_SIZE,CODE_SIZE=0x984000,0x5000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V27\0"
+local DATA_SIZE,CODE_SIZE=0x985000,0x5000
+local RUNTIME_SIZE=0x10000
+local MAGIC="SPELLCRAFT_EXT003_CELL_V28\0"
+local runtime=dofile("mods/spellcraft/extensions/thermodynamics/fusion_runtime.lua")
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
     n=n%U32
@@ -30,7 +32,7 @@ sites[#sites+1]={rva=0xac0c3,slot=0x1400,original=hex"8b 45 0c 89 41 14",before=
 sites[#sites+1]={rva=0x31a7c4,slot=0x2880,original=hex"8b 8f 30 05 00 00",before=hex"e8 4c 25 00 00",after=function() return hex"b0 01 81 c1 d8 91 01 00" end}
 local function life_after(base) return hex"56 8b f1 c7 06"..u32(base+0xbef78c)..hex"74 0a" end
 for i=1,#sites do local s=sites[i]; s.slot=s.slot or (i-1)*0x40; s.after=s.after or life_after end
-local function build(base,storage)
+local function build(base,storage,pcall_addr)
     local body=dofile("mods/spellcraft/extensions/thermodynamics/code.lua")
     if type(body)~="string" or #body~=CODE_SIZE then return nil end
     -- Check the complete unrelocated V27 payload, not only its markers.
@@ -89,9 +91,10 @@ local function build(base,storage)
     while p<#body do
         if map[p] then out[#out+1]=map[p]; p=p+4 else out[#out+1]=body:sub(p+1,p+1); p=p+1 end
     end
-    return table.concat(out)
+    return runtime.build(base,storage,table.concat(out),pcall_addr)
 end
 local function patch(base,storage,s)
+    if s.pointer then return u32(storage+DATA_SIZE+s.slot) end
     return "\233"..u32(storage+DATA_SIZE+s.slot-(base+s.rva+5))..string.rep("\144",#s.original-5)
 end
 local function open(allow_install)
@@ -99,6 +102,7 @@ local function open(allow_install)
     if ffi.arch~="x86" or ffi.os~="Windows" then return nil,"unsupported platform" end
     ffi.cdef[[
         void* __stdcall GetModuleHandleA(const char*);
+        void* __stdcall GetProcAddress(void*, const char*);
         void* __stdcall GetCurrentProcess(void);
         void* __stdcall VirtualAlloc(void*, size_t, uint32_t, uint32_t);
         int __stdcall VirtualFree(void*, size_t, uint32_t);
@@ -123,17 +127,31 @@ local function open(allow_install)
         or get32(pe,40)~=0x9fd290 or get32(pe,80)~=0xee9000 then return nil,"unknown build" end
     if read(base+0x3048c0,5)~=hex"55 8b ec 6a ff"
         or read(base+0x31b080,8)~=hex"55 8b ec 51 8b c1 53 8b" then return nil,"factory or insertion signature mismatch" end
+    local lua_module=k.GetModuleHandleA("lua51.dll")
+    if lua_module==nil then return nil,"Lua runtime unavailable" end
+    local pcall_symbol=k.GetProcAddress(lua_module,"lua_pcall")
+    if pcall_symbol==nil then return nil,"Lua protected call unavailable" end
+    local pcall_addr=tonumber(ffi.cast("uintptr_t",pcall_symbol))
+    local install_sites={}
+    for _,s in ipairs(sites) do install_sites[#install_sites+1]=s end
+    for _,s in ipairs(runtime.sites(pcall_addr)) do install_sites[#install_sites+1]=s end
+    local sites=install_sites
     local storage,original_count=nil,0
     for _,s in ipairs(sites) do
         local addr=base+s.rva
-        local after=s.after(base)
-        if (s.before and read(addr-#s.before,#s.before)~=s.before) or read(addr+#s.original,#after)~=after then return nil,"site context mismatch" end
+        local after=s.after and s.after(base)
+        if (s.before and read(addr-#s.before,#s.before)~=s.before) or (after and read(addr+#s.original,#after)~=after) then return nil,"site context mismatch" end
         local now=read(addr,#s.original)
         if not now then return nil,"unreadable site" end
         if now==s.original then original_count=original_count+1
         else
-            if now:byte(1)~=0xe9 then return nil,"unknown patch" end
-            local candidate=(addr+5+get32(now,1))%U32-DATA_SIZE-s.slot
+            local candidate
+            if s.pointer then
+                candidate=get32(now,0)-DATA_SIZE-s.slot
+            else
+                if now:byte(1)~=0xe9 then return nil,"unknown patch" end
+                candidate=(addr+5+get32(now,1))%U32-DATA_SIZE-s.slot
+            end
             if candidate<=0 or candidate%0x1000~=0 or (storage and candidate~=storage) then return nil,"unknown jump" end
             storage=candidate
             if now~=patch(base,storage,s) then return nil,"unknown patch padding" end
@@ -141,19 +159,35 @@ local function open(allow_install)
     end
     if storage then
         if original_count~=0 or read(storage,#MAGIC)~=MAGIC then return nil,"partial or foreign installation" end
-        local body=build(base,storage)
+        local body=build(base,storage,pcall_addr)
         if not body or read(storage+DATA_SIZE,#body)~=body then return nil,"native code mismatch" end
     else
         if not allow_install then return nil,"not installed" end
-        local allocation=k.VirtualAlloc(nil,DATA_SIZE+CODE_SIZE,0x3000,0x04)
+        -- Install only at mod initialization, with no outstanding native
+        -- scheduler slots. Never patch live worker execution mid-world.
+        for _,rva in ipairs({0xe051c0,0xe051c4}) do
+            local raw=read(base+rva,4)
+            if not raw then return nil,"scheduler root unreadable" end
+            local scheduler=get32(raw,0)
+            if scheduler~=0 then
+                local h=read(scheduler+0xc,12)
+                if not h or get32(h,8)~=8192 then return nil,"scheduler layout mismatch" end
+                local slots=read(get32(h,0),8192*0x28)
+                if not slots then return nil,"scheduler slots unreadable" end
+                for i=0,8191 do
+                    if get32(slots,i*0x28+0x1c)~=0 then return nil,"scheduler busy at startup" end
+                end
+            end
+        end
+        local allocation=k.VirtualAlloc(nil,DATA_SIZE+RUNTIME_SIZE,0x3000,0x04)
         if allocation==nil then return nil,"allocation failed" end
         storage=tonumber(ffi.cast("uintptr_t",allocation))
-        local body=build(base,storage)
+        local body=build(base,storage,pcall_addr)
         if not body then k.VirtualFree(allocation,0,0x8000); return nil,"native code invalid" end
         local code=storage+DATA_SIZE
         ffi.copy(ptr(storage),MAGIC,#MAGIC); ffi.copy(ptr(code),body,#body)
         local old=ffi.new("uint32_t[1]")
-        if k.VirtualProtect(ptr(code),CODE_SIZE,0x20,old)==0 or k.FlushInstructionCache(process,ptr(code),CODE_SIZE)==0 then
+        if k.VirtualProtect(ptr(code),RUNTIME_SIZE,0x20,old)==0 or k.FlushInstructionCache(process,ptr(code),RUNTIME_SIZE)==0 then
             k.VirtualFree(allocation,0,0x8000); return nil,"native code protection failed"
         end
         local pages,seen={},{}
@@ -209,6 +243,8 @@ local function open(allow_install)
     local pair_gas_enable=ffi.cast("int (__cdecl *)(int)",code+0x3c00)
     local pair_cross_enable=ffi.cast("int (__cdecl *)(int)",code+0x4000)
     local provider={}
+    local control=ffi.cast("volatile uint32_t*",storage+0x984000)
+    local mailbox=ffi.cast("volatile uint32_t*",storage)
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end
     local function request(op,x,y,value,w,h,batch,fraction,expected,capacity)
         if not coordinate(x) or not coordinate(y) then return nil,"invalid coordinates" end
@@ -413,8 +449,8 @@ local function open(allow_install)
     end
     -- Read-only eligibility for the next cross-class transaction. Not a
     -- reservation or authorization; consumes the preceding proposal once.
-    -- V20 solid->liquid eligibility is deferred to the owning world phase;
-    -- the result does not enable a solid commit.
+    -- Read-only solid eligibility is deferred to the owning world phase.
+    -- V28 uses a separate, synchronized mode-6 path for explicit commits.
     function provider.preflight_cross_class()
         if cross_submit(0,0)~=1 then return nil,"no eligible transition proposal" end
         return true
@@ -430,6 +466,9 @@ local function open(allow_install)
         return true
     end
     local function collect(finish)
+        if tonumber(control[1])==2 or (tonumber(control[2])~=0 and tonumber(mailbox[0x458/4])==6) then
+            return "converted_unconfirmed"
+        end
         local result=ffi.new("uint32_t[16]")
         local state=tonumber(poll(result,finish and 1 or 0))
         -- Irreversible uncertainty takes priority over the payload layout.
@@ -486,8 +525,14 @@ local function open(allow_install)
     end
     function provider.poll() return collect(false) end
     function provider.finish_batch() return collect(true) end
-    function provider.cancel() cancel() end
-    function provider.reset() reset() end
+    function provider.cancel()
+        if tonumber(control[1])==1 then return nil,"fusion owns mailbox" end
+        cancel(); return true
+    end
+    function provider.reset()
+        if tonumber(control[1])==1 then return nil,"fusion owns mailbox" end
+        reset(); return true
+    end
     return provider
 end
 function M.install() return open(true) end

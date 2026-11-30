@@ -7,12 +7,16 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | Bloque | Estado actual | Criterio de salida |
 |---|---|---|
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
-| 2. Seguridad y concurrencia | Prioridad activa; R1/R2 pendientes, guarda R2 parcial | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
-| 3. Integración y activación de fusión | Preparación privada 3A/3B completada; 3C bloqueada | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
+| 2. Seguridad y concurrencia | V28 integrado, validación manual pendiente; alcance experimental | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
+| 3. Integración y activación de fusión | V28 activo por regla explícita; validación manual pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
 | 4. Solidificación | Pausado por decisión del autor; 4.1 privado completado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
+
+## Entrega funcional V28 — 2026-11-30
+
+Decisión del autor: cerrar la integración en una única entrega funcional, no acumular más helpers privados. V28 conecta dominio común a productores nativos comprobados, protege `lua_pcall` del PE y excluye nuevas publicaciones en tres entradas del scheduler; bajo exclusión comprueba 16384 slots nativos, difiere si alguno está activo. Modo 6 conectado al recorrido de propuesta y despacho de mundo. Configuración habilita conversiones cross-class con perfiles explícitos. Instalador verifica las 53 firmas/punteros, mantiene V27 como plantilla base y añade payload compilado, página de control y cuatro overlays. No equivale a prueba manual ni a exclusión de cualquier código arbitrario/FFI fuera del dominio; no afirmar R1/R2 universalmente resueltos. Validación del autor: arranque en frío, juego normal y transición 1x1 con regla y aporte de calor. 4.2 y siguientes permanecen pausados hasta resultado. Las siguientes secciones conservan la trazabilidad de la investigación anterior; los estados privados de 3B y bloqueos históricos no describen la instalación V28 actual.
 
 ## Bloque 2 — alcance finito
 
@@ -42,7 +46,7 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
   - [x] 3B.1. Integridad de plantilla V27 y firmas: 20480 bytes, FNV 791dd700, 84/84 marcadores, 13/13 detours.
   - [x] 3B.2. Reensamblado completo: run GitHub Actions 46457761501, de52a2a, 20480/20480 bytes idénticos, SHA-256 9171599b0299bf7a95b49800b08a1aace6baf8d4c5992d5f24c8b7acc96bec17. La construcción se trasladó a GitHub; la conectividad local no se reparó. Workflow puntual retirado.
   - [x] 3B.3. Dispatcher privado implementado y compilado: ticket local, wrapper cdecl con FXSAVE/FXRSTOR, gate externo atómico y cuarentena ante 14/entrega fallida. Run 46459124957. Contención del caller y exclusividad del mailbox quedan en 3C.
-- [ ] 3C. Resolver admisión R1/R2 y entrega/reentrada, enlazar e instalar únicamente cuando se acrediten; validación manual del autor. Revisión acotada: escritores de mailbox y consumidores de cancelación/reset delimitados, contrato de gate compartido propuesto (no implementado); R1/R2 permanecen sin exclusión acreditada. Preparación independiente 4.1 histórica completada; no avanzar 4.2 por prioridad revisada del autor.
+- [ ] 3C. V28 enlazado e incorporado al instalador; pendiente validación manual del autor de exclusión, estabilidad y fusión 1x1. Revisión acotada: escritores de mailbox y consumidores de cancelación/reset delimitados, contrato de gate compartido propuesto (no implementado); R1/R2 permanecen sin exclusión acreditada. Preparación independiente 4.1 histórica completada; no avanzar 4.2 por prioridad revisada del autor.
 
 ## Bloque 4 — solidificación estática 1x1
 

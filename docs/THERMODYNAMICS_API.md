@@ -29,11 +29,11 @@ Las coordenadas son enteros mundiales de 32 bits. Los nombres de material se res
 | set_temperature | x,y,celsius,options | Fija temperatura de celda presente en la visita; no representa energía conservada ni preservación de meseta. |
 | clear_temperature | x,y,options | Elimina override de celda; no borra materia. |
 | apply_energy | x,y,material,heat_j,options | Energía firmada no nula; requiere perfil con regla de fase. |
-| retry_charged_phase | x,y,material,options | Q=0; propuesta solo si fase de líquido/gas completamente cargada. |
+| retry_charged_phase | x,y,material,options | Q=0; propuesta para fase completamente cargada según clases soportadas por la ruta nativa. |
 | exchange_source | x,y,material,target,G,seconds,options | Contacto con reservorio fijo; usa C registrada en perfil y ruta de fase cuando corresponda. |
 | exchange_pair | x,y,axis,material_a,material_b,area,distance,seconds,options | Conducción entre dos celdas filtradas; axis horizontal/vertical; no atraviesa chunks. G calculada con conductividades configuradas. |
 
-options puede omitirse. timeout_frames es entero 1..3600 (por defecto 30) desde la admisión al buzón, no desde la cola. convert=true solicita, para apply_energy/retry_charged_phase/exchange_source de fase, que el controlador prepare y ejecute la conversión si las opciones globales lo autorizan; por defecto devuelve propuesta sin commit. convert=true no habilita clases nuevas; se rechaza si no hay opción global. En exchange_pair no se admite convert: la conversión forma parte de la transacción nativa bajo la configuración global del mundo. En lectura/escritura directa y fuente sin fase, convert no cambia la operación. No se permite autorizar una propuesta antigua desde un ticket de consumidor: se conserva una única ventana de revalidación propiedad del controlador. Fusión/solidificación y plasma no se habilitan.
+options puede omitirse. timeout_frames es entero 1..3600 (por defecto 30) desde la admisión al buzón, no desde la cola. convert=true solicita, para apply_energy/retry_charged_phase/exchange_source de fase, que el controlador prepare y ejecute la conversión si las opciones globales lo autorizan; por defecto devuelve propuesta sin commit. convert=true no habilita clases nuevas; se rechaza si no hay opción global. En exchange_pair no se admite convert: la conversión forma parte de la transacción nativa bajo la configuración global del mundo. En lectura/escritura directa y fuente sin fase, convert no cambia la operación. No se permite autorizar una propuesta antigua desde un ticket de consumidor: se conserva una única ventana de revalidación propiedad del controlador. V28 permite fusión estática 1x1→líquido en apply_energy/exchange_source con convert=true y regla compatible; multicelda, dinámicos, solidificación y plasma no se habilitan.
 
 Funciones puras disponibles: propose_phase(state,heat_j) y prepare_conversion(proposal), contratos de phase.lua. Calculan estados/propuestas sin tocar el mundo. No equivalen a una operación nativa ni registran perfiles. El registro de perfiles, constantes y reglas continúa en configuration.lua durante el inicio de mundo; no se permite reconfigurar a mitad de una transacción.
 
@@ -45,7 +45,7 @@ Cola FIFO de hasta 64 solicitudes en espera más un único trabajo activo; se al
 
 ## Integración y reutilización
 
-1. Mantener configuration.lua con perfiles y reglas declarados; por defecto está vacío.
+1. Mantener configuration.lua con perfiles y reglas declarados; V28 activa cross_class_conversion, pero por defecto no inventa perfiles ni fuentes. Sin ellos no se producen cambios visibles de material.
 2. Obtener API con api.lua en estado propietario; comprobar disponibilidad.
 3. Encolar operación, conservar ticket y consultar su estado en actualizaciones posteriores.
 4. Tratar converted_unconfirmed, phase_charged y timeout_unconfirmed de forma explícita; nunca reenviar energía automáticamente.

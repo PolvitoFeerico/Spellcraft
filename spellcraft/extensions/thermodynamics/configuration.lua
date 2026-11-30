@@ -33,8 +33,10 @@
 -- A transition_required result is a proposal only; opt-in conversions revalidate it.
 -- in_place_gas_conversion=true permits compatible gas->gas rules, no allocation,
 -- both for individual energy/source requests and for joint pair transactions.
--- cross_class_conversion=true enables bounded experimental liquid<->gas conversion.
+-- cross_class_conversion=true enables bounded experimental liquid<->gas conversion
+-- and V28 solid static 1x1 -> liquid fusion on explicit compatible phase rules.
+-- No unconfigured vanilla material is assigned an invented phase rule.
 -- Explicit pairs may complete one positive latent heat transition before a deferred
 -- zero-excess replacement; regional batches still do not replace instances.
 -- Both options may be enabled together. The world-update phase processes one request.
-return {materials={},contacts={},automatic={enabled=false},phase_transitions={},in_place_gas_conversion=false,cross_class_conversion=false}
+return {materials={},contacts={},automatic={enabled=false},phase_transitions={},in_place_gas_conversion=false,cross_class_conversion=true}

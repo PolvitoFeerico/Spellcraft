@@ -947,3 +947,7 @@ Cotejadas cinco llamadas adicionales a 0x7EE340 y uso directo/por registro de IA
 ### EXT-003 / 2B — transferencia de admisión a trabajos R2
 
 Cotejados encolados 0x7404F2/0x7405AD/0x861905/0x73C3F1 y vtables+8 correspondientes; writer no publica handle, reserva de scope hijo debe preceder al encolado. Adaptadores privados submit_stream_job/complete_stream_job con selección cerrada de cuatro thunks y CAS para retener admisión. Sin instalación ni conexiones reales; falta cubrir raíces, correspondencia exacta de callbacks y limpieza posterior, R1 pendiente. Run 46476606269, .text 11351 bytes, dos builds idénticos; V27 20480 bytes idénticos. Workflow retirado, no instalado. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V28 — entrega funcional
+
+Dominio común integrado en 39 detours y lua_pcall IAT; dos schedulers, 8192 slots cada uno, se comprueban bajo exclusión tras impedir nuevas programaciones. Mode6 conectado a visita y world phase. Payload reproducible 13072 bytes, FNV ac9bdd2f, SHA-256 cf26d7a740a3fa1c55a7d8d02cdeded7132cd5cacddb8ce4acfe03bea182e386; V27 plantilla intacta, V28 52 detours+1 IAT. Configuración cross-class activada con reglas explícitas. Instalador incorporado al mod, aún sin ejecutar Noita; no se declara exclusión universal ni validación manual. Ver docs/THERMODYNAMICS.md.

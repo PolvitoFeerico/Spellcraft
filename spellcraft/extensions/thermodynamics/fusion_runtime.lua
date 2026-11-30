@@ -1,0 +1,86 @@
+-- V28: relocated fusion payload and checked detour manifest.
+-- The original V27 template remains unchanged on disk. This module builds
+-- its runtime overlays and the extra process-lifetime synchronization page.
+local M={}
+local payload=dofile("mods/spellcraft/extensions/thermodynamics/fusion_code.lua")
+local U32=4294967296
+local function hex(s)
+    return (s:gsub("%x%x",function(b) return string.char(tonumber(b,16)) end))
+end
+local function u32(n)
+    n=n%U32
+    return string.char(n%256,math.floor(n/256)%256,math.floor(n/65536)%256,math.floor(n/16777216)%256)
+end
+local function get32(s,o)
+    local a,b,c,d=s:byte(o+1,o+4)
+    return a+b*256+c*65536+d*16777216
+end
+local function hash(body)
+    local bxor=require("bit").bxor
+    local h=2166136261
+    for i=1,#body do
+        h=bxor(h,body:byte(i))%U32
+        h=(h*403+(h%256)*16777216)%U32
+    end
+    return h
+end
+function M.sites(pcall_addr)
+    local sites={}
+    for _,s in ipairs(payload.sites) do
+        sites[#sites+1]={rva=s.rva,original=hex(s.original),slot=s.slot}
+    end
+    sites[#sites+1]={rva=0xb07830,original=u32(pcall_addr),
+        slot=0x5000+payload.entries.fusion_lua_pcall,pointer=true}
+    return sites
+end
+function M.build(base,storage,template,pcall_addr)
+    if #template~=0x5000 or not pcall_addr or pcall_addr==0 then return nil end
+    local code=storage+0x985000
+    local body=hex(table.concat(payload.segments))
+    if #body~=payload.size or #body>0xb000 or hash(body)~=payload.fnv then return nil end
+    local values={
+        [0xa1b20001]=storage+0x984000,
+        [0xa1b20002]=storage+0x984004,
+        [0xa1b20003]=storage+0x984008,
+        [0xa1b20004]=storage,
+        [0xa1b20005]=base,
+        [0xa1b20006]=pcall_addr,
+        [0xa1b20007]=storage+0x98400c,
+        [0xa1b20008]=storage+0x984010,
+        [0xa1b20009]=storage+72,
+        [0xa1b2000a]=base+0xe07004,
+        [0xa1b2000b]=code+0x2607,
+        [0xa1b2000c]=code+0x3d7,
+        [0xa1b2000d]=code+0x480d,
+        [0xa1b2000e]=code+0x24cd,
+        [0xa1b2000f]=code+0x2888,
+    }
+    for i,s in ipairs(payload.sites) do
+        values[0xa1b21000+i-1]=base+s.rva+#s.original/2
+    end
+    local out,last={},0
+    for _,r in ipairs(payload.relocations) do
+        local offset,marker=r[1],r[2]
+        if offset<last or offset+4>#body or not values[marker] or get32(body,offset)~=marker then return nil end
+        out[#out+1]=body:sub(last+1,offset)
+        out[#out+1]=u32(values[marker])
+        last=offset+4
+    end
+    out[#out+1]=body:sub(last+1)
+    body=table.concat(out)
+    local function overlay(offset,original,name)
+        if template:sub(offset+1,offset+#original)~=original then return false end
+        local entry=payload.entries[name]
+        if not entry or entry<0 or entry>=#body then return false end
+        local jump="\233"..u32(0x5000+entry-offset-5)..string.rep("\144",#original-5)
+        template=template:sub(1,offset)..jump..template:sub(offset+#original+1)
+        return true
+    end
+    if not overlay(0x2600,hex"83bd5804000001","fusion_cross_gate")
+        or not overlay(0x4800,hex"83bd58040000020f85c0dcffff","fusion_solid_entry")
+        or not overlay(0x4889,hex"c7855804000004000000e93fbbffff","fusion_solid_tail")
+        or not overlay(0x2880,hex"9c833d"..u32(storage+72)..hex"01","fusion_world") then return nil end
+    local combined=template..body
+    return combined..string.rep("\0",0x10000-#combined)
+end
+return M

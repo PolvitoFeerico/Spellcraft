@@ -20,6 +20,8 @@ Estas instrucciones se aplican a cualquier agente que trabaje en el repositorio 
 
 - EXT-003, decisión del autor 2026-11-30 (revisión de cierre): suspender el avance de 4.2 y bloques 5–7 hasta resolver los dos riesgos R1 (mutadores físicos externos) y R2 (integración/descarga y destrucción diferida) del bloque 2. Priorizar su corrección y luego completar propiedad de mailbox/activación 3C. No declarar riesgos resueltos por checks de flags o compilación privada; preservar rutas deshabilitadas mientras falte exclusión. Esta decisión prevalece sobre la autorización histórica de avanzar por bloques independientes.
 
+- EXT-003, decisión del autor 2026-11-30 (entrega funcional): terminar R1/R2, integrar e instalar la fusión en una única entrega jugable para validación manual. No volver a subdividir el mismo bloqueo en preparaciones privadas ni repetir auditorías sin una decisión de implementación. Resolver impedimentos concretos en el mismo avance cuando sea posible; distinguir límites experimentales de errores comprobados y no afirmar validación manual inexistente. La primera fusión sigue acotada a sólido estático 1x1 y reglas explícitas; no inventar materiales ni ampliar a multicelda/dinámicos.
+
 ## Conservación obligatoria del conocimiento técnico
 
 - En cada avance o subetapa, registrar no solo qué se hizo sino cómo se hizo, por qué se eligió ese método y cómo reproducirlo o reutilizarlo. Registrar también hallazgos útiles de investigaciones sin cambios de código y métodos de trabajo generales, aunque no pertenezcan al objetivo inmediato. No dejar conocimiento reutilizable exclusivamente en el chat, en logs temporales ni en mensajes de commit.

@@ -161,6 +161,45 @@ function M.new(config)
                 ..string.char(record.class,dir)..f64(record.temperature)..f64(record.latent_j)
             return true
         end
+        -- Accept a copied result from thermal_capture_row, never its pointers.
+        -- Runtime IDs are translated to canonical material names in the owner VM.
+        -- A failed native call (including contention) invalidates the whole image.
+        function capture.add_native_row(first,count,status,bytes)
+            if active~=capture then return nil,"capture closed" end
+            local function reject(reason)
+                capture.discard()
+                return nil,reason
+            end
+            if not integer(first,0,262143) or not integer(count,1,512)
+                or first%512+count>512 or not integer(status,0,count)
+                or type(bytes)~="string" or #bytes~=status*RECORD then
+                return reject("invalid or failed native thermal capture")
+            end
+            if status==0 then return true end
+            if type(CellFactory_GetName)~="function" or type(CellFactory_GetType)~="function" then
+                return reject("material resolver unavailable")
+            end
+            local scratch=ffi.new("double[1]")
+            local last=first-1
+            for j=1,status do
+                local at=1+(j-1)*RECORD
+                local index,id=get32(bytes,at),get16(bytes,at+4)
+                local class,dir=bytes:byte(at+6,at+7)
+                if index<=last or index>=first+count or id==0 or dir>2 then
+                    return reject("invalid native thermal record")
+                end
+                local ok,name=pcall(CellFactory_GetName,id)
+                if not ok or type(name)~="string" then return reject("unknown native material") end
+                local found,resolved=pcall(CellFactory_GetType,name)
+                if not found or resolved~=id then return reject("native material changed") end
+                local added,why=capture.add({index=index,material=name,class=class,
+                    direction=dir==1 and 1 or (dir==2 and -1 or nil),
+                    temperature=read64(bytes,at+8,scratch),latent_j=read64(bytes,at+16,scratch)})
+                if not added then return nil,why end
+                last=index
+            end
+            return true
+        end
         -- prefix must be the complete original serialized payload of THIS image.
         -- Caller owns that correspondence; CRC cannot establish it independently.
         function capture.seal(prefix)

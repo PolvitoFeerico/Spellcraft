@@ -775,3 +775,7 @@ Escritor nativo no propaga éxito inequívoco; se descarta sidecar independiente
 ### EXT-003 / etapa 8.2 — checkpoint 3, codec SCTHERM1 (2026-11-29)
 
 Formato y staging Lua acotados implementados, validación íntegra de apéndice sin mutar mundo. Manifiesto exacto por nombre, CRC-32, clase y estado latente. Sin hooks nuevos ni guardado funcional; falta transferencia y ownership de imagen, compatibilidad con compresión. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 / etapa 8.2 — checkpoint 4, captura nativa por fila
+
+capture.c copia registros V25 de líquido/gas bajo try-lock, sin retener punteros; compilado ELF32-i386 sin relocaciones. Adaptador Lua convierte IDs runtime a nombres y manifiesto. No se instala ni se escribe partida: ownership de imagen y restauración pendientes. Ver docs/THERMODYNAMICS_STABILITY.md.

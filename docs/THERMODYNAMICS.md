@@ -941,3 +941,7 @@ La ruta 0x56CCC0/0x921F10 no propaga confirmación inequívoca de escritura; sid
 ## Etapa 8.2 — Checkpoint 3: codec y staging térmico (2026-11-29)
 
 Se incorpora persistence.lua con formato SCTHERM1 little endian, manifiesto físico exacto, CRC-32, registros de 24 bytes y captura limitada a 32768 entradas por imagen. No se vincula a guardado ni carga; requiere transferencia desde ownership nativo acreditado, no Lua en workers. Se preserva V25. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+## Etapa 8.2 — Checkpoint 4: captura nativa por fila
+
+Se implementa y compila capture.c (x86 freestanding, no instalado) para copiar registros V25 de líquido/gas asociados a palabras de una fila serializada; try-lock, sin punteros en salida. persistence.lua añade adaptación de IDs runtime a manifiesto SCTHERM1. Sin hook ni guardado funcional; asociación y ownership pendientes. Ver docs/THERMODYNAMICS_STABILITY.md.

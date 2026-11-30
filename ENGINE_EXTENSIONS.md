@@ -827,3 +827,7 @@ Tres grupos de píxeles esperan su finalización antes de la ventana candidata. 
 ### EXT-003 / revisión — DeleteCellsJob y memoria compartida
 
 Se corrige atribución de handle 0x1207004: rastrea DeleteCellsJob (0x740820), no escritor 0x7409E0. Se acredita new/delete de MSVCR120 para celdas estudiadas y cola de asociaciones diferidas que limpia 0x7401E0 tras esperar destrucción. Guarda conservadora de inactividad aún no integrada; falta acreditar productores/reentrada. V27 intacto. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — dominio de la cola diferida
+
+Inicialización global de 262144 referencias y RTTI as::Sprite/VegetationSprite identificados. El drenaje captura longitud y limpia handle antes de invocar destructores; el encolado del job precede a la publicación de handle. La doble comprobación de inactividad no acredita propiedad exclusiva. Pendiente rastrear asignación y destrucción en celdas activas, callbacks y propietario común. Avance documental, V27 intacto. Ver docs/THERMODYNAMICS.md.

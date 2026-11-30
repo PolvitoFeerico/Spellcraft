@@ -831,3 +831,7 @@ Se corrige atribución de handle 0x1207004: rastrea DeleteCellsJob (0x740820), n
 ### EXT-003 / revisión — dominio de la cola diferida
 
 Inicialización global de 262144 referencias y RTTI as::Sprite/VegetationSprite identificados. El drenaje captura longitud y limpia handle antes de invocar destructores; el encolado del job precede a la publicación de handle. La doble comprobación de inactividad no acredita propiedad exclusiva. Pendiente rastrear asignación y destrucción en celdas activas, callbacks y propietario común. Avance documental, V27 intacto. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — asociaciones de líquidos activos y replay de píxeles
+
+RTTI CLiquidCell e ICell, vtable GridWorld y enlace opcional VegetationSprite+0x100 verificados. Los slots +0x88/+0x8C del worker encolan altas/bajas en listas privadas y la ruta estudiada las reproduce antes de 0x71A7C4. Destrucción activa identificada con desvinculación +0x9C anterior al destructor; DeleteCellsJob usa destructor directo. Quedan identidad global del propietario, vida del sprite transferido, productores externos y reentrada. V27 intacto; fusión deshabilitada. Ver docs/THERMODYNAMICS.md.

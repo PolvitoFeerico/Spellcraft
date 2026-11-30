@@ -3683,6 +3683,17 @@ solid_preflight_visit:
  mov dword ptr [ebp+148],1
  mov dword ptr [ebp+0x458],4
  jmp 0x3d7
+.org 0x48a0
+sp_fixture_owner:
+ # Restrict the initial fusion candidate to the no-enqueue body type.
+ cmp [eax+0xc],edx
+ jne 0x4c4b
+ cmp [edx+0xb0],edi
+ jne 0x4c4b
+ cmp dword ptr [edx+8],0
+ jne 0x4c4b
+ mov eax,[edx+0x11c]
+ jmp 0x4cb0
 .org 0x4900
 # ESI world, EBP storage. Preserve EBX (saved stack anchor) and EDI.
 # Only mode 2 can publish class 3 in deferred mode 4.
@@ -3936,7 +3947,9 @@ sp_body_preconditions:
  jz 0x4c4b
  cmp dword ptr [eax+8],0
  jne 0x4c4b
- mov eax,[edx+0x11c]
+ .byte 0xe9
+ .long sp_fixture_owner - . - 4
+ nop
  .byte 0xe9
  .long sp_list_links - . - 4
 .org 0x4cb0

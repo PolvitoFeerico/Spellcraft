@@ -791,3 +791,7 @@ Autor confirma compatibilidad general de 061b3f3, incluidas reacciones vanilla. 
 ### EXT-003 / revisión — V26, guarda de job previo en preflight sólido
 
 Reensamblaje independiente 0x4800–0x4F00 (seis segmentos coincidentes), guarda world+0x4F8 añadida antes de comprobar física. No se habilitan sólidos ni nuevos detours. FNV 2b502278, resto del fuente combinado pendiente de transferencia local. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — V27, propiedad del fixture
+
+Se verifica body+0xB0 y fixture+0xC; se restringe preflight inicial a tipo de cuerpo 0 para evitar la cola del callback 0x6F8F80. La limpieza 0x70D260 solo borra slot si pertenece a la celda retirada. Fusión aún deshabilitada; falta acreditar disponibilidad de tipo 0 y finalización de retirada. FNV 791dd700, 13 detours. Ver docs/THERMODYNAMICS.md.

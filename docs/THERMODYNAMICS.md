@@ -1330,3 +1330,35 @@ Base 9cf0c9b. PE local /mnt/data/files/noita.exe, 15460864 bytes, SHA-256 coteja
 **Reproducción de análisis:** sha256sum /mnt/data/files/noita.exe; objdump -d -M intel --start-address/--stop-address para 0x71B207–0x71B264, 0x91EA30–0x91EB60, 0x91ED8D–0x91EE00, 0x95B610–0x95B89B, 0x9814F0–0x9817D0, 0x9823E0–0x982583, 0x996160–0x996830, 0x9BB0A0–0x9BB4D0, 0x9817D0–0x981A50, 0x995610–0x995709, 0x928250–0x9284C0, 0x9BAC00–0x9BAD9E, 0x9BAF20–0x9BAF26, 0x9BD540–0x9BD6DC, 0x9BD6E0–0x9BD811, 0x9BD820–0x9BD8C5, 0x9B7590–0x9B769B; objdump -s de 0x1007AE0–0x1007AF0. Contrastar límites de instrucciones, argumentos, rutas vacías y contador de vértices/proxies.
 
 **Próximo paso:** obtener compilación completa del componente, contrastar pertenencia del proxy al árbol físico con capacidad y referencia inversa, y continuar la acreditación de dominio global y reentrada. No conectar dispatcher, publicar modo 6 ni instalar persistencia. V27 FNV 791dd700 y 13 detours no se modifican; no hay nueva versión ejecutable. No se ejecutó Noita ni se requiere prueba manual por este avance aislado. Reversión: revertir los cambios de fuente y documentación de este commit, conservando componente no instalado.
+
+## Resolución del bloqueo de transferencia y recompilación completa (2026-11-30)
+
+Base 09a1d4d2dfece47f2299491bacba1abc389a3fa9. Solicitud expresa del autor: resolver el bloqueo de la recompilación antes de continuar. Se leyeron AGENTS.md, DEVELOPMENT_STATE.md, el código C y herramienta de construcción fijados al commit. No se realizó nueva ingeniería inversa del PE ni se modificó el código funcional.
+
+**Problema y solución.** En el checkpoint anterior curl falló con código 6 al resolver raw.githubusercontent.com. En este entorno getent hosts raw.githubusercontent.com tampoco devolvió dirección. No se modificaron DNS, hosts ni configuración de red. Se evitó la dependencia de descarga directa usando fetch_file del conector GitHub para obtener ambos archivos por su ruta y ref de commit exactos. Se obtuvieron también SHA de blob y tamaños (se verificó representación base64 por separado). Se transfirió texto íntegro en segmentos contiguos: source dividido por líneas [0,180), [180,355), [355,522) al separar por newline (último elemento vacío), preservando newline final; script completo. Los archivos quedaron en raíz temporal /tmp/spellcraft-transfer, con estructura idéntica a la del repo. No es un checkout completo ni se confía en una mera coincidencia visual. El intento de obtener una representación compacta LZ/base64 no se necesitó para la transferencia final. No incorporar infraestructura adicional ni archivos temporales al repo.
+
+**Verificación exacta previa a compilación:**
+
+| Archivo | Bytes | SHA blob Git | SHA-256 archivo |
+|---|---:|---|---|
+| spellcraft/extensions/thermodynamics/solid_retirement.c | 26291 | 577fabd9771fa9f29f4f03f490c59626d574f49c | 71d32f5ae0da23e9a52f8549ac168f4c8fa6642abe4580310e8a453ffd969ded |
+| tools/build_solid_retirement.py | 3968 | c8c01d05d7d8b8ce44d291f503150198d7a5ff01 | edc3ed53da040f8fce6481bfc3f286f6ddd0b677275d7a971e4379738786e559 |
+
+Comandos reales desde /tmp/spellcraft-transfer:
+
+```sh
+wc -c -l spellcraft/extensions/thermodynamics/solid_retirement.c tools/build_solid_retirement.py
+git hash-object spellcraft/extensions/thermodynamics/solid_retirement.c tools/build_solid_retirement.py
+sha256sum spellcraft/extensions/thermodynamics/solid_retirement.c tools/build_solid_retirement.py
+python3 tools/build_solid_retirement.py --output /tmp/spellcraft-solid-build-09a1d4d
+python3 tools/build_solid_retirement.py --output /tmp/spellcraft-solid-build-09a1d4d-repeat
+cmp /tmp/spellcraft-solid-build-09a1d4d/solid_retirement.bin /tmp/spellcraft-solid-build-09a1d4d-repeat/solid_retirement.bin
+cmp /tmp/spellcraft-solid-build-09a1d4d/solid_retirement.json /tmp/spellcraft-solid-build-09a1d4d-repeat/solid_retirement.json
+sha256sum /tmp/spellcraft-solid-build-09a1d4d/*
+```
+
+Los dos SHA de git hash-object coincidieron exactamente con los devueltos por el conector. Este procedimiento es reutilizable para otros fuentes: obtener HEAD y fijar ref, leer todos los segmentos sin truncamiento, preservar bytes (para binarios usar representación base64), cotejar git hash-object contra SHA de blob esperado y detenerse ante discrepancia. Para archivo grande transferir segmentos menores y concatenar sin alterar newline/encoding. No asumir que la herramienta fetch_file devuelve todo si el resultado visible fue truncado. Puede realizarse desde un directorio temporal sin git clone; cuando se disponga de checkout local usarlo y verificar mismo commit. No se afirma que se haya restablecido resolución DNS.
+
+**Resultados reales de las dos compilaciones:** GCC Debian 14.2.0-19 14.2.0; GNU ld 2.44. La herramienta exacta del repo pasó sus comprobaciones de ELF32 little endian i386, relocaciones del objeto únicamente R_386_PC32 si existen, ausencia de relocaciones y símbolos no resueltos del ELF enlazado, única sección asignada .text AX con VA cero y coincidencia de tamaño extraído. Ambos cmp retornaron cero. .text = 7244 bytes; SHA-256 f22e6dc9d427337d1fc8f9a3b6e7e6512e55f16a9f26e2cfc5796d0191a37bd6. SHA-256 de manifiesto JSON 4ca7cc797cb1811318c381eaba95c9dd4768a210ac995bb9add5b1b04bbd9109. Entrada thermal_solid_execute = 6160 (0x1810). Entradas decimales verificadas por manifiesto: thermal_solid_retirement_status 3824; thermal_solid_finish_retirement 4464; thermal_solid_pending_status 4560; thermal_solid_retire_published 5040; thermal_solid_prepare_liquid 5136; thermal_solid_discard_prepared 6032; thermal_solid_execute 6160. installed=false. Los valores de la compilación anterior de 7116 bytes son históricos, no usar para este fuente.
+
+**Límites y siguiente paso:** cerrado exclusivamente el bloqueo de transferencia y compilación completa de solid_retirement.c con la guarda geométrica. No se recompiló aún native.S completo (auditoría distinta), no se amplió reserva, no se instaló componente, no se ejecutó Noita ni se publicó modo 6. V27 runtime FNV 791dd700 y 13 detours no se alteran. Persistencia permanece deshabilitada. Retomar comprobación de pertenencia de proxy al árbol físico y exclusividad global según el checkpoint anterior. No requiere prueba manual por cambio exclusivamente documental. Binario y manifiesto temporales fuera del runtime; no se publican binarios de juego ni artefactos privados. Reversión: revertir documentación de este checkpoint, conservando fuente original 09a1d4d; no hay cambio ejecutable que revertir.

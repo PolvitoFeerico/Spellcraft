@@ -871,3 +871,7 @@ Para las precondiciones V27, 0x9BF200 omite listas de contactos/uniones; listene
 ### EXT-003 / revisión — guarda geométrica del coordinador privado
 
 La ruta de 0x95B610 recibe polígonos de 0x996160 y recurre a 0x9817D0 si no obtiene figuras: el respaldo de matriz 1x1 construye un polígono de cuatro vértices. Ambos caminos estudiados instalan vtable 0x1007AE0, tipo 2. solid_retirement.c incorpora fixture_polygon_ready en las dos verificaciones de fixture vivo; limita vértices a 3–8, proxies a 0/1, comprueba buffer y referencia inversa local. Fragmento compilado x86 sin relocaciones; recompilación del componente completo pendiente por DNS. V27 runtime intacto, sin instalación. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — recompilación completa de la guarda geométrica
+
+Resuelto el bloqueo de transferencia del coordinador C del commit 09a1d4d sin depender de DNS: fetch_file por conector fijado a commit, reconstrucción local por segmentos y cotejo exacto de SHA de blobs Git antes de ejecutar tools/build_solid_retirement.py. Dos compilaciones reproducibles de 7244 bytes, SHA-256 f22e6dc9d427337d1fc8f9a3b6e7e6512e55f16a9f26e2cfc5796d0191a37bd6; entry thermal_solid_execute 0x1810. Sin relocaciones finales, símbolos sin resolver ni secciones de datos asignadas. No instalado; no cambia V27. DNS directo sigue sin resolverse, método alternativo acreditado. Cotejo global de native.S y propiedad del árbol físico pendientes. Ver docs/THERMODYNAMICS.md.

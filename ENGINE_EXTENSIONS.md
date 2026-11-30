@@ -875,3 +875,7 @@ La ruta de 0x95B610 recibe polígonos de 0x996160 y recurre a 0x9817D0 si no obt
 ### EXT-003 / revisión — recompilación completa de la guarda geométrica
 
 Resuelto el bloqueo de transferencia del coordinador C del commit 09a1d4d sin depender de DNS: fetch_file por conector fijado a commit, reconstrucción local por segmentos y cotejo exacto de SHA de blobs Git antes de ejecutar tools/build_solid_retirement.py. Dos compilaciones reproducibles de 7244 bytes, SHA-256 f22e6dc9d427337d1fc8f9a3b6e7e6512e55f16a9f26e2cfc5796d0191a37bd6; entry thermal_solid_execute 0x1810. Sin relocaciones finales, símbolos sin resolver ni secciones de datos asignadas. No instalado; no cambia V27. DNS directo sigue sin resolverse, método alternativo acreditado. Cotejo global de native.S y propiedad del árbol físico pendientes. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — pertenencia del proxy al árbol físico
+
+0x9BD6E0/0x9BD820 y 0x9B7590/0x9B7E90 identifican árbol broadphase physics+0x191DC, stride de nodo 0x38, hoja activa con altura 0, hijos -1 y referencia proxy+0x28→nodo+0x20. Guarda proxy_tree_ready comprueba límites, ascendencia y hermanos locales hasta raíz, con máximo de 64 pasos; no acredita subárboles completos ni exclusividad. Componente privado recompilado dos veces, .text 7772 bytes, SHA-256 0e76ed1bd479733964e183da563e32ade414e44e1a196bcdba1c14bd1aef099e, entrada 0x1A20. Sin instalación ni cambios en runtime V27. Ver docs/THERMODYNAMICS.md.

@@ -15,9 +15,41 @@ typedef struct {
 
 static u32 word(u32 p, u32 o) { return *(const u32 *)(p+o); }
 static u8 byte(u32 p, u32 o) { return *(const u8 *)(p+o); }
+/* A live proxy is a leaf of this physics world's broadphase tree. Check its
+ * ancestry and local sibling links without calling the engine or acquiring
+ * its locks. This is not a full subtree or concurrent lifetime validation. */
+static int proxy_tree_ready(u32 physics,u32 proxy) {
+    u32 tree=physics+0x191dc,nodes=word(tree,4),cap=word(tree,0xc);
+    u32 root=word(tree,0),used=word(tree,8),leaves=word(tree,0x1c);
+    u32 moves=word(tree,0x20),move_cap=word(tree,0x24),move_count=word(tree,0x28);
+    u32 id=word(proxy,0x28),node,parent,left,right,sibling,height,sh,ph,k;
+    if (!nodes || (nodes&3) || !cap || cap>(0xffffffffu-nodes)/0x38u ||
+        !used || used>cap || !leaves || leaves>used || root>=cap || id>=cap) return 0;
+    if (move_count>move_cap || move_cap>0x7fffffffu ||
+        (move_cap && (!moves || (moves&3) || move_cap>(0xffffffffu-moves)/4u))) return 0;
+    node=nodes+id*0x38u;
+    if (word(node,0x20)!=proxy || word(node,0x28)!=0xffffffffu ||
+        word(node,0x2c)!=0xffffffffu || word(node,0x30)) return 0;
+    for (k=0;k<64 && k<used;++k) {
+        parent=word(node,0x24);
+        if (id==root) return parent==0xffffffffu;
+        if (parent>=cap || parent==id) return 0;
+        height=word(node,0x30);
+        node=nodes+parent*0x38u;
+        left=word(node,0x28); right=word(node,0x2c);
+        if (left>=cap || right>=cap || left==right || left==parent || right==parent ||
+            (left!=id && right!=id)) return 0;
+        sibling=nodes+(left==id?right:left)*0x38u;
+        sh=word(sibling,0x30); ph=word(node,0x30);
+        if (word(sibling,0x24)!=parent || sh>=64 || height>=64 ||
+            ph!=(sh>height?sh:height)+1) return 0;
+        id=parent;
+    }
+    return 0;
+}
 /* Only after the caller proves the body is live in the exclusive owner window.
  * This checks the supported polygon dispatch and local proxy layout, not
- * broadphase tree ownership or pointer lifetime. Never call unknown virtuals. */
+ * complete broadphase subtree validity or pointer lifetime. Never call unknown virtuals. */
 static int fixture_polygon_ready(u32 base,u32 fixture,u32 body) {
     u32 shape,vertices,proxy,count;
     if (!fixture || (fixture&3) || word(fixture,8) || word(fixture,0xc)!=body) return 0;
@@ -28,7 +60,7 @@ static int fixture_polygon_ready(u32 base,u32 fixture,u32 body) {
     proxy=word(fixture,0x28); count=word(fixture,0x2c);
     if (!proxy || (proxy&3) || count>1) return 0;
     return !count || (word(proxy,0x20)==fixture && !word(proxy,0x24) &&
-        word(proxy,0x28)<0x80000000u);
+        proxy_tree_ready(word(body,0xb0),proxy));
 }
 static int idle(u32 w, u32 p) {
     return !word(w,0x4f8) && !(byte(p,0x191d4)&2) &&

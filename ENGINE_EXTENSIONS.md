@@ -899,3 +899,7 @@ RTTI confirma LoadingScreen (vtable 0x100E058) y poro::PlatformDesktop (0x105286
 ### EXT-003 / revisión — solicitud diferida de finalización
 
 Lambda 0x9A2430 (vtable 0xFECEAC+8) marca DeathMatch+0x7D y 0x1207619, sin iniciar cierre. 0x6CC030 construye callable y 0x6C5E40 lo copia a global 0x1207688; 0x6C5EA0 lo invoca por +8 al alcanzar umbral de temporizador. Ocho llamadas directas a consumidor identificadas en funciones llamadas antes de 0x6B32AE dentro de update ordinario. 0x6B59D0 consume +0x7D al final del update (única llamada directa 0x6B3ADE), inicia 0x6AF010 y limpia marca. 0x6AEC82 tercera llamada de creación pertenece a inicializador DeathMatch+4. Queda acreditar dominio de llamadores externos, no se añade guarda ni se altera V27. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — confirmación de nueva partida y pila de callbacks
+
+0x9A2D70 (vtable 0xFFA07C+8) salta a 0x6CC030 con índice global 0x120761C y EDX=0. Se construye en 0x6CE940, con textos $menu_newgame_areyousure, $menu_yes y $menu_no; 0x6C8950 ejecuta los callables de forma síncrona. 0x6CEB00 y 0x6D15F0 contienen los otros dos CALL pendientes a 0x6CC030 y se almacenan en vector 0x12076BC/C0/C4. Dos consumidores del vector comprobados antes de física en DeathMatch. El escaneo de los ocho llamadores de 0x6C5EA0 encuentra solo DeathMatch y auxiliar 0x6E4FE0. Quedan otros consumidores indirectos y ramas alternativas de 0x6CC030; no se acredita exclusividad global. V27 intacto. Ver docs/THERMODYNAMICS.md.

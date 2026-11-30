@@ -895,3 +895,7 @@ Resuelto el bloqueo de transferencia del coordinador C del commit 09a1d4d sin de
 ### EXT-003 / revisión — despacho de frame y sustitución LoadingScreen
 
 RTTI confirma LoadingScreen (vtable 0x100E058) y poro::PlatformDesktop (0x105286C). Setter plataforma+0x14=0xDB8E90 guarda objeto activo +4; getter +0x18=0xDB9130. 0xDDBD80 obtiene activo y llama virtual +0xC en 0xDDBE0E. 0x6AF010/0x6AF160 sustituyen activo antes de publicar estado 2 y encolar; 0x6F6A70 espera estado 0 mediante retorno temprano y restaura propietario antes de actualización directa. DeathMatch ctor 0x6AD010 publica 0x1204BC0. Estado 0 de creación precede a trabajo final 0x633990, no equivale a fin del job. Identidad y orden local acreditados; reentrada/afinidad global pendientes. V27 intacto. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — solicitud diferida de finalización
+
+Lambda 0x9A2430 (vtable 0xFECEAC+8) marca DeathMatch+0x7D y 0x1207619, sin iniciar cierre. 0x6CC030 construye callable y 0x6C5E40 lo copia a global 0x1207688; 0x6C5EA0 lo invoca por +8 al alcanzar umbral de temporizador. Ocho llamadas directas a consumidor identificadas en funciones llamadas antes de 0x6B32AE dentro de update ordinario. 0x6B59D0 consume +0x7D al final del update (única llamada directa 0x6B3ADE), inicia 0x6AF010 y limpia marca. 0x6AEC82 tercera llamada de creación pertenece a inicializador DeathMatch+4. Queda acreditar dominio de llamadores externos, no se añade guarda ni se altera V27. Ver docs/THERMODYNAMICS.md.

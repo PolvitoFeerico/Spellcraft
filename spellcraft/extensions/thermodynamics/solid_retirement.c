@@ -608,3 +608,97 @@ int thermal_solid_publish_result(volatile u32 *s,const retirement_ticket *t,u32 
     unlock(s);
     return 1;
 }
+
+/* Private dispatcher, deliberately unreachable from V27.
+ * gate is a separate, aligned, process-session-owned DWORD: 0 ready, 1 busy,
+ * 2 permanently quarantined. It must not alias the mailbox, ticket or world.
+ * The future caller MUST establish the exclusive engine owner window and
+ * exclusive mailbox lifetime, and prohibit cancellation/reset/submission
+ * during this call. The gate only prevents dispatcher reentry, not Noita
+ * mutations. Never initialize/reset it while a call is active or after 14.
+ * Returns 0 no matching admission, -2 busy before admission, 5/12 delivered,
+ * 14 quarantined (delivery may have failed). A 14 return is authoritative
+ * even if the mailbox still says pending; caller must suspend the session.
+ */
+static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate)
+    __asm__("sc_fusion_dispatch_core") __attribute__((used,noinline));
+
+static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) {
+    retirement_ticket t;
+    u32 expected=0,source_id,cell;
+    int status=5,delivered;
+    if (!base || !s || !world || !gate || ((u32)gate&3)) return 0;
+    if (!__atomic_compare_exchange_n(gate,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED))
+        return expected==1?-2:14;
+    if (!try_lock(s)) {
+        __atomic_store_n(gate,0,__ATOMIC_RELEASE);
+        return -2;
+    }
+    if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 ||
+        s[0x468/4]!=world || s[24]!=1 || s[25]!=1 || s[26]!=1 || s[30]!=0 ||
+        s[36]!=3 || s[37]!=1 || !s[38] || !s[49] || s[49]>65535 ||
+        !s[50] || s[50]>65535 || s[49]==s[50] || s[50]!=s[51] || s[58]!=1) {
+        unlock(s);
+        __atomic_store_n(gate,0,__ATOMIC_RELEASE);
+        return 0;
+    }
+    t.world=world; t.x=(i32)s[20]; t.y=(i32)s[21];
+    t.old_cell=s[38]; t.material=s[49]; source_id=s[50];
+    unlock(s);
+    t.physics=0; t.old_body=0; t.id_lo=0; t.id_hi=0;
+    t.liquid=0; t.t_lo=0; t.t_hi=0;
+    /* Read only the current slot, never dereference the retained candidate
+     * until the slot and class match. Body pointer is qualified by execute's
+     * live world/physics membership checks before direct dereference. */
+    if (world_phase_ready(base,world) && word(world,0)==base+0xc013bc) {
+        t.physics=word(world,0x530);
+        if (t.physics && idle(world,t.physics) && !word(world,0x5a0)) {
+            cell=current_cell(&t);
+            if (cell && cell==t.old_cell && word(cell,0)==base+0xbf8a6c &&
+                word(cell,0x48)==(u32)t.x && word(cell,0x4c)==(u32)t.y) {
+                t.old_body=word(cell,0x18);
+                t.id_lo=word(cell,0x38); t.id_hi=word(cell,0x3c);
+                status=thermal_solid_execute(base,s,&t,source_id);
+            }
+        }
+    }
+    delivered=thermal_solid_publish_result(s,&t,source_id,status);
+    if (status==14 || delivered!=1) {
+        __atomic_store_n(gate,2,__ATOMIC_RELEASE);
+        return 14;
+    }
+    __atomic_store_n(gate,0,__ATOMIC_RELEASE);
+    return status;
+}
+
+/* cdecl wrapper: preserve x87/MMX/XMM/MXCSR across normal return. Align
+ * FXSAVE area and outgoing stack, set masked default FP for core. No new
+ * hook, no runtime mailbox offset, no exception recovery. Caller must save
+ * flags and volatile GPRs if entering from a detour; DF must be clear. */
+int thermal_solid_dispatch(u32 base,volatile u32 *storage,u32 world,volatile u32 *gate);
+__asm__(
+    ".text\n"
+    ".p2align 4\n"
+    ".globl thermal_solid_dispatch\n"
+    ".type thermal_solid_dispatch,@function\n"
+    "thermal_solid_dispatch:\n"
+    "pushl %ebp\n"
+    "movl %esp,%ebp\n"
+    "andl $-16,%esp\n"
+    "subl $528,%esp\n"
+    "fxsave (%esp)\n"
+    "fninit\n"
+    "movl $0x1f80,512(%esp)\n"
+    "ldmxcsr 512(%esp)\n"
+    "pushl 20(%ebp)\n"
+    "pushl 16(%ebp)\n"
+    "pushl 12(%ebp)\n"
+    "pushl 8(%ebp)\n"
+    "call sc_fusion_dispatch_core\n"
+    "addl $16,%esp\n"
+    "fxrstor (%esp)\n"
+    "movl %ebp,%esp\n"
+    "popl %ebp\n"
+    "ret\n"
+    ".size thermal_solid_dispatch,.-thermal_solid_dispatch\n"
+);

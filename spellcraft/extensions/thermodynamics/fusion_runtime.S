@@ -1,0 +1,171 @@
+.intel_syntax noprefix
+.code32
+.text
+# V28 runtime relocation markers, resolved by fusion_runtime.lua.
+.equ DOMAIN,0xa1b20001
+.equ GATE,0xa1b20002
+.equ FAULT,0xa1b20003
+.equ STORAGE,0xa1b20004
+.equ BASE,0xa1b20005
+.equ PCALL,0xa1b20006
+.equ OWNER,0xa1b20007
+.equ NEST,0xa1b20008
+.equ STATE,0xa1b20009
+.equ DELETE_HANDLE,0xa1b2000a
+.equ CROSS_CONT,0xa1b2000b
+.equ VISIT_RELEASE,0xa1b2000c
+.equ SOLID_CONT,0xa1b2000d
+.equ UNSUPPORTED,0xa1b2000e
+.equ WORLD_CONT,0xa1b2000f
+
+# All integer state and EFLAGS restored. No calls into allocator, scheduler or
+# Lua from admission. A producer only waits while a fusion owns the domain.
+# Unexpected same-thread reentry must not deadlock the native game: quarantine
+# fusion, allow original operation, and balance the nested scope separately.
+scope_enter:
+ pushfd
+ pushad
+ mov edx,DOMAIN
+1:
+ mov eax,[edx]
+ test eax,eax
+ jns 3f
+ mov ecx,fs:[0x24]
+ cmp ecx,[OWNER]
+ jne 2f
+ inc dword ptr [NEST]
+ mov dword ptr [FAULT],1
+ jmp 5f
+2:
+ pause
+ jmp 1b
+3:
+ cmp dword ptr [FAULT],0
+ jne 5f
+ cmp eax,0x7fffffff
+ je 4f
+ lea ecx,[eax+1]
+ lock cmpxchg [edx],ecx
+ jne 1b
+ jmp 5f
+4:
+ mov dword ptr [FAULT],1
+5:
+ popad
+ popfd
+ ret
+scope_leave:
+ pushfd
+ pushad
+ mov edx,DOMAIN
+1:
+ mov eax,[edx]
+ test eax,eax
+ jns 2f
+ mov ecx,fs:[0x24]
+ cmp ecx,[OWNER]
+ jne 4f
+ cmp dword ptr [NEST],0
+ je 4f
+ dec dword ptr [NEST]
+ jmp 5f
+2:
+ cmp dword ptr [FAULT],0
+ jne 5f
+ test eax,eax
+ jz 4f
+ lea ecx,[eax-1]
+ lock cmpxchg [edx],ecx
+ jne 1b
+ jmp 5f
+4:
+ mov dword ptr [FAULT],1
+5:
+ popad
+ popfd
+ ret
+
+.globl fusion_lua_pcall
+fusion_lua_pcall:
+ call scope_enter
+ # cdecl lua_pcall(L,nargs,nresults,errfunc). Copy args, original stack intact.
+ push dword ptr [esp+16]
+ push dword ptr [esp+16]
+ push dword ptr [esp+16]
+ push dword ptr [esp+16]
+ mov eax,PCALL
+ call eax
+ add esp,16
+ call scope_leave
+ ret
+
+.globl fusion_cross_gate
+fusion_cross_gate:
+ cmp dword ptr [ebp+0x458],6
+ jne 1f
+ push VISIT_RELEASE
+ ret
+1:
+ cmp dword ptr [ebp+0x458],1
+ push CROSS_CONT
+ ret
+
+.globl fusion_solid_entry
+fusion_solid_entry:
+ cmp dword ptr [ebp+0x458],2
+ je 1f
+ cmp dword ptr [ebp+0x458],3
+ je 1f
+ cmp dword ptr [ebp+0x458],5
+ je 1f
+ push UNSUPPORTED
+ ret
+1:
+ push SOLID_CONT
+ ret
+
+.globl fusion_solid_tail
+fusion_solid_tail:
+ cmp dword ptr [ebp+0x458],2
+ jne 1f
+ mov dword ptr [ebp+0x458],4
+ jmp 2f
+1:
+ mov dword ptr [ebp+0x458],6
+2:
+ push VISIT_RELEASE
+ ret
+
+.globl fusion_world
+fusion_world:
+ pushfd
+ pushad
+ mov ebp,STORAGE
+ cmp dword ptr [ebp+72],1
+ jne 1f
+ cmp dword ptr [ebp+76],9
+ jne 1f
+ cmp dword ptr [ebp+0x458],6
+ jne 1f
+ cmp edi,[ebp+0x468]
+ jne 1f
+ mov ebx,esp
+ and esp,-16
+ sub esp,512
+ fxsave [esp]
+ sub esp,4
+ push edi
+ push ebp
+ push BASE
+ call thermal_solid_runtime_dispatch
+ add esp,16
+ fxrstor [esp]
+ mov esp,ebx
+1:
+ popad
+ popfd
+ # Exact displaced V27 world_phase prefix. Preserve its saved EFLAGS.
+ pushfd
+ cmp dword ptr [STATE],1
+ push WORLD_CONT
+ ret

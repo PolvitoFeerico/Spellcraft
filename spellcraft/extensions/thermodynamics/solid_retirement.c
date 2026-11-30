@@ -311,7 +311,7 @@ int thermal_solid_retire_published(u32 base,volatile u32 *storage,const retireme
     typedef u8 (__attribute__((thiscall)) *remove_world_body)(u32,u32);
     if (thermal_solid_pending_status(base,storage,t,source_id)!=1) return 0;
     /* The world routine owns the old body and cancels its precise pending entry. */
-    if (!((remove_world_body)(base+0x31c780))(t->world,t->old_body)) return 0;
+    if (!((remove_world_body)(base+0x31c780))(t->world,t->old_body) || storage[0x984008/4]) return 0;
     return thermal_solid_finish_retirement(base,storage,t)==1;
 }
 
@@ -459,6 +459,7 @@ int thermal_solid_prepare_liquid(u32 base,volatile u32 *storage,retirement_ticke
     unlock(storage);
     if (!k) return 0;
     object=((factory)(base+0x3048c0))(t->world,t->x,t->y,material,0);
+    if (storage[0x984008/4]) return 14;
     if (!object) return 0;
     /* Never destroy a returned identity if its private ownership is ambiguous. */
     if (!world_phase_ready(base,t->world) || object==t->old_cell || current_cell(t)==object) return 14;
@@ -557,7 +558,9 @@ int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u3
         unlock(storage);
         return valid?5:14;
     }
+    if (storage[0x984008/4]) return 14;
     retired=thermal_solid_retire_published(base,storage,t,source_id);
+    if (storage[0x984008/4]) return 14;
     /* Match ordinary creation notification only if the destination still
      * belongs to this world. A successful notification is not a rollback. */
     if (!world_phase_ready(base,w) || word(w,0)!=base+0xc013bc || word(w,0x530)!=t->physics ||
@@ -633,6 +636,13 @@ static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) 
     if (!try_lock(s)) {
         __atomic_store_n(gate,0,__ATOMIC_RELEASE);
         return -2;
+    }
+    if (s[17] && s[18]==1 && s[19]==9 && s[0x458/4]==6 &&
+        s[0x468/4]==world && !s[38]) {
+        s[0x458/4]=0; s[0x468/4]=0; s[26]=0; ++s[29]; s[18]=11;
+        unlock(s);
+        __atomic_store_n(gate,0,__ATOMIC_RELEASE);
+        return 11;
     }
     if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 ||
         s[0x468/4]!=world || s[24]!=1 || s[25]!=1 || s[26]!=1 || s[30]!=0 ||
@@ -887,4 +897,56 @@ int thermal_solid_domain_complete_stream_job(u32 base,volatile u32 *domain,
     if (!thunk) return -1;
     ((run_job)thunk)(object);
     return thermal_solid_domain_leave(domain);
+}
+
+/* V28: real common admission is provided by the runtime's native scope
+ * detours. Under exclusive admission no new root or child can be published
+ * through either scheduler. Their native per-slot counters cover already
+ * queued work, including children and jobs with no externally retained handle.
+ * No wait for a job while holding the exclusive domain. */
+static int runtime_scheduler_idle(u32 base) {
+    u32 k,j,scheduler,slots,cap;
+    for (k=0;k<2;++k) {
+        scheduler=word(base,0xe051c0+4*k);
+        if (!scheduler || (scheduler&3)) return 0;
+        slots=word(scheduler,0xc); cap=word(scheduler,0x14);
+        if (cap!=8192 || !slots || (slots&3) ||
+            slots>0xffffffffu-cap*0x28u) return 0;
+        for(j=0;j<cap;++j)
+            if (__atomic_load_n((volatile u32 *)(slots+j*0x28u+0x1c),
+                    __ATOMIC_ACQUIRE)) return 0;
+    }
+    return 1;
+}
+
+/* Runtime page at the original end of thermal storage. Not reset with world
+ * tables. [0] domain, [1] mailbox quarantine, [2] domain fault, [3] owner TID,
+ * [4] unexpected synchronous reentry depth. Windows x86 TEB thread ID.
+ * The native scope hooks use the same page. */
+int thermal_solid_runtime_dispatch(u32 base,volatile u32 *storage,u32 world) {
+    volatile u32 *p=storage+0x984000/4;
+    u32 expected=0,tid;
+    int result=-2;
+    if (!base || !storage || !world || ((u32)storage&3)) return 0;
+    if (__atomic_load_n(p+2,__ATOMIC_ACQUIRE) ||
+        __atomic_load_n(p+1,__ATOMIC_ACQUIRE)==2) return 14;
+    if (!__atomic_compare_exchange_n(p,&expected,0x80000000u,0,
+            __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return -2;
+    __asm__ volatile("movl %%fs:0x24,%0":"=r"(tid));
+    __atomic_store_n(p+3,tid,__ATOMIC_RELEASE);
+    if (!p[4] && !p[2] && runtime_scheduler_idle(base))
+        result=thermal_solid_dispatch(base,storage,world,p+1);
+    if (p[2] || p[4] || result==14) {
+        __atomic_store_n(p+1,2,__ATOMIC_RELEASE);
+        result=14;
+    }
+    __atomic_store_n(p+3,0,__ATOMIC_RELEASE);
+    expected=0x80000000u;
+    if (!__atomic_compare_exchange_n(p,&expected,0,0,
+            __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) {
+        __atomic_store_n(p+2,1,__ATOMIC_RELEASE);
+        __atomic_store_n(p+1,2,__ATOMIC_RELEASE);
+        return 14;
+    }
+    return result;
 }

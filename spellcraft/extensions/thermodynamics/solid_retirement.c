@@ -15,6 +15,21 @@ typedef struct {
 
 static u32 word(u32 p, u32 o) { return *(const u32 *)(p+o); }
 static u8 byte(u32 p, u32 o) { return *(const u8 *)(p+o); }
+/* Only after the caller proves the body is live in the exclusive owner window.
+ * This checks the supported polygon dispatch and local proxy layout, not
+ * broadphase tree ownership or pointer lifetime. Never call unknown virtuals. */
+static int fixture_polygon_ready(u32 base,u32 fixture,u32 body) {
+    u32 shape,vertices,proxy,count;
+    if (!fixture || (fixture&3) || word(fixture,8) || word(fixture,0xc)!=body) return 0;
+    shape=word(fixture,0x10);
+    if (!shape || (shape&3) || word(shape,0)!=base+0xc07ae0 || word(shape,8)!=2) return 0;
+    vertices=word(shape,0x148);
+    if (vertices<3 || vertices>8) return 0;
+    proxy=word(fixture,0x28); count=word(fixture,0x2c);
+    if (!proxy || (proxy&3) || count>1) return 0;
+    return !count || (word(proxy,0x20)==fixture && !word(proxy,0x24) &&
+        word(proxy,0x28)<0x80000000u);
+}
 static int idle(u32 w, u32 p) {
     return !word(w,0x4f8) && !(byte(p,0x191d4)&2) &&
         !byte(p,0x191d8) && !byte(p,0x191d9);
@@ -146,7 +161,7 @@ int thermal_solid_retirement_status(u32 base,volatile u32 *storage,const retirem
         if (word(body,8) || word(body,0xb0)!=p || word(body,0x11c) || byte(body,0x119)!=1 ||
             word(body,0xc4) || word(body,0xc8) || word(body,0xc0)!=1) return 0;
         fixture=word(body,0xbc);
-        if (!fixture || word(fixture,8) || word(fixture,0xc)!=body) return 0;
+        if (!fixture_polygon_ready(base,fixture,body)) return 0;
     }
     heat=thermal_live(storage,t,1);
     if (heat!=1) return heat;
@@ -201,7 +216,7 @@ static int source_attached(u32 base,const retirement_ticket *t,u32 source_id) {
     if (word(body,8) || word(body,0xb0)!=p || byte(body,0x119) ||
         word(body,0xc4) || word(body,0xc8) || word(body,0xc0)!=1) return 0;
     fixture=word(body,0xbc);
-    if (!fixture || word(fixture,8) || word(fixture,0xc)!=body) return 0;
+    if (!fixture_polygon_ready(base,fixture,body)) return 0;
     association=word(body,0x11c);
     if (!association || word(association,0)!=body) return 0;
     begin=word(association,4); end=word(association,8);

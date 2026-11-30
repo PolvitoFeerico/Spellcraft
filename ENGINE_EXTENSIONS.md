@@ -867,3 +867,7 @@ Descriptor+0xA4/A8 recorre registros de cuerpo de 0x70 bytes; +0xB0/B4 recorre r
 ### EXT-003 / revisión — retirada física y geometría del fixture
 
 Para las precondiciones V27, 0x9BF200 omite listas de contactos/uniones; listener +0xC=0x6F8FF0, con body+0x119=1, invoca único listener +0x10=0x610EE0 y borra clave del árbol. Fixture estático sale temprano de 0x6F8F80 (ya acreditado). 0x9BD610 llama shape+vtable[2] y destructor; RTTI y tipos de polygon/circle/edge verificados. Falta comprobar forma real 1x1 y añadir guarda coherente de shape antes de integración. No se modifica binario/runtime. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — guarda geométrica del coordinador privado
+
+La ruta de 0x95B610 recibe polígonos de 0x996160 y recurre a 0x9817D0 si no obtiene figuras: el respaldo de matriz 1x1 construye un polígono de cuatro vértices. Ambos caminos estudiados instalan vtable 0x1007AE0, tipo 2. solid_retirement.c incorpora fixture_polygon_ready en las dos verificaciones de fixture vivo; limita vértices a 3–8, proxies a 0/1, comprueba buffer y referencia inversa local. Fragmento compilado x86 sin relocaciones; recompilación del componente completo pendiente por DNS. V27 runtime intacto, sin instalación. Ver docs/THERMODYNAMICS.md.

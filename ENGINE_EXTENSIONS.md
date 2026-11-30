@@ -835,3 +835,7 @@ Inicialización global de 262144 referencias y RTTI as::Sprite/VegetationSprite 
 ### EXT-003 / revisión — asociaciones de líquidos activos y replay de píxeles
 
 RTTI CLiquidCell e ICell, vtable GridWorld y enlace opcional VegetationSprite+0x100 verificados. Los slots +0x88/+0x8C del worker encolan altas/bajas en listas privadas y la ruta estudiada las reproduce antes de 0x71A7C4. Destrucción activa identificada con desvinculación +0x9C anterior al destructor; DeleteCellsJob usa destructor directo. Quedan identidad global del propietario, vida del sprite transferido, productores externos y reentrada. V27 intacto; fusión deshabilitada. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — transferencia de sprite y notificación regional
+
+Objeto de desvinculación gráfico registrado por 0xDB6C20 en vector global 0x1227014/18/1C; destructor 0xDB7C90 destruye sprite poseído. Consumidor 0xDB6A10 y llamada ordinaria 0x6B3279 antes del ciclo físico identificados; otras llamadas pendientes. Singleton 0x122374C con +0x10 inicialmente nulo; igualdad con mundo candidato no acreditada. Notificación 0x718BB0→0x725A30 actualiza índice regional. Avance documental, modo 6 no publicado. Ver docs/THERMODYNAMICS.md.

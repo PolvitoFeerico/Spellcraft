@@ -795,3 +795,7 @@ Reensamblaje independiente 0x4800–0x4F00 (seis segmentos coincidentes), guarda
 ### EXT-003 / revisión — V27, propiedad del fixture
 
 Se verifica body+0xB0 y fixture+0xC; se restringe preflight inicial a tipo de cuerpo 0 para evitar la cola del callback 0x6F8F80. La limpieza 0x70D260 solo borra slot si pertenece a la celda retirada. Fusión aún deshabilitada; falta acreditar disponibilidad de tipo 0 y finalización de retirada. FNV 791dd700, 13 detours. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — núcleo de finalización de retirada estática
+
+La construcción 1x1 solicita cuerpo físico tipo 0 si solid_static_type>0 (material+0x1A4). solid_retirement.c distingue retirada confirmada de finalización dirigida tras 0x71C780, verifica cuerpo/ID/listener/destino térmico y limita llamada física 0x9BF200 a una única oportunidad dentro de la misma ventana. Compilación y enlace x86 verificados, sin instalación. Falta transacción y exclusividad; V27 intacto y fusión deshabilitada. Ver docs/THERMODYNAMICS.md.

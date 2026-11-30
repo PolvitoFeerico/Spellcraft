@@ -731,3 +731,7 @@ Se precisa que cell+0x18 es directamente el cuerpo; se identifican flags de fís
 ### EXT-003 / etapa 6 — preflight nativo de fusión V20 (2026-11-29)
 
 Consulta explícita 3→1 diferida a fase de mundo, valida estado térmico, cuerpo unicelular registrado, flags y ausencia de conexiones. Estado 13 elegible sin modificar materia ni energía; escritura 3→1 sigue deshabilitada. 13 detours, parche incremental ensamblado y cotejado, sin ejecución Noita. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / etapa 6 — V21, corrección de preflight e aislamiento físico (2026-11-29)
+
+Se corrige la llamada de 0x4A8F que apuntaba al interior de una instrucción (0x90C) en vez de pair_find (0x90E). Se excluyen listas físicas activas y cuerpos sin una única fixture; se documenta contrato de fallo de inserción/eliminación. Parche incremental ensamblado y cotejado, 13 detours; sigue sin habilitarse fusión efectiva ni ejecutarse Noita. Ver docs/THERMODYNAMICS.md.

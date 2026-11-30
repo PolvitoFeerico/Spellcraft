@@ -3778,7 +3778,7 @@ solid_preflight_check:
  jne sp_no
  # Same exact record as the preceding phase proposal.
  mov eax,ebx
- call 0x90c
+ call pair_find
  test edx,edx
  jnz sp_record
  call 0x3dd
@@ -3875,7 +3875,9 @@ sp_phys_bad:
  jmp sp_no
 sp_assoc:
  # Only after both memberships have been established dereference body.
- mov eax,[edx+0x11c]
+ .byte 0xe9
+ .long sp_body_preconditions - . - 4
+ nop
  test eax,eax
  jz sp_no
  mov ecx,[eax+4]
@@ -3917,4 +3919,20 @@ sp_stale:
 sp_no:
  mov eax,5
  ret
+.org 0x4c60
+sp_body_preconditions:
+ # No linked joints or contacts; only one fixture, no fixture chain.
+ cmp dword ptr [edx+0xc4],0
+ jne 0x4c4b
+ cmp dword ptr [edx+0xc8],0
+ jne 0x4c4b
+ cmp dword ptr [edx+0xc0],1
+ jne 0x4c4b
+ mov eax,[edx+0xbc]
+ test eax,eax
+ jz 0x4c4b
+ cmp dword ptr [eax+8],0
+ jne 0x4c4b
+ mov eax,[edx+0x11c]
+ jmp 0x4bf0
 .org 0x4d00

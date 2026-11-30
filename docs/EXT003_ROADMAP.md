@@ -40,7 +40,7 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
   - [x] 3B.1. Integridad de plantilla V27 y firmas: 20480 bytes, FNV 791dd700, 84/84 marcadores, 13/13 detours.
   - [x] 3B.2. Reensamblado completo: run GitHub Actions 46457761501, de52a2a, 20480/20480 bytes idénticos, SHA-256 9171599b0299bf7a95b49800b08a1aace6baf8d4c5992d5f24c8b7acc96bec17. La construcción se trasladó a GitHub; la conectividad local no se reparó. Workflow puntual retirado.
   - [x] 3B.3. Dispatcher privado implementado y compilado: ticket local, wrapper cdecl con FXSAVE/FXRSTOR, gate externo atómico y cuarentena ante 14/entrega fallida. Run 46459124957. Contención del caller y exclusividad del mailbox quedan en 3C.
-- [ ] 3C. Resolver admisión R1/R2 y entrega/reentrada, enlazar e instalar únicamente cuando se acrediten; validación manual del autor.
+- [ ] 3C. Resolver admisión R1/R2 y entrega/reentrada, enlazar e instalar únicamente cuando se acrediten; validación manual del autor. Revisión acotada: escritores de mailbox y consumidores de cancelación/reset delimitados, contrato de gate compartido propuesto (no implementado); R1/R2 permanecen sin exclusión acreditada. Avanzar preparación independiente del bloque 4, sin activar mutaciones.
 
 ## Pendientes y trazabilidad
 

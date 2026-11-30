@@ -1611,3 +1611,54 @@ Base 25bef83. Consultados AGENTS.md, DEVELOPMENT_STATE.md, docs/EXT003_ROADMAP.m
 **Bloqueo concreto de ejecución:** no se dispone de native.S/code.lua/native.lua completos en /tmp/spellcraft-transfer; getent hosts raw.githubusercontent.com github.com sigue sin respuesta; intento de descarga directa no recuperó el archivo. Conector permite fetch_file de los tres contenidos íntegros y SHA, pero devuelve texto en su propio entorno, no un archivo local materializable. La transferencia manual de todo native.S (82037 caracteres) y plantilla (42758 caracteres) no se completó en esta intervención. Reutilizar la transferencia por fragmentos con git hash-object o copia exacta de repositorio cuando esté disponible, no reconstruir instrucciones por suposición. No se requiere prueba del autor jugando, solo disponer de los tres archivos exactos en entorno de ensamblado. Ejecutar herramienta y resolver cualquier diferencia antes de enlazar dispatcher. No declarar 3B cerrado. No ampliar auditorías de R1/R2 por este bloqueo de acceso.
 
 **Estado:** coordinador privado previo comprobado por git hash-object 52c1aef78edbcdb0ac97e6e5c255d65632b04721, SHA-256 .text 46e19cff1febcb38d109e5b0e84eb1586684e8c6dc1813331a4a7e45b4d9a870, cmp de builds anteriores correcto. No se recompiló en esta intervención ni se instaló. V27 FNV 791dd700/13 detours sin cambios funcionales, modo 6 y persistencia deshabilitados. Reversión: revertir herramienta, comentarios y documentación de este avance.
+
+## Bloque 3B.2 — resolución del bloqueo de construcción sin transferencia local (2026-11-30)
+
+Base 6812623. El autor solicitó resolver el bloqueo de acceso y ejecutar el cotejo completo antes de continuar. Consultados AGENTS.md, DEVELOPMENT_STATE.md, docs/EXT003_ROADMAP.md y herramienta de reconstrucción. El acceso local por getent hosts github.com/raw.githubusercontent.com/api.github.com no devolvió resolución; curl --max-time 8 a raw.githubusercontent.com retornó error 6. Una conexión directa con resolución explícita --resolve raw.githubusercontent.com:443:185.199.108.133 y timeout acotado retornó error 7 (conexión fallida). No se modificó red, proxy ni DNS; no se afirma reparación de conectividad. Se descartó transferencia manual de ~150 kB de texto por coste y posibilidad de errores. El conector GitHub sí recupera contenido íntegro y blobs.
+
+**Solución reproducible:** ejecutar la herramienta existente en un runner de GitHub Actions, que realiza checkout del commit exacto. No se instala mod ni se ejecuta el juego. No se añade infraestructura de pruebas. Se creó workflow de construcción puntual en main, commit de52a2a45feecab2fa6ca3a8380537153ebdcd29, únicamente con el archivo .github/workflows/ext003-native-build.yml; permiso contents: read, credenciales de checkout no persistentes, sin secretos adicionales ni transferencia del ejecutable original. Para reutilizar, crear este archivo por conector con el contenido siguiente y publicar commit en main (sin forzar el ref); consultar GET /repos/PolvitoFeerico/Spellcraft/actions/runs, localizar head_sha exacto, esperar conclusión del run durante intervención y recuperar logs del job. Retirar workflow en mismo checkpoint documental posterior a ejecución; no dejar automatización permanente. Alternativamente, si el repo está disponible localmente, ejecutar directamente python3 tools/verify_native_block.py desde la raíz.
+
+```yaml
+name: EXT-003 native build verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ext003-native-build.yml'
+permissions:
+  contents: read
+jobs:
+  native-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact sources
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          git hash-object spellcraft/extensions/thermodynamics/native.S
+          git hash-object spellcraft/extensions/thermodynamics/native.lua
+          git hash-object spellcraft/extensions/thermodynamics/code.lua
+          git hash-object tools/verify_native_block.py
+          python3 tools/verify_native_block.py
+```
+
+**Evidencia del run:** https://github.com/PolvitoFeerico/Spellcraft/actions/runs/46457761501 — status completed, conclusion success, head_sha de52a2a45feecab2fa6ca3a8380537153ebdcd29; job native-build ID 141985311970, step Verify exact sources success. Runner Ubuntu 26.04.1, GNU assembler y ld 2.46. Log del 2026-11-30 16:05:20–21 UTC confirma:
+```
+de52a2a45feecab2fa6ca3a8380537153ebdcd29
+33878edc4bc989be17a4601ba2a934872c08564a
+228dfced1c0ff8f40605e74756a79ab45ffa0ae4
+feda169b84aea51eb717084118da611149dd9a59
+fa2bcc329516361f9be476cb5c6c5cf8602072c8
+Match: 20480 bytes, 80 segments, FNV-1a 791dd700
+SHA-256: 9171599b0299bf7a95b49800b08a1aace6baf8d4c5992d5f24c8b7acc96bec17
+GNU assembler (GNU Binutils for Ubuntu) 2.46
+GNU ld (GNU Binutils for Ubuntu) 2.46
+```
+
+Los cuatro blobs de archivos corresponden respectivamente a native.S, native.lua, code.lua y tools/verify_native_block.py, cotejados con fetch_file en ref de52a2a. La herramienta valida ELF32 i386 little-endian, ausencia de símbolos sin resolver y relocaciones finales, longitud exacta y comparación de todos los bytes. Resultado 20480/20480 idénticos, cero diferencias. Independientemente se reconstruyó Uint8Array de 80 segmentos de code.lua en el conector y se calculó SHA-256 (implementación de 64 rondas con padding estándar, comprobada contra vector "abc" ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad); mismo digest 9171599b0299bf7a95b49800b08a1aace6baf8d4c5992d5f24c8b7acc96bec17. Hubo advertencia no fatal de deprecación Node.js 20 del checkout fijado, forzado a Node.js 24 por runner; no afecta cotejo.
+
+**Resultado y límites:** 3B.2 cerrado. No fue necesario copiar los tres archivos al entorno local; no se afirma que estén materializados allí. No hay cambios de runtime, ni nuevo build de coordinador, ni validación manual de Noita. PE de referencia sigue siendo SHA-256 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd, previamente cotejado, no incluido en workflow. Se elimina workflow puntual en este commit y queda herramienta de construcción reutilizable y registro del run. Siguiente 3B.3: preparar dispatcher privado con ticket local y contrato FP/ABI y contención de entrega. R1/R2 y activación 3C siguen bloqueados. Reversión: revertir este registro documental; no hay runtime que revertir.

@@ -823,3 +823,7 @@ Identificado orden del llamador de física y WorldLightAndFogUpdateJob, con espe
 ### EXT-003 / revisión — barreras de píxeles y streaming
 
 Tres grupos de píxeles esperan su finalización antes de la ventana candidata. Orden de integración de carga y descarga ordinaria contrastado; identificada destrucción de celdas de bloques retirados mediante trabajos asíncronos. No se acredita exclusividad global ni independencia de pools. Avance documental, V27 intacto y fusión deshabilitada. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — DeleteCellsJob y memoria compartida
+
+Se corrige atribución de handle 0x1207004: rastrea DeleteCellsJob (0x740820), no escritor 0x7409E0. Se acredita new/delete de MSVCR120 para celdas estudiadas y cola de asociaciones diferidas que limpia 0x7401E0 tras esperar destrucción. Guarda conservadora de inactividad aún no integrada; falta acreditar productores/reentrada. V27 intacto. Ver docs/THERMODYNAMICS.md.

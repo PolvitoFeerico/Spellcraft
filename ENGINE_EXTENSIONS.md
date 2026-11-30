@@ -954,4 +954,4 @@ Dominio común integrado en 39 detours y lua_pcall IAT; dos schedulers, 8192 slo
 
 ### EXT-003 V28 — calor por materiales del juego
 
-Autor comunica compatibilidad general de 85c937b; no prueba modo6. Se registran perfiles experimentales de hielo físico/roca física y agua/lava, reservorios fire/lava. scheduler usa escaneo local y lectura de reservorio antes de fuente de fase con filtro de sólido; no débito al reservorio, no pares atómicos. Sin cambios nativos ni entidades de prueba. Fusión efectiva pendiente de validación. Ver docs/THERMODYNAMICS.md.
+Autor comunica compatibilidad general de 85c937b; no prueba modo6. Se registran perfiles experimentales de hielo físico/roca física y agua/lava, reservorios fire/lava. scheduler usa escaneo local y lectura de reservorio antes de fuente de fase con filtro de sólido; no débito al reservorio, no pares atómicos. Sin cambios nativos ni entidades de prueba. Run 46485733831 success, sintaxis Lua correcta, payload idéntico. Fusión efectiva pendiente de validación. Ver docs/THERMODYNAMICS.md.

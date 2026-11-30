@@ -843,3 +843,7 @@ Objeto de desvinculación gráfico registrado por 0xDB6C20 en vector global 0x12
 ### EXT-003 / revisión — contexto de worker y efectos de retirada 1x1
 
 Contexto worker+0x458 asignado por 0x729EB0 en construcción/reutilización desde [scheduler+0x40]+0x10 en camino estudiado. Retirada de sólido usa accessor de coordenadas y cleanup vacío; omite notificación rectangular para 1x1. Inserción normal también puede marcar asociación del vecino superior y notifica dos coordenadas, aun con material origen+0x204 nulo. Igualdad con singleton, consumo de marca vecina y exclusividad global pendientes. Sin cambios ejecutables. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — consumidores de marca del sólido vecino
+
+Marca asociación+0x2F consumida en 0x718EA8 y 0x73F747: llaman 0x4AD3F0(body,1), que activa bit 1 de body+0xC y reinicia +0x108 si estaba desactivado, y después limpian marca. Ciclo ordinario previo a candidato e integración de chunk posterior a programación de física identificados. La espera inicial de 0x73EED0 es condicional; exclusividad no acreditada. No suprimir marca ni forzar activación. V27 intacto, fusión deshabilitada. Ver docs/THERMODYNAMICS.md.

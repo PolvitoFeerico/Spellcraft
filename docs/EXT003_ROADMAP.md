@@ -7,7 +7,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | Bloque | Estado actual | Criterio de salida |
 |---|---|---|
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
-| 2. Seguridad y concurrencia | Activo (2A cerrado, 2B/2C pendientes) | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
+| 2. Seguridad y concurrencia | Activo (2A cerrado; 2B evaluado con bloqueo; 2C pendiente) | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
 | 3. Integración y activación de fusión | Pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
 | 4. Solidificación | Pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
@@ -17,10 +17,17 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 ## Bloque 2 — alcance finito
 
 - [x] 2A. Identidad y fase: implementar comprobaciones necesarias basadas en plataforma, propietario activo, fase de cierre y correspondencia de las referencias al mundo. Compilar el componente privado y conservar modo 6 sin publicar. Hecho: world_phase_ready.
-- [ ] 2B. Trabajos y productores relevantes: cotejar la espera 0x84C3A0 y handles de trabajos; precisar cuándo puede haber productores de física (incluido 0x9BD8D0), integración/descarga de chunks y cola diferida activos respecto a 0x71A7C4. Aprovechar las barreras ya acreditadas, revisar alias de descriptor+0x74, evitar barreras nuevas y no recorrer todo el árbol. Cierre: matriz de productor, dominio, orden/barrera y riesgo residual; si no se puede excluir un productor, identificar el bloqueo concreto.
+- [ ] 2B. Trabajos y productores relevantes (matriz terminada; exclusión global no acreditada): cotejar la espera 0x84C3A0 y handles de trabajos; precisar cuándo puede haber productores de física (incluido 0x9BD8D0), integración/descarga de chunks y cola diferida activos respecto a 0x71A7C4. Aprovechar las barreras ya acreditadas, revisar alias de descriptor+0x74, evitar barreras nuevas y no recorrer todo el árbol. Cierre: matriz de productor, dominio, orden/barrera y riesgo residual; si no se puede excluir un productor, identificar el bloqueo concreto.
 - [ ] 2C. Reentrada y contrato de admisión: evaluar callbacks que efectivamente pueden llegar a la ventana y callees de la transacción; establecer dominio del dispatcher y manejo de fallo irreversible de entrega. Usar evidencia del ciclo de transición ya obtenida, analizar las dos lambdas alternativas 0x6CC2A0/0x6CC330, cola de eventos y otros VM/caminos de cierre solo si afectan a la ventana. Cierre: decisión fundada de admisión restringida o bloqueo específico; no declarar éxito por checks de identidad/flags.
 
 No ampliar alcance a cuerpos dinámicos o multicelda hasta bloque 5; no instalar el coordinador ni publicar modo 6 hasta acreditar bloque 2 y preparar bloque 3. Los casos fuera del contrato se rechazan. Si un subpaso no se puede acreditar, no abrir una cadena indefinida de auditorías: registrar exactamente la condición faltante, su impacto y alternativa funcional independiente. Continuar por tareas independientes autorizadas y conservar deshabilitada la operación bloqueada. Una decisión de bloqueo no equivale a bloque completado.
+
+## Resultado 2B — decisión de admisión
+
+- Física ordinaria y los tres grupos de píxeles: barreras de handles específicos acreditadas en la ruta candidata.
+- La espera global 0x84C3A0 consulta un qword distinto del contador de cada handle. No se acredita como drenaje universal; no utilizarla para habilitar mutación.
+- Dos riesgos residuales: (R1) mutadores externos de física, incluidas llamadas de script, con flags de actividad que no constituyen exclusión; (R2) integración/descarga y cola diferida, cuyos dominios de publicación/consumo no están completamente acreditados y pueden usar referencias de mundo diferentes. No se observó una carrera efectiva.
+- 2B no se marca completado: matriz de evidencia terminada, pero falta acreditar la exclusión de R1/R2. 2C debe emitir una decisión concreta de admisión para la transacción estática 1x1 usando la evidencia existente. Si no puede hacerlo, mantener activación bloqueada y avanzar solo con integración privada deshabilitada y auditoría de integridad de native.S, sin añadir esperas o nuevos hooks no verificados. No reabrir una investigación indefinida de todos los llamadores.
 
 ## Pendientes y trazabilidad
 

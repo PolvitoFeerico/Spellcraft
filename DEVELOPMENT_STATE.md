@@ -59,7 +59,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- EXT-003: hoja de ruta de cierre aprobada 2026-11-30: 1/7 coordinador privado implementado; bloque 2/7 seguridad y concurrencia activo. Subpaso 2A (identidad/fase) implementado y compilado; 2B (productores/jobs en la ventana) y 2C (contrato de reentrada y decisión de integración) pendientes. Siguiente: 2B, verificar contabilidad/handles del scheduler y productores de modificaciones de física, chunks y cola diferida frente al candidato 0x71A7C4; delimitar qué barreras existentes los excluyen, sin esperas añadidas. Criterios, dependencias, pendientes y salida ante bloqueo en docs/EXT003_ROADMAP.md. No habilitar modo 6, fusion ni persistencia mientras bloque 2 no esté cerrado. Las cuatro etapas de reaparición siguen cerradas.
+- EXT-003: hoja de ruta de cierre, 1/7 completado; bloque 2/7 activo. 2A identidad/fase implementado y compilado (b2ac2f3); 2B matriz de concurrencia documentada, exclusión local de jobs de física/píxeles acreditada, admisión global bloqueada por mutadores externos de física e integración/descarga diferida sin dominio común acreditado. 2C siguiente: resolver contrato propietario/reentrada para los dos riesgos residuales o declarar bloqueo de activación y preparar únicamente integración privada deshabilitada (bloque 3) y tareas independientes. No ampliar auditoría a todo el motor; no usar espera global 0x84C3A0 como barrera universal. Ver docs/EXT003_ROADMAP.md y matriz en docs/THERMODYNAMICS.md. V27, modo 6 y persistencia sin cambios. Las cuatro etapas de reaparición siguen cerradas.
 
 ## Pendientes de revisión posterior a la etapa 8
 

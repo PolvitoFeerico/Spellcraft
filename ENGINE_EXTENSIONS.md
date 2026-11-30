@@ -883,3 +883,7 @@ Resuelto el bloqueo de transferencia del coordinador C del commit 09a1d4d sin de
 ### EXT-003 / revisión — rebalanceo nativo y publicación del mundo
 
 0x9B8040 rota nodos locales según diferencia de alturas; sus ocho CALL estáticos son a 0x9B3360 (combinación AABB, sin llamadas). 0x9B7E90 retorna si retira raíz, sustituye padre por hermano y rebalancea ascendencia si existe abuelo. 0x9B76A0 también retira/reinserta hojas. No añadir recorrido total ni sustituir invariantes nativas. Publicación: 0x6F1933 construye GridWorld, 0x6F1940 guarda coordinator+0x44; 0x6AFF33 guarda coordinator en propietario+0x20; 0x636119/0x636122 publica singleton+0xC/+0x10 desde el mismo coordinador. Identidad inicial acreditada, retirada/afinidad pendientes. Componente 743d358 y V27 sin cambios. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — finalización y limpieza in situ de GridWorld
+
+0x6E9CC0 activa 0x1204BA4 y espera programadores; 0x6E9F30 obtiene singleton+0x10 y llama 0x718350 para limpiar estructuras sin eliminar objeto. Ruta directa CL=0 o lambda 0x9A1C40 (slot +8 de 0x100A688) CL=1, con marca TLS durante limpieza. 0x6EB090 limpia marca global al final; su llamador observa estado propietario 0. Destructor GridWorld 0x717FF0→0x718050 separado. Igualdad de punteros no garantiza vida lógica durante limpieza. No asumir exclusión por flags/TLS, falta delimitar scheduler y liberación real. V27 y coordinador privado intactos. Ver docs/THERMODYNAMICS.md.

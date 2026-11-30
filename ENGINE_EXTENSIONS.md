@@ -819,3 +819,7 @@ thermal_solid_execute une preparación, inserción, retirada, notificación y re
 ### EXT-003 / revisión — construcción reproducible y sincronización
 
 Identificado orden del llamador de física y WorldLightAndFogUpdateJob, con espera antes del retorno. Exclusividad de píxeles/streaming pendiente. tools/build_solid_retirement.py reproduce .text de 7116 bytes y manifiesto de construcción sin instalar código. V27 y configuración sin cambios. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — barreras de píxeles y streaming
+
+Tres grupos de píxeles esperan su finalización antes de la ventana candidata. Orden de integración de carga y descarga ordinaria contrastado; identificada destrucción de celdas de bloques retirados mediante trabajos asíncronos. No se acredita exclusividad global ni independencia de pools. Avance documental, V27 intacto y fusión deshabilitada. Ver docs/THERMODYNAMICS.md.

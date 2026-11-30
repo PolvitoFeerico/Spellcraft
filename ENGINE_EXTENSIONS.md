@@ -755,3 +755,7 @@ Se añade propuesta explícita de fase líquido/gas completamente cargada con Q=
 ### EXT-003 / etapa 7 — API termodinámica propia v1 (2026-11-29)
 
 Etapa 6 cerrada con alcance V25, sólidos y otros casos aplazados. API pública asíncrona Lua: cola FIFO de 64, resultados por ticket, arbitraje con contactos recurrentes, publicación y retirada por ciclo de mundo. Se conserva proveedor V25 y sus trece detours, sin modificación del bloque nativo. Solo estado Lua propietario; puente inter-VM y validación en juego pendientes. Ver docs/THERMODYNAMICS_API.md.
+
+### EXT-003 / etapa 7 — transporte inter-VM y cierre acotado (2026-11-29)
+
+API v1 accesible mediante puente Globals en callbacks Lua ordinarios; slots fijos, codec acotado, época, secuencia y heartbeat, único propietario del proveedor. No hay CAS ni garantía multihilo; validación en Noita pendiente. Proveedor V25 sin cambios. Etapa 7 recorrida; siguiente etapa 8. Ver docs/THERMODYNAMICS_API.md.

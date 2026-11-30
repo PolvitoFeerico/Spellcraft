@@ -4,7 +4,7 @@ Actualizado: 2026-11-29. Rama única: main.
 
 ## Tarea activa
 
-EXT-003: etapas 1/2 completadas; V1/V9/V14 compatibles según autor (sin mediciones térmicas); etapas 3/4/5 base acotada implementada. Etapa 6 cerrada en alcance acotado V25 (gas→gas, líquido↔gas y reintento de fase cargada experimentales; sólidos aplazados). Etapa 7 iniciada: API v1 Lua sobre proveedor V25, cola FIFO de 64 solicitudes, tickets, arbitraje con trabajos recurrentes y ciclo de vida por mundo. Disponible solo en estado Lua propietario; puente inter-VM pendiente. Configuración vacía y conversiones opt-in, trece detours, bloque nativo sin cambios. Revisión de código estática; fuente nativo completo no recompilado independientemente; V15 en adelante pendientes de validación en Noita. Ver docs/THERMODYNAMICS.md y docs/THERMODYNAMICS_API.md. Cerrar Noita antes de actualizar.
+EXT-003: etapas 1/2 completadas; V1/V9/V14 compatibles según autor (sin mediciones térmicas); etapas 3/4/5 base acotada implementada. Etapa 6 recorrida V25 (gas→gas, líquido↔gas y reintento de fase cargada experimentales; sólidos aplazados). Etapa 7 recorrida: API v1 local y transporte inter-VM mediante Globals, 32 slots fijos, cola propietaria de 64, tickets, épocas y heartbeat; límite a callbacks Lua serializados, sin garantía multihilo. Etapa 8 siguiente: rendimiento, estabilidad y persistencia. Configuración vacía y conversiones opt-in, trece detours, bloque nativo V25 sin cambios. Revisión estática; V15 en adelante pendientes de validación en Noita. Ver docs/THERMODYNAMICS.md y docs/THERMODYNAMICS_API.md. Cerrar Noita antes de actualizar.
 
 Mecánica de muerte y reaparición, etapa 1 completada y funcionamiento confirmado manualmente por el autor el 2026-11-28. Etapa 2 completada: el autor confirma el sistema de estatuas y el HUD de corazones (61a6323 y 015b240). Etapa 3 completada: el autor confirma el funcionamiento del estado espiritual tras la corrección de ControlsComponent (24a7d98). Etapa 4 completada: el autor confirma el funcionamiento general de la pantalla de muerte tras la entrega del código abd37e7 y el ZIP de recursos. Los siete PNG requeridos están publicados y sus hashes Git coinciden con los del ZIP; la distribución de esta mecánica es autosuficiente. EXT-002 y Arcángel: etapa anterior completada y funcionamiento confirmado el 2026-11-28.
 
@@ -59,7 +59,7 @@ Etapa 1 confirmada. La detección automática de etapa 2 falló según el autor;
 
 ## Próximo paso
 
-- EXT-003: etapa 7, API v1 en estado propietario publicada. Próximo paso: definir y verificar comunicación desde estados Lua de entidades/hechizos, sin exponer un segundo propietario del buzón; completar integración pública y avanzar etapa 8 (rendimiento, estabilidad y persistencia). Mantener pendientes aplazados y opciones opt-in. Las cuatro etapas de reaparición siguen cerradas.
+- EXT-003: iniciar etapa 8 (rendimiento, estabilidad y persistencia). Revisar ciclo de vida del proveedor/planificador, límites y estrategias de persistencia térmica independientes de punteros; no reanudar solicitudes térmicas guardadas ni prometer persistencia sin contrato de identidad. Mantener pendientes aplazados y opciones opt-in. Las cuatro etapas de reaparición siguen cerradas.
 
 ## Pendientes aplazados de EXT-003 (revisión posterior a la etapa 8)
 

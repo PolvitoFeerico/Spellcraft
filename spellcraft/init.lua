@@ -157,14 +157,36 @@ end
 -- A conflicting or unsupported executable leaves existing mechanics intact.
 -- Public API is published only after a complete successful world initialization.
 SpellCraftThermodynamics=nil
+local thermal_bridge_module
+do
+    local ok,module=pcall(dofile,"mods/spellcraft/extensions/thermodynamics/bridge.lua")
+    if ok then thermal_bridge_module=module end
+end
+-- Invalidate a saved readiness marker even if native installation fails.
+local previous_thermal_bridge_world=OnWorldInitialized
+function OnWorldInitialized()
+    if thermal_bridge_module then pcall(thermal_bridge_module.disable) end
+    if previous_thermal_bridge_world then previous_thermal_bridge_world() end
+end
 local thermal_ok,thermal_provider=pcall(function()
     return dofile("mods/spellcraft/extensions/thermodynamics/native.lua").install()
 end)
 if thermal_ok and thermal_provider then
-    local thermal_scheduler
+    local thermal_scheduler,thermal_bridge,last_thermal_frame
+    local function start_thermal_bridge()
+        if not thermal_bridge_module or not thermal_scheduler then return end
+        local ok,owner=pcall(thermal_bridge_module.start,thermal_scheduler.api)
+        if ok then thermal_bridge=owner end
+    end
+    local function stop_thermal_bridge()
+        if thermal_bridge then pcall(thermal_bridge.stop); thermal_bridge=nil end
+        if thermal_bridge_module then pcall(thermal_bridge_module.disable) end
+    end
     local previous_thermal_world=OnWorldInitialized
     function OnWorldInitialized()
         SpellCraftThermodynamics=nil
+        stop_thermal_bridge()
+        last_thermal_frame=nil
         if thermal_scheduler then thermal_scheduler.stop() end
         thermal_scheduler=nil
         if previous_thermal_world then previous_thermal_world() end
@@ -178,6 +200,7 @@ if thermal_ok and thermal_provider then
         if ok and controller then
             thermal_scheduler=controller
             SpellCraftThermodynamics=controller.api
+            start_thermal_bridge()
         else
             -- Discard any partially registered defaults during initialization.
             thermal_provider.reset()
@@ -186,6 +209,17 @@ if thermal_ok and thermal_provider then
     local previous_thermal_post=OnWorldPostUpdate
     function OnWorldPostUpdate()
         if previous_thermal_post then previous_thermal_post() end
-        if thermal_scheduler then thermal_scheduler.update(GameGetFrameNum()) end
+        if thermal_scheduler then
+            local at=GameGetFrameNum()
+            local rewind=last_thermal_frame and at<last_thermal_frame
+            if rewind then stop_thermal_bridge() end
+            thermal_scheduler.update(at)
+            if rewind then start_thermal_bridge() end
+            last_thermal_frame=at
+            if thermal_bridge then
+                local ok,alive=pcall(thermal_bridge.update,at)
+                if not ok or not alive then stop_thermal_bridge() end
+            end
+        end
     end
 end

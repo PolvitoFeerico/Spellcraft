@@ -1,6 +1,6 @@
 # EXT-003 — Termodinámica nativa
 
-Estado: etapas 1/2 completadas en reconocimiento básico; etapas 3/4/5 con base funcional acotada. Compatibilidad general V1, V9 y V14 confirmada por el autor, incluida prueba de estrés V14; sin mediciones térmicas. Etapa 6 cerrada en alcance acotado con V25; conversiones líquido↔gas y gas→gas experimentales, reintento de fase cargada. Fusión/solidificación y demás casos no bloqueantes aplazados hasta después de etapa 8 por decisión del autor. Etapa 7 iniciada: API v1 sobre planificador y proveedor V25. Ver docs/THERMODYNAMICS_API.md.
+Estado: etapas 1/2 completadas en reconocimiento básico; etapas 3/4/5 con base funcional acotada. Compatibilidad general V1, V9 y V14 confirmada por el autor, incluida prueba de estrés V14; sin mediciones térmicas. Etapa 6 cerrada en alcance acotado con V25; conversiones líquido↔gas y gas→gas experimentales, reintento de fase cargada. Fusión/solidificación y demás casos no bloqueantes aplazados hasta después de etapa 8 por decisión del autor. Etapa 7 recorrida: API v1 y puente inter-VM acotado sobre planificador y proveedor V25. Etapa 8 a continuación. Ver docs/THERMODYNAMICS_API.md.
 
 ## Alcance y decisiones
 
@@ -921,3 +921,7 @@ Se reconstruyó el bloque V23 desde code.lua (FNV-1a 6cb60a11), cotejó E9 4D FE
 ## Cierre acotado de etapa 6 e inicio de etapa 7 (2026-11-29)
 
 Se cierra el recorrido de etapa 6 sin declarar completa la fusión ni validada la totalidad de las transiciones. Los pendientes se conservan en DEVELOPMENT_STATE.md; no se reabre su investigación antes de completar etapa 8. API v1 reutiliza proveedor V25 y el buzón existente, añade cola FIFO acotada, tickets individuales, arbitraje con contactos recurrentes y ciclo de vida en init.lua. El acceso público no instala otra extensión ni permite que consumidores compitan por el buzón. Solo estado Lua propietario; puente inter-VM pendiente. No hay cambios nativos ni nuevos hooks; no se ejecutó Noita. Contratos, método, límites y reversión en docs/THERMODYNAMICS_API.md.
+
+## Etapa 7 — puente inter-VM y cierre acotado (2026-11-29)
+
+Se añade transporte funcional por Globals, con 32 slots fijos, época de mundo, secuencia, codec no ejecutable y resultados individuales. El dueño de init.lua reenvía exclusivamente a la API del planificador; no se modifica el proveedor nativo. Contratos, fuentes, límites de concurrencia y reversión en docs/THERMODYNAMICS_API.md. Se cierra la etapa 7 en alcance implementado, pendiente validación manual. Etapa 8 inicia por ciclo de vida, rendimiento y persistencia; los casos aplazados siguen fuera del recorrido.

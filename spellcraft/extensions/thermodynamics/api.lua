@@ -1,7 +1,5 @@
--- EXT-003 public entry point (API v1). Same Lua state as SpellCraft init.lua.
--- Does not attach a provider, patch memory, create another mailbox or reset it.
+-- EXT-003 public entry point (API v1).
+-- Same-state consumers use the scheduler directly. Other states use Globals.
 local api=SpellCraftThermodynamics
-if not api or api.version~=1 or not api.available() then
-    return nil,"thermodynamics unavailable in this Lua state"
-end
-return api
+if api and api.version==1 and api.available() then return api end
+return dofile("mods/spellcraft/extensions/thermodynamics/bridge.lua").client()

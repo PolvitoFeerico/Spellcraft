@@ -763,3 +763,7 @@ API v1 accesible mediante puente Globals en callbacks Lua ordinarios; slots fijo
 ### EXT-003 / etapa 8.1 — presupuesto y ciclo de sesión (2026-11-29)
 
 Reserva fija 9,535 MiB, 131072 overrides teóricos sujetos a saturación de bucket. Escaneo remoto condicionado por secuencia y heartbeat espaciado; retiro y reset del proveedor ante retroceso de frame, suspensión ante error Lua. Sin cambios nativos ni mediciones; falta persistencia por identidad de celda. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 / etapa 8.2 — imagen de guardado y reconstrucción de chunk (2026-11-29)
+
+Análisis estático del PE de referencia identifica 0x7406B0 (franjas de captura), 0x73E590 (serializador bidireccional), 0x921F10/0x921AB0 (E/S) y 0x73E950 (reconstrucción no rígida). Índice local en la misma imagen es candidato de enlace térmico; falta sincronía de snapshot, ownership y confirmación de escritura. Sin código nuevo ni persistencia habilitada. Ver docs/THERMODYNAMICS_STABILITY.md.

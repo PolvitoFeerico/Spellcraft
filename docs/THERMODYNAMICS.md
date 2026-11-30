@@ -929,3 +929,7 @@ Se añade transporte funcional por Globals, con 32 slots fijos, época de mundo,
 ## Etapa 8.1 — Rendimiento y ciclo de sesión (2026-11-29)
 
 Reserva fija V25 de 9 998 336 bytes, capacidad teórica 131072 overrides, sin medición de rendimiento. Puente omite escaneo inactivo por secuencia y reduce escritura de heartbeat; reinicio por retroceso de frame retira también registros nativos y registra perfiles de nuevo. Error Lua de actualización suspende la extensión en esa sesión. No hay cambios nativos. Persistencia de temperatura y calor latente requiere vínculo con serialización de celdas/chunks, no copiar punteros ni restaurar indiscriminadamente por coordenada. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+## Etapa 8.2 — Reconstrucción de guardado y carga de celdas (2026-11-29)
+
+Identificados el callable de franjas 0x7406B0, el serializador bidireccional de imagen 0x73E590, las rutas 0x921F10/0x921AB0 y reconstrucción de celdas no rígidas 0x73E950. Existe correspondencia por índice local de la misma imagen guardada, no por puntero ni coordenada aislada. Falta acreditar sincronización de snapshot y publicación de datos auxiliares; no se introduce hook ni persistencia todavía. Evidencia, reproducción y contrato propuesto en docs/THERMODYNAMICS_STABILITY.md.

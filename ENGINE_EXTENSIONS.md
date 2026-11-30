@@ -935,3 +935,7 @@ Revisión estática de V27 y PE original recuperado con SHA-256 coincidente. Can
 ### EXT-003 / 4.1 — publicación de sólido 1x1
 
 0x71BDB0 retorna cuerpo aunque la ruta no escriba slot; notificación y vector de asociación se actualizan también en rechazo de slot. Flag de sustitución puede retirar líquido antes de comprobar inserción. thermal_solid_created_cell privado reutiliza source_ready y verifica slot fresco, pertenencia del cuerpo, asociación única y material; no muta ni acredita exclusión. Run 46469754726, job 142028103927, commit ae99615: .text 10524 bytes, SHA-256 e8a4f0e1b3e0630a46fc7068cf096041853096dcc819d18029653e17776ae230, entrada 0x2720, dos builds idénticos, V27 20480 bytes idénticos. Workflow retirado. 4.1 cerrado en alcance privado; 4.2 pendiente, sin instalación ni cambios de runtime. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / 2B — reapertura prioritaria R1/R2
+
+Autor suspende 4.2 y bloques posteriores hasta resolver R1/R2. Registro Lua 0x7EBC39/0x7EBC9B identifica PhysicsComponentSetTransform/PhysicsBodyIDSetTransform, flags no exclusivos antes de 0x4AD3F0 y 0x9BCC40. Integración 0x73D6A0 tiene dos llamadas 0x71A825/0x7421A6; 0x740250 programa DeleteCellsJob y 0x7401E0 limpia handle antes de destructores. dispatch_core incorpora guarda de admisión -2 sin consumir mailbox ante globales de mapa/handle/cola no vacíos. Mitigación parcial R2, no exclusión. Compilación pendiente, V27 no modificado. Ver docs/THERMODYNAMICS.md.

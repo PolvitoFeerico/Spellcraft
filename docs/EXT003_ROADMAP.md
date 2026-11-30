@@ -7,14 +7,16 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | Bloque | Estado actual | Criterio de salida |
 |---|---|---|
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
-| 2. Seguridad y concurrencia | Evaluado; activación bloqueada (2A cerrado, 2B sin exclusión global, 2C decisión registrada) | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
+| 2. Seguridad y concurrencia | Prioridad activa; R1/R2 pendientes, guarda R2 parcial | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
 | 3. Integración y activación de fusión | Preparación privada 3A/3B completada; 3C bloqueada | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
-| 4. Solidificación | 4.1 completado en alcance privado; 4.2 pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
+| 4. Solidificación | Pausado por decisión del autor; 4.1 privado completado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
 
 ## Bloque 2 — alcance finito
+
+**Prioridad revisada por el autor (2026-11-30):** no avanzar 4.2 ni bloques posteriores hasta resolver R1/R2. Reutilizar la evidencia anterior. R1: dos APIs de transformación física identificadas por registro, falta dominio de VM y otros productores. R2: productor y consumidor de destrucción y entradas de integración cotejados; guarda privada de admisión ante mapa/handle/cola no vacíos, compilación pendiente. Es solo mitigación parcial, no exclusión. Siguiente: acreditar dominio de entradas de alto nivel y corregirlo; no habilitar por flags.
 
 - [x] 2A. Identidad y fase: implementar comprobaciones necesarias basadas en plataforma, propietario activo, fase de cierre y correspondencia de las referencias al mundo. Compilar el componente privado y conservar modo 6 sin publicar. Hecho: world_phase_ready.
 - [ ] 2B. Trabajos y productores relevantes (matriz terminada; exclusión global no acreditada): cotejar la espera 0x84C3A0 y handles de trabajos; precisar cuándo puede haber productores de física (incluido 0x9BD8D0), integración/descarga de chunks y cola diferida activos respecto a 0x71A7C4. Aprovechar las barreras ya acreditadas, revisar alias de descriptor+0x74, evitar barreras nuevas y no recorrer todo el árbol. Cierre: matriz de productor, dominio, orden/barrera y riesgo residual; si no se puede excluir un productor, identificar el bloqueo concreto.

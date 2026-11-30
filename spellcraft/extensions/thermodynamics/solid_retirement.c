@@ -645,6 +645,17 @@ static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) 
     t.world=world; t.x=(i32)s[20]; t.y=(i32)s[21];
     t.old_cell=s[38]; t.material=s[49]; source_id=s[50];
     unlock(s);
+    /* R2: postpone before touching native objects while observed streaming
+     * or deferred destruction is pending. These are volatile observations,
+     * not a lease: producers may start after this check. The external
+     * exclusive owner window remains mandatory. Do not consume the mailbox
+     * or publish rejection merely because streaming is temporarily busy. */
+    if (*(const volatile u32 *)(base+0xe0800c) ||
+        *(const volatile u32 *)(base+0xe07004) ||
+        *(const volatile u32 *)(base+0xe08458)) {
+        __atomic_store_n(gate,0,__ATOMIC_RELEASE);
+        return -2;
+    }
     t.physics=0; t.old_body=0; t.id_lo=0; t.id_hi=0;
     t.liquid=0; t.t_lo=0; t.t_hi=0;
     /* Read only the current slot, never dereference the retained candidate

@@ -1,0 +1,27 @@
+name: EXT-003 private concurrency build
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ext003-private-build.yml'
+permissions:
+  contents: read
+jobs:
+  private-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact private sources
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          git hash-object spellcraft/extensions/thermodynamics/solid_retirement.c
+          git hash-object tools/build_solid_retirement.py
+          python3 tools/build_solid_retirement.py --output /tmp/sc-first
+          python3 tools/build_solid_retirement.py --output /tmp/sc-second
+          cmp /tmp/sc-first/solid_retirement.bin /tmp/sc-second/solid_retirement.bin
+          cmp /tmp/sc-first/solid_retirement.json /tmp/sc-second/solid_retirement.json
+          python3 tools/verify_native_block.py

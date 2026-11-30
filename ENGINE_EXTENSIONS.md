@@ -887,3 +887,7 @@ Resuelto el bloqueo de transferencia del coordinador C del commit 09a1d4d sin de
 ### EXT-003 / revisión — finalización y limpieza in situ de GridWorld
 
 0x6E9CC0 activa 0x1204BA4 y espera programadores; 0x6E9F30 obtiene singleton+0x10 y llama 0x718350 para limpiar estructuras sin eliminar objeto. Ruta directa CL=0 o lambda 0x9A1C40 (slot +8 de 0x100A688) CL=1, con marca TLS durante limpieza. 0x6EB090 limpia marca global al final; su llamador observa estado propietario 0. Destructor GridWorld 0x717FF0→0x718050 separado. Igualdad de punteros no garantiza vida lógica durante limpieza. No asumir exclusión por flags/TLS, falta delimitar scheduler y liberación real. V27 y coordinador privado intactos. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 / revisión — programador asíncrono de finalización
+
+0x84C470 crea dos schedulers; 0x84C0C0 reserva 8192 slots de 0x28 bytes y pool 0x84B7E0. 0x84C1A0 copia callable, publica estado local y entrega wrapper 0x84C430 a cola protegida por mutex. Worker 0x84BD80 lanzado mediante MSVCP120 std::_Pad::_Launch consume wrapper por vtable y alcanza lambda 0x9A1C40→0x6E9F30. El mismo scheduler global 0x12051C4 recibe física ordinaria. Estado 2 precede al encolado; estado 0 se publica tras limpieza, antes del retorno del wrapper. 0x6F6A70 condiciona reactivación al estado 0, sin probar exclusión de todos los productores. Espera global 0x84C3A0 lee qword +0x20; no confundir con handle +0x1C. V27 y coordinador privado sin cambios. Ver docs/THERMODYNAMICS.md.

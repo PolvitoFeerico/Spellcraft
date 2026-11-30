@@ -1,0 +1,33 @@
+# EXT-003 — Hoja de ruta de cierre
+
+Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas originales, recorridas con alcance parcial; no renumera ni declara completadas funcionalidades pendientes. Es la referencia de progreso operativo de la revisión.
+
+## Bloques y criterios de cierre
+
+| Bloque | Estado actual | Criterio de salida |
+|---|---|---|
+| 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
+| 2. Seguridad y concurrencia | Activo (2A cerrado, 2B/2C pendientes) | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
+| 3. Integración y activación de fusión | Pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
+| 4. Solidificación | Pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
+| 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
+| 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
+| 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
+
+## Bloque 2 — alcance finito
+
+- [x] 2A. Identidad y fase: implementar comprobaciones necesarias basadas en plataforma, propietario activo, fase de cierre y correspondencia de las referencias al mundo. Compilar el componente privado y conservar modo 6 sin publicar. Hecho: world_phase_ready.
+- [ ] 2B. Trabajos y productores relevantes: cotejar la espera 0x84C3A0 y handles de trabajos; precisar cuándo puede haber productores de física (incluido 0x9BD8D0), integración/descarga de chunks y cola diferida activos respecto a 0x71A7C4. Aprovechar las barreras ya acreditadas, revisar alias de descriptor+0x74, evitar barreras nuevas y no recorrer todo el árbol. Cierre: matriz de productor, dominio, orden/barrera y riesgo residual; si no se puede excluir un productor, identificar el bloqueo concreto.
+- [ ] 2C. Reentrada y contrato de admisión: evaluar callbacks que efectivamente pueden llegar a la ventana y callees de la transacción; establecer dominio del dispatcher y manejo de fallo irreversible de entrega. Usar evidencia del ciclo de transición ya obtenida, analizar las dos lambdas alternativas 0x6CC2A0/0x6CC330, cola de eventos y otros VM/caminos de cierre solo si afectan a la ventana. Cierre: decisión fundada de admisión restringida o bloqueo específico; no declarar éxito por checks de identidad/flags.
+
+No ampliar alcance a cuerpos dinámicos o multicelda hasta bloque 5; no instalar el coordinador ni publicar modo 6 hasta acreditar bloque 2 y preparar bloque 3. Los casos fuera del contrato se rechazan. Si un subpaso no se puede acreditar, no abrir una cadena indefinida de auditorías: registrar exactamente la condición faltante, su impacto y alternativa funcional independiente. Continuar por tareas independientes autorizadas y conservar deshabilitada la operación bloqueada. Una decisión de bloqueo no equivale a bloque completado.
+
+## Pendientes y trazabilidad
+
+- Verificar el resto de native.S con transferencia por conector y cotejo de blobs antes de integrar el dispatcher (bloque 3). V27 runtime FNV 791dd700 y 13 detours intactos; primera ruta estática 1x1 tipo 0. El último build privado de 2A es 7988 bytes, entry 0x1AD0, no instalado.
+- Conservar investigaciones de vida de GridWorld y retirada de referencias, escritores de estados, dominios de Lua/0xC42D30 y callbacks indirectos, física y chunk ownership en docs/THERMODYNAMICS.md. No repetirlas ni completarlas exhaustivamente si no afectan al contrato concreto.
+- Cotejo de otros despachos de VM, transición por contador y scheduler global según relevancia a 2B/2C; evidencia histórica no se borra.
+- Reintentos regionales, pares/lotes, excedente, exactitud numérica, casos límite y cruces de chunks: bloques 5/7 según dependencia. Persistencia SCTHERM1 y compatibilidad/compresión: bloque 6.
+- Validación del autor sigue siendo manual jugando normalmente; no añadir pruebas automatizadas, sondas, scripts de diagnóstico ni nuevas entidades de prueba.
+
+Cada avance debe indicar bloque actual, subpaso cerrado o pendiente, resultado verificable, próximo paso y commit. Actualizar esta hoja y DEVELOPMENT_STATE.md cuando cambie el progreso. No expresar porcentaje de tiempo a partir de bloques de complejidad desigual. No inventar estimaciones de duración ni cerrar funcionalidades no habilitadas.

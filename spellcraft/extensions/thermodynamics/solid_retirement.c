@@ -62,6 +62,22 @@ static int fixture_polygon_ready(u32 base,u32 fixture,u32 body) {
     return !count || (word(proxy,0x20)==fixture && !word(proxy,0x24) &&
         proxy_tree_ready(word(body,0xb0),proxy));
 }
+/* Necessary active-world check, NOT a lock or a lifetime guarantee.
+ * Only in the original owner window on the verified executable. Never call
+ * the lazy singleton getter or dereference a world from a mismatched ticket. */
+static int world_phase_ready(u32 base,u32 w) {
+    u32 owner,platform,singleton,coordinator;
+    if (!base || !w || *(const volatile u8 *)(base+0xe04ba4)) return 0;
+    platform=base+0xe21bc0;
+    if (word(platform,0)!=base+0xc5286c) return 0;
+    owner=word(base,0xe04bc0);
+    if (!owner || word(platform,4)!=owner || word(owner,0)!=base+0xc0cde0 ||
+        word(owner,0x38)) return 0;
+    singleton=word(base,0xe2374c);
+    coordinator=word(owner,0x20);
+    return singleton && coordinator && word(singleton,0xc)==coordinator &&
+        word(singleton,0x10)==w && word(coordinator,0x44)==w;
+}
 static int idle(u32 w, u32 p) {
     return !word(w,0x4f8) && !(byte(p,0x191d4)&2) &&
         !byte(p,0x191d8) && !byte(p,0x191d9);
@@ -151,7 +167,7 @@ static int ticket_valid(u32 base,volatile u32 *storage,const retirement_ticket *
         !(t->id_lo|t->id_hi) || (t->id_lo==0xffffffffu && t->id_hi==0xffffffffu) ||
         !t->material || t->material>65535 || (t->t_hi&0x7ff00000u)==0x7ff00000u ||
         t->t_hi>0xc0711266u || (t->t_hi==0xc0711266u && t->t_lo>0x66666666u)) return 0;
-    return 1;
+    return world_phase_ready(base,t->world);
 }
 
 /* -1 invalid/recycled identity; 0 absent; 1 exact live member. */
@@ -197,7 +213,7 @@ int thermal_solid_retirement_status(u32 base,volatile u32 *storage,const retirem
     }
     heat=thermal_live(storage,t,1);
     if (heat!=1) return heat;
-    if (!idle(w,p) || word(w,0x5a0) || !target_live(base,t)) return 0;
+    if (!world_phase_ready(base,w) || !idle(w,p) || word(w,0x5a0) || !target_live(base,t)) return 0;
     return found?2:1;
 }
 /* Native thiscall: ECX physics, one stack arg body, RET 4, AL boolean.
@@ -281,7 +297,7 @@ int thermal_solid_pending_status(u32 base,volatile u32 *storage,const retirement
     if (!source_attached(base,t,source_id)) return 0;
     heat=thermal_live(storage,t,0);
     if (heat!=1) return heat;
-    if (word(w,0x530)!=p || !idle(w,p) || !pending_exact(t) || !target_live(base,t)) return 0;
+    if (!world_phase_ready(base,w) || word(w,0x530)!=p || !idle(w,p) || !pending_exact(t) || !target_live(base,t)) return 0;
     return 1;
 }
 
@@ -325,7 +341,7 @@ static thermal_double load_double(const volatile u32 *p) {
 }
 static int source_ready(u32 base,const retirement_ticket *t,u32 source_id) {
     u32 w=t->world,p=t->physics;
-    return word(w,0)==base+0xc013bc && word(w,0x530)==p && idle(w,p) &&
+    return world_phase_ready(base,w) && word(w,0)==base+0xc013bc && word(w,0x530)==p && idle(w,p) &&
         !word(w,0x5a0) && current_cell(t)==t->old_cell &&
         world_contains_once(t) && physical_membership(t)==1 && listener_key(base,w,p,t)==1 &&
         vector_absent(word(w,0x578),word(w,0x57c),0x48,0x48000,t->old_body) &&
@@ -445,7 +461,7 @@ int thermal_solid_prepare_liquid(u32 base,volatile u32 *storage,retirement_ticke
     object=((factory)(base+0x3048c0))(t->world,t->x,t->y,material,0);
     if (!object) return 0;
     /* Never destroy a returned identity if its private ownership is ambiguous. */
-    if (object==t->old_cell || current_cell(t)==object) return 14;
+    if (!world_phase_ready(base,t->world) || object==t->old_cell || current_cell(t)==object) return 14;
     t->liquid=object;
     if (!source_ready(base,t,source_id) || !liquid_matches(base,t) || word(object,0x14)!=material) {
         result=14; goto reject;
@@ -471,7 +487,7 @@ uncertain_locked:
 reject_locked:
     unlock(storage);
 reject:
-    if (current_cell(t)!=t->old_cell || !liquid_matches(base,t)) return 14;
+    if (!world_phase_ready(base,t->world) || current_cell(t)!=t->old_cell || !liquid_matches(base,t)) return 14;
     discard_private(object); t->liquid=0;
     return record_absent(storage,object)?result:14;
 }
@@ -526,7 +542,7 @@ int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u3
         temp.words[0]==t->t_lo && temp.words[1]==t->t_hi &&
         again.words[0]==t->t_lo && again.words[1]==t->t_hi;
     unlock(storage);
-    if (!valid || thermal_live(storage,t,0)!=1 || !word(w,0x5d0) ||
+    if (!valid || !world_phase_ready(base,w) || thermal_live(storage,t,0)!=1 || !word(w,0x5d0) ||
         !word(word(w,0x5d0),0x40)) {
         /* Reservation may be lost, so use the private-discard contract only. */
         (void)thermal_solid_discard_prepared(base,storage,t);
@@ -544,7 +560,7 @@ int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u3
     retired=thermal_solid_retire_published(base,storage,t,source_id);
     /* Match ordinary creation notification only if the destination still
      * belongs to this world. A successful notification is not a rollback. */
-    if (word(w,0)!=base+0xc013bc || word(w,0x530)!=t->physics ||
+    if (!world_phase_ready(base,w) || word(w,0)!=base+0xc013bc || word(w,0x530)!=t->physics ||
         !idle(w,t->physics) || !target_live(base,t) || !word(w,0x5d0) ||
         !word(word(w,0x5d0),0x40)) return 14;
     ((notify_cell)(base+0x318bb0))(w,t->x,t->y,1);

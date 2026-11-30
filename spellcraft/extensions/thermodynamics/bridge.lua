@@ -3,6 +3,7 @@
 local M={}
 local PREFIX="spellcraft_ext003_bridge_v1_"
 local SLOTS,SCAN,ADMIT,TTL,HEARTBEAT=32,8,2,600,120
+local HEARTBEAT_INTERVAL=30
 local MAX_INT=2147483647
 local MAX_WIRE=2048
 local arity={get_temperature=3,set_temperature=4,clear_temperature=3,
@@ -206,6 +207,7 @@ function M.start(api)
     for i=1,SLOTS do write(slot(i),"") end
     local active={}
     local cursor,last=1,now
+    local seen_sequence,remaining,last_heartbeat=0,0,now
     local owner={}
     local function result(i,r,at,status,a,b,c)
         -- The matching record must still be ours; never overwrite a newer ID.
@@ -231,10 +233,19 @@ function M.start(api)
                 active[i]=nil
             end
         end
+        -- Under the serialized-callback contract, sequence changes precede
+        -- slot publication in the same uninterrupted producer callback.
+        local sequence=tonumber(read("sequence"))
+        if not integer(sequence,seen_sequence,MAX_INT) then return false end
+        if sequence~=seen_sequence then
+            seen_sequence=sequence
+            remaining=SLOTS
+        end
         local admitted=0
-        for k=1,SCAN do
+        for k=1,math.min(SCAN,remaining) do
             local i=cursor
             cursor=cursor%SLOTS+1
+            remaining=remaining-1
             local r=parse(read(slot(i)))
             if r and r.epoch==epoch and r.phase=="q" and not active[i] then
                 if at<r.at or at-r.at>=TTL then
@@ -258,7 +269,10 @@ function M.start(api)
                 end
             end
         end
-        write("heartbeat",tostring(at))
+        if at-last_heartbeat>=HEARTBEAT_INTERVAL then
+            write("heartbeat",tostring(at))
+            last_heartbeat=at
+        end
         return true
     end
     write("heartbeat",tostring(now))

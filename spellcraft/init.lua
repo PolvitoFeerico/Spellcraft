@@ -182,15 +182,18 @@ if thermal_ok and thermal_provider then
         if thermal_bridge then pcall(thermal_bridge.stop); thermal_bridge=nil end
         if thermal_bridge_module then pcall(thermal_bridge_module.disable) end
     end
-    local previous_thermal_world=OnWorldInitialized
-    function OnWorldInitialized()
+    local function retire_thermal_session()
         SpellCraftThermodynamics=nil
         stop_thermal_bridge()
         last_thermal_frame=nil
-        if thermal_scheduler then thermal_scheduler.stop() end
+        local old=thermal_scheduler
         thermal_scheduler=nil
-        if previous_thermal_world then previous_thermal_world() end
-        thermal_provider.reset()
+        if old then pcall(old.stop) end
+        -- Native pointers cannot survive a world/session discontinuity.
+        -- Reset clears the thermal tables under their native lock.
+        return pcall(thermal_provider.reset)
+    end
+    local function start_thermal_session()
         local ok,controller=pcall(function()
             local config=dofile("mods/spellcraft/extensions/thermodynamics/configuration.lua")
             local module=dofile("mods/spellcraft/extensions/thermodynamics/scheduler.lua")
@@ -203,18 +206,32 @@ if thermal_ok and thermal_provider then
             start_thermal_bridge()
         else
             -- Discard any partially registered defaults during initialization.
-            thermal_provider.reset()
+            pcall(thermal_provider.reset)
         end
+    end
+    local previous_thermal_world=OnWorldInitialized
+    function OnWorldInitialized()
+        local retired=retire_thermal_session()
+        if previous_thermal_world then previous_thermal_world() end
+        if retired then start_thermal_session() end
     end
     local previous_thermal_post=OnWorldPostUpdate
     function OnWorldPostUpdate()
         if previous_thermal_post then previous_thermal_post() end
         if thermal_scheduler then
             local at=GameGetFrameNum()
-            local rewind=last_thermal_frame and at<last_thermal_frame
-            if rewind then stop_thermal_bridge() end
-            thermal_scheduler.update(at)
-            if rewind then start_thermal_bridge() end
+            if last_thermal_frame and at<last_thermal_frame then
+                -- A backwards frame counter is treated conservatively as
+                -- a new thermal session, not proof of a successful load.
+                if retire_thermal_session() then start_thermal_session() end
+            end
+            if not thermal_scheduler then return end
+            local ok=pcall(thermal_scheduler.update,at)
+            if not ok then
+                -- No automatic retry of a possibly applied operation.
+                retire_thermal_session()
+                return
+            end
             last_thermal_frame=at
             if thermal_bridge then
                 local ok,alive=pcall(thermal_bridge.update,at)

@@ -759,3 +759,7 @@ Etapa 6 cerrada con alcance V25, sólidos y otros casos aplazados. API pública 
 ### EXT-003 / etapa 7 — transporte inter-VM y cierre acotado (2026-11-29)
 
 API v1 accesible mediante puente Globals en callbacks Lua ordinarios; slots fijos, codec acotado, época, secuencia y heartbeat, único propietario del proveedor. No hay CAS ni garantía multihilo; validación en Noita pendiente. Proveedor V25 sin cambios. Etapa 7 recorrida; siguiente etapa 8. Ver docs/THERMODYNAMICS_API.md.
+
+### EXT-003 / etapa 8.1 — presupuesto y ciclo de sesión (2026-11-29)
+
+Reserva fija 9,535 MiB, 131072 overrides teóricos sujetos a saturación de bucket. Escaneo remoto condicionado por secuencia y heartbeat espaciado; retiro y reset del proveedor ante retroceso de frame, suspensión ante error Lua. Sin cambios nativos ni mediciones; falta persistencia por identidad de celda. Ver docs/THERMODYNAMICS_STABILITY.md.

@@ -1,7 +1,7 @@
 -- EXT-003: directional phase rules and energy accounting for one transition.
 -- Pure calculation: a conversion proposal is not a mutation of the game world.
 local M={}
-local MAX_RULES=512
+local MAX_RULES=2*65535 -- two directional slots for every nonzero uint16 material ID
 local function finite(v)
     return type(v)=="number" and v==v and math.abs(v)<math.huge
 end

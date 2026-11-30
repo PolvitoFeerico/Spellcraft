@@ -8,11 +8,15 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 |---|---|---|
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
 | 2. Seguridad y concurrencia | V28 integrado; compatibilidad general aceptada por autor | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
-| 3. Integración y activación de fusión | Perfiles y contacto automático activos; fusión efectiva pendiente de prueba | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
-| 4. Solidificación | Pausado por decisión del autor; 4.1 privado completado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
-| 5. Ampliación de transiciones | Pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
+| 3. Integración y activación de fusión | Catálogo universal V29, fusión 1x1 y clases ordinarias; validación pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
+| 4. Solidificación | 4.1 privado completado; integración pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
+| 5. Ampliación de transiciones | V29: catálogo universal y clase 1→1 integrados; sólidos multicelda/dinámicos y plasma pendientes | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
+
+## Decisión vigente — universalización V29
+
+El autor rechaza el desarrollo material por material. Se habilita catálogo de todas las familias enumerables, perfiles por clase y declaraciones extensibles. El planificador usa nombres sólo para registro y resolución de ID, nunca para elegir una implementación nativa. V29 integra 1→1 líquido/polvo, conserva 1↔2 y 2→2, corrige la admisión de fusión 3→1 estática 1x1 sin progreso previo. Persisten restricciones nativas por geometría, asociación, clase y efectos; no son listas de materiales. La validación será por clases y estabilidad general, no por cada perfil. No se declara completado multicelda/dinámicos, líquido→sólido o plasma por registrar un perfil. Las secciones siguientes conservan historia de V28 y de los bloqueos anteriores, no una orden de pausa vigente.
 
 ## Entrega funcional V28 — 2026-11-30
 

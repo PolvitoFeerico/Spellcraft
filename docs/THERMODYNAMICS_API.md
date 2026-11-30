@@ -72,3 +72,24 @@ Desde esta revisión, el dueño del puente solo escanea slots cuando cambia la s
 ### Suspensión de sesión ante conversión incierta (2026-11-30)
 
 Si el proveedor devuelve converted_unconfirmed, o vence el plazo de una conversión ya admitida (incluido un par explícito con conversión global habilitada y al menos un perfil de fase), el planificador deja de admitir y ejecutar operaciones térmicas durante esa sesión. El ticket activo local conserva converted_unconfirmed o timeout_unconfirmed; los tickets locales que seguían en cola reciben session_suspended, sin haber sido enviados al proveedor. No se vuelve a programar el contacto recurrente. No se llama a reset desde esta ruta ni se intenta revertir materia/energía. La API local devuelve available=false; la rutina existente de actualización del puente deshabilita su transporte, por lo que clientes remotos pueden recibir world_reset_unconfirmed en lugar del resultado local exacto. Los cálculos puros siguen sin mutar el mundo. No se reactiva el controlador suspendido mediante start; un nuevo controlador se crea en el ciclo de inicio/reset de mundo ya existente. Los timeouts de lecturas, fuentes ordinarias, regiones y solicitudes sin conversión conservan su manejo anterior. Una suspensión no repara una estructura física dañada ni garantiza que una cancelación tardía evite mutaciones ya admitidas. No se han habilitado sólidos.
+
+## Catálogo y declaración de materiales V29
+
+El catálogo se resuelve al iniciar el mundo con materiales originales y registrados por otros mods. Los perfiles por clase son aproximaciones experimentales para calor sensible; los destinos de transición no pueden deducirse del nombre ni de la clase. No es necesario editar el motor. Para declarar propiedades propias desde otro mod, registrar su material en Noita de forma normal y, durante inicialización del mod, añadir:
+
+```lua
+ModLuaFileAppend(
+    "mods/spellcraft/extensions/thermodynamics/material_definitions.lua",
+    "mods/mi_mod/thermal_materials.lua")
+```
+
+Contenido declarativo de thermal_materials.lua (nombres deben corresponder a materiales ya registrados, valores de ejemplo):
+
+```lua
+SpellCraftRegisterThermalMaterial("mi_solido",{
+    temperature=20, conductivity=2, heat_capacity=0.003,
+    transitions={heating={to="mi_liquido",threshold=900,latent_heat=0.5}}
+})
+```
+
+Campos: temperature °C, conductivity W/(m K), heat_capacity J/K por celda, reservoir booleano (fuente abierta unilateral), transitions.heating/cooling con to, threshold °C, latent_heat J/celda. Una regla por dirección. Los parámetros omitidos heredan la clase. Definir perfiles de destino cuando sus defaults no sirvan. Configuración local materials permite overrides; phase_transitions sigue admitido. Registro sólo durante inicio de mundo, callback temporal. Material de efectos puramente visuales o ID0 excluido. Catálogo por clase no significa que toda geometría o transición esté implementada: V29 permite 1→1, 1↔2, 2→2 y 3→1 estático 1x1 sujeto a guardas; solidificación, multicelda/dinámicos y plasma nativo pendientes. El calor sensible de un material sin regla se aplica mediante fuente/pareja; apply_energy requiere regla. No se inventan destinos.

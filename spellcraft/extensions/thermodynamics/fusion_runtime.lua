@@ -1,4 +1,4 @@
--- V28: relocated fusion payload and checked detour manifest.
+-- V29: relocated fusion payload and checked detour manifest.
 -- The original V27 template remains unchanged on disk. This module builds
 -- its runtime overlays and the extra process-lifetime synchronization page.
 local M={}
@@ -54,6 +54,10 @@ function M.build(base,storage,template,pcall_addr)
         [0xa1b2000d]=code+0x480d,
         [0xa1b2000e]=code+0x24cd,
         [0xa1b2000f]=code+0x2888,
+        [0xa1b20010]=code+0x2751,
+        [0xa1b20011]=code+0x2ac0,
+        [0xa1b20012]=code+0x4228,
+        [0xa1b20013]=code+0x4402,
     }
     for i,s in ipairs(payload.sites) do
         values[0xa1b21000+i-1]=base+s.rva+#s.original/2
@@ -79,7 +83,10 @@ function M.build(base,storage,template,pcall_addr)
     if not overlay(0x2600,hex"83bd5804000001","fusion_cross_gate")
         or not overlay(0x4800,hex"83bd58040000020f85c0dcffff","fusion_solid_entry")
         or not overlay(0x4889,hex"c7855804000004000000e93fbbffff","fusion_solid_tail")
-        or not overlay(0x2880,hex"9c833d"..u32(storage+72)..hex"01","fusion_world") then return nil end
+        or not overlay(0x2880,hex"9c833d"..u32(storage+72)..hex"01","fusion_world")
+        or not overlay(0x274c,hex"89f883f003","fusion_ordinary_visit")
+        or not overlay(0x2abb,hex"89f883f003","fusion_ordinary_validate")
+        or not overlay(0x421f,hex"394f380f85da010000","fusion_ordinary_pair") then return nil end
     local combined=template..body
     return combined..string.rep("\0",0x10000-#combined)
 end

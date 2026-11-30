@@ -200,8 +200,11 @@ if thermal_ok and thermal_provider then
         local ok,controller=pcall(function()
             local config=dofile("mods/spellcraft/extensions/thermodynamics/configuration.lua")
             local module=dofile("mods/spellcraft/extensions/thermodynamics/scheduler.lua")
-            local instance=module.new(thermal_provider,config)
-            if instance and instance.start() then return instance end
+            local instance,err=module.new(thermal_provider,config)
+            if not instance then error(err or "invalid thermal configuration") end
+            local started,reason=instance.start()
+            if not started then error(reason or "thermal initialization rejected") end
+            return instance
         end)
         if ok and controller then
             thermal_scheduler=controller
@@ -209,6 +212,7 @@ if thermal_ok and thermal_provider then
             start_thermal_bridge()
         else
             -- Discard any partially registered defaults during initialization.
+            print("[SpellCraft EXT-003] thermal initialization: "..tostring(controller))
             pcall(thermal_provider.reset)
         end
     end

@@ -955,3 +955,7 @@ Dominio común integrado en 39 detours y lua_pcall IAT; dos schedulers, 8192 slo
 ### EXT-003 V28 — calor por materiales del juego
 
 Autor comunica compatibilidad general de 85c937b; no prueba modo6. Se registran perfiles experimentales de hielo físico/roca física y agua/lava, reservorios fire/lava. scheduler usa escaneo local y lectura de reservorio antes de fuente de fase con filtro de sólido; no débito al reservorio, no pares atómicos. Sin cambios nativos ni entidades de prueba. Run 46485733831 success, sintaxis Lua correcta, payload idéntico. Fusión efectiva pendiente de validación. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V29 — universalización
+
+Catálogo por cinco familias enumeradas por CellFactory y manifest extensible por ModLuaFileAppend; 65535 perfiles, reglas de fase como datos, contactos automáticos genéricos. Tres overlays 0x274c/0x2abb/0x421f amplían sustitución clase 1→1, fusion_proposal admite perfil implícito/sensible sin carga previa. Payload 13296 bytes FNV 78591e5f, run 46487786226 dos builds iguales; plantilla y 53 sitios intactos, MAGIC V29. No se declara fusión multicelda/dinámica, solidificación ni plasma implementados. Ver docs/THERMODYNAMICS.md.

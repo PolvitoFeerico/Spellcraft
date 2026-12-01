@@ -1003,3 +1003,7 @@ SCTHERM2 por imagen y catálogo actualizado, captura coherente bajo un lock y re
 ### EXT-003 V41 — persistencia ordinaria integrada
 
 SCTHERM2 unido al ciclo de imagen nativo; captura, append, lectura, restore y destructor; perfiles preparados en OnModPostInit. Cuerpos rígidos y validación manual pendientes. Payload 36783 bytes, FNV 94b3dcd0, SHA-256 fb13b33053f9a180a5e12512b23dd893836538e19add0661bf68d0d048254aba, 95 relocaciones, 46 sitios manifest +13 base +IAT (60), doble construcción idéntica, plantilla V27 intacta, seis Lua con sintaxis válida. Build GitHub Actions 46703972302. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 V42 — persistencia de sólidos y cierre de implementación del bloque 6
+
+Sección SCSOLID1 en mismo payload nativo, identidad de cuerpo y matriz local, reservas térmicas atómicas. Payload 43356 bytes, FNV ba51a9f8, SHA-256 6ab78dfcb24405778b445c555a7c1208ff57a97a4f9a1106811e59296e606571, 113 relocaciones, 50 sitios manifest +13 base +IAT (64), doble construcción idéntica, plantilla V27 intacta, seis Lua con sintaxis válida. Build GitHub Actions 46705408186. Validación manual pendiente. Ver docs/THERMODYNAMICS_STABILITY.md.

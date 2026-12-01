@@ -5,7 +5,7 @@ local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x985000,0x5000
 local RUNTIME_SIZE=0x10000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V41\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V42\0"
 local runtime=dofile("mods/spellcraft/extensions/thermodynamics/fusion_runtime.lua")
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)

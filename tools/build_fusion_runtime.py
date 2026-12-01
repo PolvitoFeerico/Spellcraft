@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the V41 runtime payload; no game execution, no installation."""
+"""Build the V42 runtime payload; no game execution, no installation."""
 import hashlib
 import os
 from pathlib import Path
@@ -26,8 +26,8 @@ SITES=[
     (0x9bcddd, "8be55dc3cc", "leave"),
     (0x73d6a0, "558bec6aff", "enter"),
     (0x73d95b, "8be55dc3cc", "leave"),
-    (0x740e70, "558bec6aff", "enter"),
-    (0x741af1, "8be55dc3cc", "leave"),
+    (0x740e70, "558bec6aff", "persist_solid_frame_enter"),
+    (0x741af1, "8be55dc3cc", "persist_solid_frame_leave"),
     (0x73dab0, "558bec83ec64", "enter"),
     (0x73dcb5, "8be55dc20800", "leave"),
     (0x73c220, "558bec6aff", "enter"),
@@ -58,6 +58,10 @@ SITES=[
     (0x921b20, "837dc0108b350475f000", "persist_read"),
     (0x73ecff, "8d8d98feffff", "persist_restore"),
     (0x73ed50, "558bec6aff", "persist_drop"),
+    (0x7418f4, "8bbdd0feffff", "persist_solid_save"),
+    (0x73dcc0, "8bd10f57c0", "persist_solid_descriptor_ctor"),
+    (0x73f455, "8b891c010000", "persist_solid_load"),
+    (0x73f47e, "c744247800000000", "persist_solid_descriptor_end"),
 ]
 def run(*args):
     return subprocess.check_output(args,text=True,env={**os.environ,"LC_ALL":"C"})
@@ -138,5 +142,5 @@ def build():
     out += [f'{{rva=0x{va-0x400000:x},original="{h}",slot={0x5000+names[f"fusion_hook_{i}"]}}},' for i,(va,h,_) in enumerate(SITES)]
     out += ["}}",""]
     (R/"fusion_code.lua").write_text("\n".join(out))
-    print("V41 payload",len(code),"bytes, FNV",f"{fnv(code):08x}","SHA-256",hashlib.sha256(code).hexdigest(), "relocations",len(rel),"sites",len(SITES))
+    print("V42 payload",len(code),"bytes, FNV",f"{fnv(code):08x}","SHA-256",hashlib.sha256(code).hexdigest(), "relocations",len(rel),"sites",len(SITES))
 if __name__=="__main__": build()

@@ -213,6 +213,88 @@ recreated_original:
  xchg eax,[esp]
  ret
 .endm
+# V42: retain exact per-body thermal state through the native image.
+persist_solid_save:
+ persist_enter
+ sub esp,8
+ lea eax,[ebp-0x34]
+ push eax
+ mov eax,[edi+24]
+ add eax,[edi]
+ sub eax,0x70
+ push eax
+ push dword ptr [edi+20]
+ push ebp
+ push STORAGE
+ push BASE
+ call thermal_solid_save
+ persist_exit 32
+ mov edi,[ebp-0x130]
+ persist_jump 0x3418fa
+persist_solid_frame_enter:
+ call scope_enter
+ # Native entry has not pushed EBP yet. Predict the frame address.
+ persist_enter
+ sub esp,4
+ mov eax,[edi+12]
+ push eax
+ push STORAGE
+ push BASE
+ call thermal_solid_frame_drop
+ persist_exit 16
+ push ebp
+ mov ebp,esp
+ push -1
+ persist_jump 0x340e75
+persist_solid_frame_leave:
+ persist_enter
+ sub esp,4
+ push ebp
+ push STORAGE
+ push BASE
+ call thermal_solid_frame_drop
+ persist_exit 16
+ call scope_leave
+ mov esp,ebp
+ pop ebp
+ ret
+persist_solid_descriptor_ctor:
+ persist_enter
+ sub esp,4
+ push dword ptr [edi+24]
+ push STORAGE
+ push BASE
+ call thermal_solid_descriptor_drop
+ persist_exit 16
+ mov edx,ecx
+ xorps xmm0,xmm0
+ persist_jump 0x33dcc5
+persist_solid_load:
+ # At 73F455 ECX is newly created body, ESI serialized body record.
+ persist_enter
+ sub esp,12
+ push dword ptr [edi+4]
+ push dword ptr [edi+24]
+ mov eax,[edi+12]
+ push dword ptr [eax+0x38]
+ push STORAGE
+ push BASE
+ call thermal_solid_load
+ persist_exit 32
+ mov ecx,[ecx+0x11c]
+ persist_jump 0x33f45b
+persist_solid_descriptor_end:
+ persist_enter
+ sub esp,4
+ mov eax,[edi+12]
+ push dword ptr [eax+0x38]
+ push STORAGE
+ push BASE
+ call thermal_solid_descriptor_drop
+ persist_exit 16
+ mov dword ptr [esp+0x78],0
+ persist_jump 0x33f486
+
 persist_capture:
  # Only detached block consumer 0x741AB8.
  pushfd
@@ -229,6 +311,12 @@ persist_capture:
  push STORAGE
  push BASE
  call thermal_persist_capture
+ add esp,16
+ push dword ptr [ebp-0x9c]
+ push dword ptr [ebp]
+ push STORAGE
+ push BASE
+ call thermal_solid_to_image
  persist_exit 16
  jmp 2f
 1:

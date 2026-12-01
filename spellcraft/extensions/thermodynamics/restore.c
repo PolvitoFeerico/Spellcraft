@@ -20,13 +20,13 @@ static int valid_temperature(u32 lo,u32 hi) {
  * No override is published on rejection. Requires exclusive grid ownership,
  * validated V25 storage/module base and all buffers, with no concurrent reset.
  */
-int thermal_restore_image(volatile u32 *storage, const u32 *cells,
+int thermal_restore_cells(volatile u32 *storage, const u32 *cells,u32 area,
                           const thermal_record *records, u32 count,
                           thermal_scratch *scratch, u32 module_base)
 {
     u32 i, used=0, expected=0;
     int result=-1;
-    if (!storage || !cells || !records || !scratch || !module_base || count>131072) return -1;
+    if (!storage || !cells || !records || !scratch || !module_base || !area || area>1048576u || count>131072 || count>area) return -1;
     if (!count) return 0;
     for (i=0;i<131072;++i) scratch->reserved[i]=0;
     if (!__atomic_compare_exchange_n(storage+16,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED)) return -2;
@@ -38,13 +38,13 @@ int thermal_restore_image(volatile u32 *storage, const u32 *cells,
         u32 p,bucket,k,slot=131072;
         const u32 *cell,*material;
         volatile u32 *rule,*cap;
-        if (index>=262144 || (i && index<=records[i-1].index) || !id ||
-            (klass!=1 && klass!=2) || dir>2 || !finite(r->t_hi) || !finite(r->l_hi) ||
+        if (index>=area || (i && index<=records[i-1].index) || !id ||
+            (klass!=1 && klass!=2 && klass!=3) || dir>2 || !finite(r->t_hi) || !finite(r->l_hi) ||
             !valid_temperature(r->t_lo,r->t_hi) || number(r->l_lo,r->l_hi)<0) goto done;
         if (!dir && (r->l_lo || r->l_hi)) goto done;
         p=cells[index]; if (!p) goto done;
         cell=(const u32 *)p;
-        if (cell[0]!=module_base+(klass==1?0xc0bb90u:0xc07bccu)) goto done;
+        if (cell[0]!=module_base+(klass==1?0xc0bb90u:(klass==2?0xc07bccu:0xbf8a6cu))) goto done;
         material=(const u32 *)cell[5];
         if (!material || material[12]!=id || material[14]!=klass) goto done;
         cap=storage+0x904000u/4+id*2;
@@ -81,4 +81,10 @@ done:
     for (i=0;i<used;++i) scratch->reserved[scratch->planned[i]]=0;
     __atomic_store_n(storage+16,0,__ATOMIC_RELEASE);
     return result;
+}
+
+/* Keep V41 ordinary ABI; only the body integration calls the generalized entry. */
+int thermal_restore_image(volatile u32 *storage,const u32 *cells,const thermal_record *records,
+    u32 count,thermal_scratch *scratch,u32 module_base){
+    return thermal_restore_cells(storage,cells,262144u,records,count,scratch,module_base);
 }

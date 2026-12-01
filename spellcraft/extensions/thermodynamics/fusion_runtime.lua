@@ -1,4 +1,4 @@
--- V43: relocated fusion payload and checked detour manifest.
+-- V44: relocated fusion payload and checked detour manifest.
 -- The original V27 template remains unchanged on disk. This module builds
 -- its runtime overlays and the extra process-lifetime synchronization page.
 local M={}
@@ -106,6 +106,13 @@ function M.build(base,storage,template,pcall_addr)
         or not overlay(0x46eb,hex"c7855804000004000000","fusion_freeze_pair_tail")
         or not overlay(0x40ea,hex"8138"..u32(base+0xc0bb90)..hex"7428","fusion_pair_source")
         or not overlay(0x48b5,hex"837a08000f858c030000","fusion_preflight_type") then return nil end
+    -- V27 zero-energy retry checked only classes 1/2. Admit native class
+    -- 3 as well, without adding a PE hook, changing the template on disk,
+    -- or altering the original retry_direction and rejection targets.
+    local retry_offset=0x4f15
+    local retry_original=hex"83783801740683783802755b"
+    if template:sub(retry_offset+1,retry_offset+#retry_original)~=retry_original then return nil end
+    template=template:sub(1,retry_offset)..hex"83783803776183783800745b"..template:sub(retry_offset+#retry_original+1)
     local combined=template..body
     return combined..string.rep("\0",0x10000-#combined)
 end

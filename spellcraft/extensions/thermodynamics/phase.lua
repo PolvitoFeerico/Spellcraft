@@ -39,15 +39,17 @@ function M.compile(profiles,definitions)
         local a,b=profiles[d.from],profiles[d.to]
         if not a or not b or a.id==b.id then return nil,"invalid phase materials" end
         local sign=d.direction=="heating" and 1 or -1
-        -- All plasma rules still obey the admitted native transition matrix.
-        -- A solid source heats into an ordinary carrier, a solid destination
-        -- cools from it. Fire is combustion, not a plasma carrier or phase.
-        if a.class=="plasma" or b.class=="plasma" then
-            local other=a.class=="plasma" and b.class or a.class
-            if other~="solid" and other~="powder" and other~="liquid" and other~="gas"
-                and other~="plasma" then return nil,"unsupported plasma transition carrier" end
-            if (a.class=="solid" and sign~=1) or (b.class=="solid" and sign~=-1) then
-                return nil,"unsupported solid/plasma transition direction"
+        -- Reject declared transitions which no installed native route
+        -- can commit. Legacy pure callers without classes still calculate
+        -- proposals; they do not acquire permission to mutate the world.
+        local function supported(c)
+            return c=="solid" or c=="powder" or c=="liquid" or c=="gas" or c=="plasma"
+        end
+        if a.class and b.class then
+            if not supported(a.class) or not supported(b.class) or
+                (a.class=="solid" and (sign~=1 or b.class=="solid")) or
+                (b.class=="solid" and sign~=-1) then
+                return nil,"unsupported native phase transition"
             end
         end
         rules[a.id]=rules[a.id] or {}

@@ -172,7 +172,7 @@ local thermal_ok,thermal_provider,thermal_reason=pcall(function()
     return dofile("mods/spellcraft/extensions/thermodynamics/native.lua").install()
 end)
 if not thermal_ok or not thermal_provider then
-    print("[SpellCraft EXT-003] V43 installation: "..tostring(thermal_ok and thermal_reason or thermal_provider))
+    print("[SpellCraft EXT-003] V44 installation: "..tostring(thermal_ok and thermal_reason or thermal_provider))
 end
 if thermal_ok and thermal_provider then
     local thermal_scheduler,thermal_bridge,last_thermal_frame

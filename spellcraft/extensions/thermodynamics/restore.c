@@ -30,7 +30,12 @@ int thermal_restore_cells(volatile u32 *storage, const u32 *cells,u32 area,
     if (!count) return 0;
     for (i=0;i<131072;++i) scratch->reserved[i]=0;
     if (!__atomic_compare_exchange_n(storage+16,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED)) return -2;
-    if (storage[18]!=0 || storage[38]!=0) goto done;
+    /* Ordinary scan, sensible exchange and completed requests need not
+     * prevent loading a newly reconstructed cell. The side lock serializes
+     * all records; never restore over a pinned proposal or during conversion,
+     * reset/expiry ownership, or quarantine. Caller owns the fresh image. */
+    if (storage[18]==14 || storage[0x984004u/4] || storage[0x984008u/4] ||
+        (storage[18]==1 && storage[19]==9)) goto done;
     for (i=0;i<count;++i) {
         const thermal_record *r=records+i;
         u32 index=r->index, id=r->material_class_direction&65535u;
@@ -42,7 +47,7 @@ int thermal_restore_cells(volatile u32 *storage, const u32 *cells,u32 area,
             (klass!=1 && klass!=2 && klass!=3) || dir>2 || !finite(r->t_hi) || !finite(r->l_hi) ||
             !valid_temperature(r->t_lo,r->t_hi) || number(r->l_lo,r->l_hi)<0) goto done;
         if (!dir && (r->l_lo || r->l_hi)) goto done;
-        p=cells[index]; if (!p) goto done;
+        p=cells[index]; if (!p || p==storage[38]) goto done;
         cell=(const u32 *)p;
         if (cell[0]!=module_base+(klass==1?0xc0bb90u:(klass==2?0xc07bccu:0xbf8a6cu))) goto done;
         material=(const u32 *)cell[5];

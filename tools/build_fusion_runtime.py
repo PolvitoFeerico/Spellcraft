@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the V43 runtime payload; no game execution, no installation."""
+"""Build the V44 runtime payload; no game execution, no installation."""
 import hashlib
 import os
 from pathlib import Path
@@ -142,5 +142,5 @@ def build():
     out += [f'{{rva=0x{va-0x400000:x},original="{h}",slot={0x5000+names[f"fusion_hook_{i}"]}}},' for i,(va,h,_) in enumerate(SITES)]
     out += ["}}",""]
     (R/"fusion_code.lua").write_text("\n".join(out))
-    print("V43 payload",len(code),"bytes, FNV",f"{fnv(code):08x}","SHA-256",hashlib.sha256(code).hexdigest(), "relocations",len(rel),"sites",len(SITES))
+    print("V44 payload",len(code),"bytes, FNV",f"{fnv(code):08x}","SHA-256",hashlib.sha256(code).hexdigest(), "relocations",len(rel),"sites",len(SITES))
 if __name__=="__main__": build()

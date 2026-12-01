@@ -17,7 +17,7 @@ extern int thermal_restore_cells(volatile u32 *,const u32 *,u32,const thermal_re
 #define INDEX_BYTES 262144u
 #define MAX_CONFIG 33554432u
 #define STAGES 32u /* bounded shared ordinary/solid stages */
-typedef struct {u32 image,kind,size;u8 *bytes;} stage;
+typedef struct {u32 image,kind,size;u8 *bytes;u32 capacity;} stage;
 typedef struct {volatile u32 lock;u8 *catalog;u32 length;stage images[STAGES];} registry;
 typedef void *(__attribute__((cdecl)) *alloc_fn)(u32);
 typedef void (__attribute__((cdecl)) *free_fn)(void *);
@@ -154,7 +154,7 @@ static int put(registry *r,u32 image,u32 kind,u8 *bytes,u32 size){
     }
     if(free_slot==STAGES)return 0;
     r->images[free_slot].kind=kind;r->images[free_slot].size=size;
-    r->images[free_slot].bytes=bytes;r->images[free_slot].image=image;
+    r->images[free_slot].bytes=bytes;r->images[free_slot].capacity=size;r->images[free_slot].image=image;
     return 1;
 }
 static u8 *take(registry *r,u32 image,u32 kind,u32 *size){
@@ -162,7 +162,7 @@ static u8 *take(registry *r,u32 image,u32 kind,u32 *size){
     lock(r);
     for(i=0;i<STAGES;++i)if(r->images[i].image==image&&(!kind||r->images[i].kind==kind)){
         b=r->images[i].bytes;*size=r->images[i].size;
-        r->images[i].image=0;r->images[i].bytes=0;break;
+        r->images[i].image=0;r->images[i].bytes=0;r->images[i].capacity=0;break;
     }
     unlock(r);return b;
 }
@@ -293,7 +293,7 @@ void thermal_solid_save(u32 base,volatile u32 *s,u32 frame,u32 body,u32 rec,u32 
     registry *r=reg(s);
     const u32 *words,*cells;const u8 *sig;
     u32 w,h,area,mat,id,sl=0,i,k,count=0,occupied=0,assoc,begin,end,size,oldsize=0,total;
-    u32 expected=0;u8 *part=0,*fresh=0,*old=0,*dst;int held=0;
+    u32 expected=0,capacity;u8 *part=0,*fresh=0,*old=0,*dst;int held=0;
     if(!frame||!body||!rec||!matrix||!s[17]||s[0x984008/4]||!s[0x984000/4]||
         !solid_key(rec,body)||!solid_matrix(rec,&w,&h,&area,&words))return;
     if(word(matrix,0)!=w||word(matrix,4)!=h||word(matrix,8)!=area||
@@ -301,7 +301,7 @@ void thermal_solid_save(u32 base,volatile u32 *s,u32 frame,u32 body,u32 rec,u32 
     cells=(const u32 *)word(matrix,0x18);
     mat=solid_material(base,body);if(!mat)return;
     id=word(mat,0x30);
-    if(word(rec,8)!=(u32)*(const u16 *)(mat+0x34))return;
+    if(word(rec,8)!=word(mat,0x34))return;
     assoc=word(body,0x11c);begin=word(assoc,4);end=word(assoc,8);
     if(!begin||end<begin||((end-begin)&3)||word(assoc,0xc)<end)return;
     lock(r);
@@ -351,13 +351,26 @@ void thermal_solid_save(u32 base,volatile u32 *s,u32 frame,u32 body,u32 rec,u32 
     }
     total=(oldsize?oldsize:SOLID_HEADER+4)+size;
     if(total>SOLID_MAX)goto finish;
-    fresh=allocate(base,total);if(!fresh)goto finish;
+    /* Geometric growth avoids copying every previously serialized body on
+     * every append. Only logical bytes are written; no slack reaches disk. */
+    if(oldsize && r->images[i].capacity>=total){
+        p32(old+16,total);p32(old+20,g32(old+20)+1);
+        copy(old+oldsize-4,part,size);p32(old+total-4,0);
+        r->images[i].size=total;goto finish;
+    }
+    capacity=oldsize?r->images[i].capacity:total;
+    if(capacity<4096u)capacity=4096u;
+    while(capacity<total)capacity=capacity>SOLID_MAX/2u?SOLID_MAX:capacity*2u;
+    fresh=allocate(base,capacity);if(!fresh)goto finish;
     if(oldsize)copy(fresh,old,oldsize-4);
     else {p32(fresh,0x4f534353u);p32(fresh+4,0x3144494cu);p32(fresh+8,0);p32(fresh+12,0);p32(fresh+20,0);}
     p32(fresh+16,total);p32(fresh+20,g32(fresh+20)+1);
     copy(fresh+(oldsize?oldsize-4:SOLID_HEADER),part,size);p32(fresh+total-4,0);
-    if(oldsize){r->images[i].bytes=fresh;r->images[i].size=total;release(base,old);fresh=0;}
-    else if(put(r,frame,3,fresh,total))fresh=0;
+    if(oldsize){r->images[i].bytes=fresh;r->images[i].size=total;r->images[i].capacity=capacity;release(base,old);fresh=0;}
+    else if(put(r,frame,3,fresh,total)){
+        for(i=0;i<STAGES;++i)if(r->images[i].image==frame&&r->images[i].kind==3){r->images[i].capacity=capacity;break;}
+        fresh=0;
+    }
 finish:
     if(held)__atomic_store_n(s+16,0,__ATOMIC_RELEASE);
     release(base,fresh);release(base,part);unlock(r);

@@ -1011,3 +1011,7 @@ Sección SCSOLID1 en mismo payload nativo, identidad de cuerpo y matriz local, r
 ### EXT-003 V43 — comienzo del bloque 7
 
 Control de sesión bajo gate nativo y locks de registros/catálogo; manejo de rechazo real y suspensión sin reinicio destructivo. Payload 43996 bytes, FNV d860be41, SHA-256 67e33bd9923b422859ca8841fe58752c3ec0ba9892d32848b5dd6a6fbb5774b6, 113 relocaciones, 64 sitios conservados, doble construcción idéntica, plantilla V27 intacta, 14 Lua con sintaxis válida. Build GitHub Actions 46706765272. Ver docs/THERMODYNAMICS_STABILITY.md. Validación manual pendiente.
+
+### EXT-003 V44 — revisión conjunta terminada
+
+Restauración con buzón ordinario, retry Q=0 de sólido, reglas compatibles, crecimiento acotado de staging y caché de conductancia. Payload 44412 bytes, FNV 4cc9748f, SHA-256 468bbf0f35e1e8040935910cdf3d7a1be7efe72b363c246d278ee7a735e15869, 113 relocaciones, 64 sitios conservados, doble construcción idéntica, plantilla V27 intacta, 14 Lua con sintaxis válida. Build GitHub Actions 46709341246. Ver docs/THERMODYNAMICS_STABILITY.md. Validación manual pendiente.

@@ -12,7 +12,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 4. Solidificación | Cerrado en alcance del prototipo V31; comportamiento visual aceptado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | V39: implementación cerrada en alcance de portadores admitidos; validación manual pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | V42: persistencia ordinaria y cuerpos rígidos integrados en alcance admitido; validación manual pendiente | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
-| 7. Integración y validación final | V43: integración de ciclo de sesión corregida; revisión conjunta y validación manual pendientes | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
+| 7. Integración y validación final | V44: revisión conjunta acotada terminada; validación manual pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
 
 ## Prioridad vigente — solidificación (2026-12-01)
 
@@ -82,7 +82,7 @@ Cierre del bloque 4 por decisión del autor en este turno: conservar evidencias 
 ## Bloque 7 — integración y validación final (prioridad vigente)
 
 - [x] V43: unificar propiedad de cancelación/reset y retirada de catálogo, conservar estado ante incertidumbre, comprobar resultado real de reinicio, retirar API y puente al suspender. Sin sitios PE nuevos.
-- [ ] Cotejo conjunto acotado de rutas de persistencia y fase, integridad, límites de memoria y scheduler; corregir fallos concretos que impidan el cierre. No reabrir ampliaciones excluidas por alcance.
+- [x] V44: cotejo conjunto acotado de persistencia, fase, integridad, recursos y scheduler. Corregidos rechazo general de restauración por buzón ordinario, retry de sólido, declaraciones sin ruta y copia repetida del staging; caché de conductancia y exclusión de contactos entre dos reservorios. 81 firmas PE cotejadas. No se abren más subetapas sin defecto concreto; validación manual pendiente.
 - [ ] Validación manual por el autor jugando normalmente, incluida conservación de datos al guardar/cargar y estabilidad/rendimiento. Sin nuevas entidades de prueba o sondas. Registrar resultados y restricciones; no declarar completado por compilación.
 
 ## Pendientes y trazabilidad

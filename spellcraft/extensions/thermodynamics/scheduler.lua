@@ -396,6 +396,17 @@ function M.new(provider,config)
         local fn=axis=="vertical" and provider.exchange_pair_vertical or provider.exchange_pair
         return fn(x,y,a.heat_capacity,b.heat_capacity,G,seconds,a.id,b.id)
     end
+    -- Profile properties and region geometry are immutable during a session.
+    -- A one-entry cache per region avoids repeated logarithms on contiguous
+    -- contacts of the same materials without an unbounded pair table.
+    local function conductance(j,a,b)
+        local x,y=a.id,b.id
+        if x>y then x,y=y,x end
+        if j.g_a==x and j.g_b==y then return j.g_value end
+        local G=physics.interface_conductance(a.conductivity,b.conductivity,j.area,j.distance)
+        j.g_a,j.g_b,j.g_value=x,y,G
+        return G
+    end
     local function begin(j,frame)
         local task={job=j,deadline=frame+j.timeout,phase="exchange"}
         if j.kind=="energy" then
@@ -440,7 +451,7 @@ function M.new(provider,config)
                         and not (axis==1 and j.skip_left and x==0)
                     local along=axis==0 and ax or ay
                     local G=owned and a and b and along%512~=511 and
-                        physics.interface_conductance(a.conductivity,b.conductivity,j.area,j.distance)
+                        not (reservoirs[a.id] and reservoirs[b.id]) and conductance(j,a,b)
                     if G and G>0 then
                         local target,hot,tx,ty,hx,hy
                         if reservoirs[a.id] and not reservoirs[b.id] then
@@ -512,7 +523,7 @@ function M.new(provider,config)
                 local owned=not (axis==0 and j.skip_top and y==j.y)
                     and not (axis==1 and j.skip_left and x==j.x)
                 if owned and a and b and along%512~=511 then
-                    local G=physics.interface_conductance(a.conductivity,b.conductivity,j.area,j.distance)
+                    local G=conductance(j,a,b)
                     if G and G>0 then
                         entries[#entries+1]={x=x,y=y,axis=axis,a=a.id,b=b.id,
                             ca=a.heat_capacity,cb=b.heat_capacity,G=G}

@@ -52,8 +52,12 @@ local function change(s,delta)
     local t=s.energy+y
     s.correction=(t-s.energy)-y
     s.energy=t
+    -- When a tiny loss rounds back to capacity, retain its positive
+    -- correction; otherwise a saturated lot would never self-discharge.
     if s.energy<=0 then s.energy=0;s.correction=0
-    elseif s.energy>=s.capacity then s.energy=s.capacity;s.correction=0 end
+    elseif s.energy>s.capacity or (s.energy==s.capacity and s.correction<0) then
+        s.energy=s.capacity;s.correction=0
+    end
 end
 local function sync(s,now)
     if now>s.frame then
@@ -86,8 +90,8 @@ local function snapshot(s)
     local e=s.energy
     local charge
     if e==0 then charge="depleted"
-    elseif e==s.capacity then charge="saturated"
-    elseif e==s.form.primordial_energy_natural_j_kg*s.mass then charge="natural" end
+    elseif s.correction==0 and e==s.capacity then charge="saturated"
+    elseif s.correction==0 and e==s.form.primordial_energy_natural_j_kg*s.mass then charge="natural" end
     local light=e>0 and s.form.primordial_radiant_power_w_kg*s.mass or 0
     return {material=s.material,cells=s.cells,mass_kg=s.mass,energy_j=e,capacity_j=s.capacity,
         saturation=e/s.capacity,depleted=e==0,overloaded=s.overloaded,

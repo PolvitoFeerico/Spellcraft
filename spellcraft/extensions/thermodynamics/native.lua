@@ -5,7 +5,7 @@ local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x985000,0x5000
 local RUNTIME_SIZE=0x10000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V37\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V38\0"
 local runtime=dofile("mods/spellcraft/extensions/thermodynamics/fusion_runtime.lua")
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
@@ -556,7 +556,7 @@ local function open(allow_install)
     if not expire_offset then return nil,"missing deferred solidification entry" end
     local expire_freeze=ffi.cast("int (__cdecl *)(void*)",code+expire_offset)
     -- Native expiry owns the same gate and side lock as the dispatcher.
-    -- Only deferred mode-6 1->3 or 3->1 can be canceled this way.
+    -- Only deferred ordinary<->solid mode-6 tickets can be canceled this way.
     function provider.expire_deferred_solid_transition()
         return tonumber(expire_freeze(ptr(storage)))==1
     end

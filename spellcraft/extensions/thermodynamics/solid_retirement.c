@@ -131,16 +131,30 @@ static u32 current_cell(const retirement_ticket *t) {
     volatile u32 *slot=current_slot(t);
     return slot?*slot:0;
 }
+/* V38: historical liquid field also holds a CGasCell. */
 static int liquid_matches(u32 base,const retirement_ticket *t) {
-    u32 w=t->world,material,materials;
-    if (!t->liquid || word(t->liquid,0)!=base+0xc0bb90 ||
-        word(t->liquid,0x3c) || word(t->liquid,0x18)!=(u32)t->x ||
-        word(t->liquid,0x1c)!=(u32)t->y) return 0;
-    material=word(t->liquid,0x14);
-    materials=word(w,0x53c);
-    return material && materials && t->material<word(materials,0x24) &&
+    u32 w=t->world,material,materials,klass,cell=t->liquid,vt;
+    if (!cell || (cell&3)) return 0;
+    vt=word(cell,0);
+    if(vt==base+0xc0bb90) {
+        if(word(cell,0x3c) || word(cell,0x18)!=(u32)t->x ||
+            word(cell,0x1c)!=(u32)t->y) return 0;
+        klass=1;
+    } else if(vt==base+0xc07bcc) {
+        if(word(cell,0x20)!=(u32)t->x || word(cell,0x24)!=(u32)t->y) return 0;
+        klass=2;
+    } else return 0;
+    material=word(cell,0x14);materials=word(w,0x53c);
+    return material && materials && t->material && t->material<=65535 &&
+        t->material<word(materials,0x24) &&
         material==word(materials,0x18)+t->material*0x290u &&
-        word(material,0x38)==1 && word(material,0x30)==t->material;
+        word(material,0x38)==klass && word(material,0x30)==t->material;
+}
+static int solid_cooling(volatile u32 *s) {
+    return s[37]==3 && (s[36]==1 || s[36]==2);
+}
+static int solid_heating(volatile u32 *s) {
+    return s[36]==3 && (s[37]==1 || s[37]==2);
 }
 static int target_live(u32 base,const retirement_ticket *t) {
     return t->liquid && current_cell(t)==t->liquid && liquid_matches(base,t);
@@ -365,11 +379,11 @@ static int fusion_proposal(volatile u32 *s,const retirement_ticket *t,u32 source
     volatile u32 *r,*entry,*dest,*cap;
     thermal_double threshold,limit,progress,excess,capacity,source_capacity,value;
     u32 k,found=0,direction=s[0x444/4];
-    int cooling=s[36]==1 && s[37]==3;
+    int cooling=solid_cooling(s);
     u32 sign=cooling?0xffffffffu:1u;
     if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 || s[0x468/4]!=t->world ||
         s[20]!=(u32)t->x || s[21]!=(u32)t->y ||
-        (!cooling && (s[36]!=3 || s[37]!=1)) ||
+        (!cooling && !solid_heating(s)) ||
         s[38]!=t->old_cell || s[49]!=t->material || s[50]!=source_id ||
         s[51]!=source_id || s[58]!=sign || (direction && direction!=sign)) return 0;
     entry=bucket(s,t->old_cell);
@@ -488,7 +502,8 @@ int thermal_solid_prepare_liquid(u32 base,volatile u32 *storage,retirement_ticke
     materials=word(t->world,0x53c);
     if (!materials || t->material>=word(materials,0x24) || !word(materials,0x18)) return 0;
     material=word(materials,0x18)+t->material*0x290u;
-    if (word(material,0x30)!=t->material || word(material,0x38)!=1 || byte(material,0x8c)) return 0;
+    if (word(material,0x30)!=t->material || word(material,0x38)!=storage[37] ||
+        (storage[37]!=1 && storage[37]!=2) || byte(material,0x8c)) return 0;
     if (!try_lock(storage)) return -2;
     k=fusion_proposal(storage,t,source_id,&before,&temp);
     unlock(storage);
@@ -1122,7 +1137,8 @@ static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 s
     materials=word(t->world,0x53c);
     if(t->material>=word(materials,0x24)) return 5;
     material=word(materials,0x18)+t->material*0x290u;
-    if(word(material,0x30)!=t->material || word(material,0x38)!=1 || byte(material,0x8c)) return 5;
+    if(word(material,0x30)!=t->material || word(material,0x38)!=s[37] ||
+        (s[37]!=1 && s[37]!=2) || byte(material,0x8c)) return 5;
     if(!try_lock(s)) return 5;
     valid=fusion_proposal(s,t,source_id,&before,&temp) && multi_heat(s,m,1,0);
     unlock(s);
@@ -1243,12 +1259,12 @@ static u32 registered_material(u32 world,u32 id,u32 klass) {
     return word(material,0x30)==id && word(material,0x38)==klass?material:0;
 }
 static int freezing_source(u32 base,const retirement_ticket *t,u32 source_id) {
-    u32 material,cell=t->old_cell;
-    if (!freezing_world(base,t) || !cell || current_cell(t)!=cell ||
-        word(cell,0)!=base+0xc0bb90 || word(cell,0x3c) ||
-        word(cell,0x18)!=(u32)t->x || word(cell,0x1c)!=(u32)t->y) return 0;
-    material=registered_material(t->world,source_id,1);
-    return material && word(cell,0x14)==material && !word(material,0x204);
+    u32 cell=t->old_cell;
+    retirement_ticket q=*t;
+    if (!freezing_world(base,t) || !cell || current_cell(t)!=cell) return 0;
+    q.liquid=cell;q.material=source_id;
+    if(!liquid_matches(base,&q)) return 0;
+    return !word(word(cell,0x14),0x204);
 }
 static int unchanged_freeze(volatile u32 *s,const retirement_ticket *t,u32 source_id,
         const fusion_snapshot *before) {
@@ -1425,11 +1441,11 @@ int thermal_solid_publish_result(volatile u32 *s,const retirement_ticket *t,u32 
         if (!t->liquid || t->liquid==t->old_cell || !valid_celsius(temp)) return 0;
     }
     if (!try_lock(s)) return -2;
-    cooling=s[36]==1 && s[37]==3;
+    cooling=solid_cooling(s);
     if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 || s[0x468/4]!=t->world ||
         s[20]!=(u32)t->x || s[21]!=(u32)t->y || s[24]!=1 || s[25]!=1 || s[26]!=1 ||
         (s[30]!=0 && s[30]!=4) ||
-        (!cooling && (s[36]!=3 || s[37]!=1)) || s[49]!=t->material ||
+        (!cooling && !solid_heating(s)) || s[49]!=t->material ||
         s[50]!=source_id || s[51]!=source_id || s[58]!=(cooling?0xffffffffu:1u) ||
         (s[38] && s[38]!=t->old_cell) || (status==5 && s[38]!=t->old_cell) ||
         (status==12 && s[38])) {
@@ -1466,7 +1482,7 @@ static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate)
 
 static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) {
     retirement_ticket t;
-    u32 expected=0,source_id,cell;
+    u32 expected=0,source_id,cell,source_class,dest_class;
     int status=5,delivered,cooling;
     if (!base || !s || !world || !gate || ((u32)gate&3)) return 0;
     if (!__atomic_compare_exchange_n(gate,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED))
@@ -1483,11 +1499,11 @@ static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) 
         __atomic_store_n(gate,0,__ATOMIC_RELEASE);
         return 11;
     }
-    cooling=s[36]==1 && s[37]==3;
+    cooling=solid_cooling(s);
     if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 ||
         s[0x468/4]!=world || s[24]!=1 || s[25]!=1 || s[26]!=1 ||
         (s[30]!=0 && s[30]!=4) ||
-        (!cooling && (s[36]!=3 || s[37]!=1)) || !s[38] || !s[49] || s[49]>65535 ||
+        (!cooling && !solid_heating(s)) || !s[38] || !s[49] || s[49]>65535 ||
         !s[50] || s[50]>65535 || s[49]==s[50] || s[50]!=s[51] ||
         s[58]!=(cooling?0xffffffffu:1u)) {
         unlock(s);
@@ -1496,6 +1512,7 @@ static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) 
     }
     t.world=world; t.x=(i32)s[20]; t.y=(i32)s[21];
     t.old_cell=s[38]; t.material=s[49]; source_id=s[50];
+    source_class=s[36];dest_class=s[37];
     unlock(s);
     /* R2: postpone before touching native objects while observed streaming
      * or deferred destruction is pending. These are volatile observations,
@@ -1515,7 +1532,9 @@ static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) 
      * live world/physics membership checks before direct dereference. */
     if (world_phase_ready(base,world) && word(world,0)==base+0xc013bc) {
         t.physics=word(world,0x530);
-        if (t.physics && idle(world,t.physics) && !word(world,0x5a0)) {
+        if (t.physics && idle(world,t.physics) && !word(world,0x5a0) &&
+            registered_material(world,source_id,source_class) &&
+            registered_material(world,t.material,dest_class)) {
             cell=current_cell(&t);
             if (cooling) {
                 status=thermal_freeze_execute(base,s,&t,source_id);
@@ -1818,8 +1837,8 @@ int fusion_expire_freeze(volatile u32 *s) {
             s[0x458/4]==6 && s[0x468/4] &&
             s[24]==1 && s[25]==1 && s[26]==1 &&
             (s[30]==0 || s[30]==4) &&
-            ((s[36]==1 && s[37]==3 && s[58]==0xffffffffu) ||
-             (s[36]==3 && s[37]==1 && s[58]==1)) &&
+            ((solid_cooling(s) && s[58]==0xffffffffu) ||
+             (solid_heating(s) && s[58]==1)) &&
             !__atomic_load_n(p+2,__ATOMIC_ACQUIRE)) {
             s[38]=0; s[0x458/4]=0; s[0x468/4]=0; s[26]=0;
             ++s[29];

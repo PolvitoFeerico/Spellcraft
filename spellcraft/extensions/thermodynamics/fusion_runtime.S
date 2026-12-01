@@ -259,6 +259,31 @@ fusion_solid_entry:
 
 .globl fusion_solid_tail
 fusion_solid_tail:
+ # EAX is the qualified world; resolve the actual destination class.
+ mov eax,[eax+0x53c]
+ test eax,eax
+ jz 3f
+ mov ecx,[ebp+196]
+ test ecx,ecx
+ jz 3f
+ cmp ecx,[eax+0x24]
+ jae 3f
+ imul edx,ecx,0x290
+ add edx,[eax+0x18]
+ cmp [edx+0x30],ecx
+ jne 3f
+ cmp byte ptr [edx+0x8c],0
+ jne 3f
+ mov ecx,[edx+0x38]
+ cmp ecx,1
+ je 4f
+ cmp ecx,2
+ jne 3f
+ # Legacy read-only solid preflight retains its class-1 contract.
+ cmp dword ptr [ebp+0x458],2
+ je 3f
+4:
+ mov [ebp+148],ecx
  cmp dword ptr [ebp+0x458],2
  jne 1f
  mov dword ptr [ebp+0x458],4
@@ -267,6 +292,9 @@ fusion_solid_tail:
  mov dword ptr [ebp+0x458],6
 2:
  push VISIT_RELEASE
+ ret
+3:
+ push UNSUPPORTED
  ret
 
 .globl fusion_world
@@ -316,9 +344,14 @@ fusion_world:
 fusion_ordinary_visit:
  mov eax,edi
  cmp edi,1
- jne 1f
+ jne 3f
  cmp dword ptr [esi+0x38],1
  je 2f
+ jmp 4f
+3:
+ cmp edi,2
+ jne 1f
+4:
  cmp dword ptr [esi+0x38],3
  jne 1f
  cmp dword ptr [ebp+232],-1
@@ -348,18 +381,25 @@ fusion_ordinary_pair:
  jne 5f
  cmp dword ptr [esp+4],1
  jne 2f
- cmp dword ptr [edi+0x38],1
+ mov ecx,[edi+0x38]
+ cmp ecx,1
+ je 6f
+ cmp ecx,2
  jne 2f
- # EBX is the live source material, previously resolved by ID.
+6:
  cmp byte ptr [ebx+0x1af],0
  jne 2f
- mov ecx,1
  jmp 4f
 5:
  cmp dword ptr [esp+8],1
- jne 1f
+ jne 7f
  cmp dword ptr [edi+0x38],1
  je 3f
+ jmp 8f
+7:
+ cmp dword ptr [esp+8],2
+ jne 1f
+8:
  cmp dword ptr [edi+0x38],3
  jne 1f
  cmp dword ptr [esp+4],-1

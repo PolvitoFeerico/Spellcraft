@@ -987,3 +987,7 @@ Se reemplazan los topes fijos de matriz/celdas/fixtures por asignación dinámic
 ### EXT-003 V37 — supervivientes recreados
 
 Preparación de reemplazos clase 1 y reservas térmicas antes de fragmentación modo 4, detour de fábrica acotado a cadena nativa, verificación de entrega uno a uno. Perfiles incompatibles y demás destinos excluidos. Payload 28318 bytes, FNV aa9a85e8, SHA-256 6bc2301640e49408f72506f8e2060409a7aba4a610b23592c28fcbf2e6f72637, 76 relocaciones, 41 sitios manifest +13 base +IAT (55), doble construcción idéntica, plantilla V27 intacta, tres Lua con sintaxis válida. Build GitHub Actions 46653982088. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V38 — sublimación y deposición directas
+
+Rutas declarativas 3→2 y 2→3 en modo6, fábrica y retiro ordinario, pares y expiración. Sin sitios nuevos. Payload 28692 bytes, FNV 806cdc66, SHA-256 aa6a29d76e8f70c475b4c3bfce80e845a2100b076b655fa75dbe5e86210868b8, 77 relocaciones, 55 sitios totales, doble construcción idéntica, plantilla V27 intacta, tres Lua con sintaxis válida. Build GitHub Actions 46691411625. Ver docs/THERMODYNAMICS.md.

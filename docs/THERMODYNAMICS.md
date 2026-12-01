@@ -1873,3 +1873,13 @@ Límites explícitos: clase 3→clase 1 por reemplazo mecánico modo 4; no se ad
 Payload 28318 bytes, FNV aa9a85e8, SHA-256 6bc2301640e49408f72506f8e2060409a7aba4a610b23592c28fcbf2e6f72637, 76 relocaciones, 41 sitios manifest +13 base +IAT (55), doble construcción idéntica, plantilla V27 intacta, tres Lua con sintaxis válida. Build GitHub Actions 46653982088.
 
 Reproducción: python3 tools/verify_native_block.py; python3 tools/build_fusion_runtime.py. Reversión conjunta a f0e3b1342fa0acdaf20fde807191efe92fd6168e, con Noita cerrado, de solid_retirement.c, fusion_runtime.S, fusion_runtime.lua, native.lua, fusion_code.lua y build_fusion_runtime.py. Validación manual pendiente.
+
+## V38 — sublimación y deposición directas (2026-12-01)
+
+Base 9b2437ce203b61b4953ed67ab6b03ddc042307e8; PE32 de referencia SHA-256 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd verificado con sha256sum en /mnt/data/files/noita.exe. objdump -d -M intel de 0x7049CE–0x704A2E, 0x70A4A0–0x70A570 y 0x71B480–0x71B560 confirma fábrica de CGasCell (0x3C bytes, VA vtable 0x1007BCC, coords +0x20/+0x24, fábrica 0x7048C0 RET 0x10), y retirada ordinaria de slot por identidad, limpieza +0x9C y destructor +0. Destructor gas 0x70A570 cubierto por manifest existente.
+
+solid_retirement.c generaliza matcher ordinario por vtable/coords/clase real; amplía solid_cooling/solid_heating para propuesta, dispatcher, publicación y expiración. La sublimación usa fábrica ordinaria y retiro dirigido de sólido, con geometría y supervivientes V35–V37. La deposición usa preparación de sólido 1x1, reserva térmica, retiro del gas y publicación del sólido, rollback previo según V30. Tdest=umbral+exceso/Cdest; reglas y capacidades declarativas, sin material intermedio ni cambio de clase por setter. fusion_runtime.S resuelve destino real de sólido por ID, permite 2→3 al enfriar y 3→2 al calentar en pares y propuestas individuales, modo6. No se añaden detours PE ni reglas por nombre. El preflight histórico de solo lectura 3→1 no se extiende a 3→2; el commit directo verifica el contrato completo. Sin ampliar V37 reemplazo mecánico, contactos/juntas, solidificación multicelda, plasma ni persistencia. Validación manual y medición de rendimiento pendientes.
+
+Payload 28692 bytes, FNV 806cdc66, SHA-256 aa6a29d76e8f70c475b4c3bfce80e845a2100b076b655fa75dbe5e86210868b8, 77 relocaciones, 55 sitios totales, doble construcción idéntica, plantilla V27 intacta, tres Lua con sintaxis válida. Build GitHub Actions 46691411625.
+
+Reproducir python3 tools/verify_native_block.py; python3 tools/build_fusion_runtime.py. Revertir conjuntamente C/ASM, cargador y payload a 9b2437ce203b61b4953ed67ab6b03ddc042307e8 con Noita cerrado.

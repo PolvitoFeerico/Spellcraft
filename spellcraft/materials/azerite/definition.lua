@@ -1,4 +1,4 @@
--- Stage 001: declarative identity. SI references are not native cell units.
+-- Stage 001/002: declarative identity. SI references are not native cell units.
 -- No simulation, transitions, energy mutation or native hooks are installed here.
 local M={}
 local common={
@@ -51,7 +51,30 @@ function M.list()
     return out
 end
 
+-- Native UI keys are shared across languages until localized translations exist.
+local labels={
+    {"mat_spellcraft_azerite_solid","Azerita sólida"},
+    {"mat_spellcraft_azerite_liquid","Azerita líquida"},
+    {"mat_spellcraft_azerite_gas","Azerita gaseosa"},
+    {"mat_spellcraft_azerite_plasma","Azerita plasmática"},
+    {"mat_spellcraft_azerite_powder","Pólvora de Azerita"},
+}
 function M.register()
+    local path="data/translations/common.csv"
+    local csv=ModTextFileGetContent(path)
+    local reference=csv and csv:match("inventory_actiontype_passive,[^\r\n]+")
+    if reference then
+        local _,columns=reference:gsub(",","")
+        local rows={}
+        for _,entry in ipairs(labels) do
+            if not ("\n"..csv):find("\n"..entry[1]..",",1,true) then
+                rows[#rows+1]=entry[1]..string.rep(","..entry[2],columns)
+            end
+        end
+        if #rows>0 then
+            ModTextFileSetContent(path,csv:gsub("[\r\n]+$","").."\n"..table.concat(rows,"\n").."\n")
+        end
+    end
     ModMaterialsFileAdd("mods/spellcraft/materials/azerite/materials.xml")
 end
 return M

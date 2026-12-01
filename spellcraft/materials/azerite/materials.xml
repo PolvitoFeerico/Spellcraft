@@ -1,39 +1,52 @@
 <Materials>
-    <!-- Stage 001: stable native IDs and basic carriers only. Colors provisional.
-         No inherited reactions, custom reactions, or automatic phase rules. -->
-    <CellData name="spellcraft_azerite_solid" ui_name="Azerita sólida"
+    <!-- Stage 002: native approximations only. No phase rules or primordial reactions. -->
+    <CellData name="spellcraft_azerite_solid" ui_name="$mat_spellcraft_azerite_solid"
         tags="[box2d],[solid],[spellcraft_azerite]"
         cell_type="solid" solid_static_type="1" platform_type="1"
-        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        density="16.8" hp="600000" durability="14" crackability="1" solid_restitution="0.02"
+        solid_friction="0.8" audio_physics_material_solid="rock" audio_physics_material_wall="rock"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="105" gfx_glow_color="0xff347aff" show_in_creative_mode="1"
         wang_color="ff194dba">
-        <Graphics color="ff194dba" />
+        <Graphics color="d0194dba" texture_file="mods/spellcraft/materials/azerite/textures/solid.png" />
     </CellData>
-    <CellData name="spellcraft_azerite_liquid" ui_name="Azerita líquida"
+    <CellData name="spellcraft_azerite_liquid" ui_name="$mat_spellcraft_azerite_liquid"
         tags="[liquid],[spellcraft_azerite]"
-        cell_type="liquid" liquid_sand="0" liquid_static="0"
-        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        cell_type="liquid" liquid_sand="0" liquid_static="0" platform_type="0"
+        density="15.6" liquid_gravity="1.5" liquid_flow_speed="0.65" liquid_viscosity="8"
+        liquid_stains="0" liquid_stains_self="0" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="95" gfx_glow_color="0xff328aff" show_in_creative_mode="1"
         wang_color="ff2478d1">
-        <Graphics color="bd2478d1" />
+        <Graphics color="bd2478d1" texture_file="mods/spellcraft/materials/azerite/textures/liquid.png" />
     </CellData>
-    <CellData name="spellcraft_azerite_gas" ui_name="Azerita gaseosa"
+    <CellData name="spellcraft_azerite_gas" ui_name="$mat_spellcraft_azerite_gas"
         tags="[gas],[spellcraft_azerite]"
-        cell_type="gas" liquid_static="0" lifetime="0"
-        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        cell_type="gas" liquid_static="0" liquid_sand="0" platform_type="0"
+        density="1" liquid_gravity="0.5" lifetime="0" liquid_stains="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="55" gfx_glow_color="0xff568fff" show_in_creative_mode="1"
         wang_color="ff4389df">
-        <Graphics color="604389df" />
+        <Graphics color="604389df" texture_file="mods/spellcraft/materials/azerite/textures/gas.png" />
     </CellData>
-    <CellData name="spellcraft_azerite_plasma" ui_name="Azerita plasmática"
+    <CellData name="spellcraft_azerite_plasma" ui_name="$mat_spellcraft_azerite_plasma"
         tags="[liquid],[spellcraft_azerite]"
-        cell_type="liquid" liquid_sand="0" liquid_static="0"
-        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        cell_type="liquid" liquid_sand="0" liquid_static="0" platform_type="0"
+        density="7.2" liquid_gravity="1.5" liquid_flow_speed="0.35" liquid_viscosity="25"
+        liquid_stains="0" liquid_stains_self="0" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="1"
+        gfx_glow="220" gfx_glow_color="0xff89caff" show_in_creative_mode="1"
         wang_color="ff58a9f5">
-        <Graphics color="ff58a9f5" />
+        <Graphics color="ff58a9f5" texture_file="mods/spellcraft/materials/azerite/textures/plasma.png" />
     </CellData>
-    <CellData name="spellcraft_azerite_powder" ui_name="Pólvora de Azerita"
+    <CellData name="spellcraft_azerite_powder" ui_name="$mat_spellcraft_azerite_powder"
         tags="[sand_other],[spellcraft_azerite]"
-        cell_type="liquid" liquid_sand="1" liquid_static="0"
-        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        cell_type="liquid" liquid_sand="1" liquid_static="0" platform_type="1"
+        density="10.08" liquid_gravity="1.5" liquid_flow_speed="1" liquid_stains="0"
+        audio_physics_material_event="sand" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="90" gfx_glow_color="0xff487aff" show_in_creative_mode="1"
         wang_color="ff345db6">
-        <Graphics color="ff345db6" />
+        <Graphics color="ff345db6" texture_file="mods/spellcraft/materials/azerite/textures/powder.png" />
     </CellData>
 </Materials>

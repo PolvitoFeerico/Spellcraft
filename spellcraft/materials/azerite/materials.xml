@@ -1,0 +1,39 @@
+<Materials>
+    <!-- Stage 001: stable native IDs and basic carriers only. Colors provisional.
+         No inherited reactions, custom reactions, or automatic phase rules. -->
+    <CellData name="spellcraft_azerite_solid" ui_name="Azerita sólida"
+        tags="[box2d],[solid],[spellcraft_azerite]"
+        cell_type="solid" solid_static_type="1" platform_type="1"
+        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        wang_color="ff194dba">
+        <Graphics color="ff194dba" />
+    </CellData>
+    <CellData name="spellcraft_azerite_liquid" ui_name="Azerita líquida"
+        tags="[liquid],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="0" liquid_static="0"
+        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        wang_color="ff2478d1">
+        <Graphics color="bd2478d1" />
+    </CellData>
+    <CellData name="spellcraft_azerite_gas" ui_name="Azerita gaseosa"
+        tags="[gas],[spellcraft_azerite]"
+        cell_type="gas" liquid_static="0" lifetime="0"
+        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        wang_color="ff4389df">
+        <Graphics color="604389df" />
+    </CellData>
+    <CellData name="spellcraft_azerite_plasma" ui_name="Azerita plasmática"
+        tags="[liquid],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="0" liquid_static="0"
+        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        wang_color="ff58a9f5">
+        <Graphics color="ff58a9f5" />
+    </CellData>
+    <CellData name="spellcraft_azerite_powder" ui_name="Pólvora de Azerita"
+        tags="[sand_other],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="1" liquid_static="0"
+        burnable="0" electrical_conductivity="0" show_in_creative_mode="1"
+        wang_color="ff345db6">
+        <Graphics color="ff345db6" />
+    </CellData>
+</Materials>

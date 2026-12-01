@@ -1,0 +1,57 @@
+-- Stage 001: declarative identity. SI references are not native cell units.
+-- No simulation, transitions, energy mutation or native hooks are installed here.
+local M={}
+local common={
+    element="azerite", symbol="Az", magical_atomic_number=80,
+    natural_phase="solid",
+    primordial_energy_natural_j_kg=1e15,
+    primordial_energy_capacity_j_kg=1e16,
+    primordial_transfer_max_w_kg=1e12,
+    primordial_self_discharge_w_kg=1,
+    primordial_radiant_power_w_kg=1,
+    primordial_amplification_max=10,
+}
+local forms={
+    {name="spellcraft_azerite_solid",phase="solid",carrier="solid",
+        density_kg_m3=4200,heat_capacity_j_kg_k=1800,thermal_conductivity_w_m_k=0.8,
+        electrical_conductivity_s_m=1e-14,flammable=false},
+    {name="spellcraft_azerite_liquid",phase="liquid",carrier="liquid",
+        density_kg_m3=3900,heat_capacity_j_kg_k=2100,thermal_conductivity_w_m_k=1.2,
+        electrical_conductivity_s_m=1e-12,viscosity_pa_s=0.035,
+        surface_tension_n_m=0.35,reference_temperature_c=20,flammable=false},
+    {name="spellcraft_azerite_gas",phase="gas",carrier="gas",
+        density_kg_m3=0.237,heat_capacity_j_kg_k=104,heat_capacity_cv_j_kg_k=62.4,
+        thermal_conductivity_w_m_k=0.008,viscosity_pa_s=5e-5,
+        reference_temperature_c=10000,reference_pressure_pa=101325,flammable=false},
+    {name="spellcraft_azerite_plasma",phase="plasma",carrier="liquid",
+        density_kg_m3=1800,heat_capacity_j_kg_k=1500,thermal_conductivity_w_m_k=25,
+        electrical_conductivity_s_m=2e4,viscosity_pa_s=0.12,
+        surface_tension_n_m=0.80,reference_temperature_c=10000,flammable=false},
+    {name="spellcraft_azerite_powder",phase="solid",form="powder",carrier="powder",
+        density_kg_m3=4200,bulk_density_kg_m3=2520,porosity=0.40,
+        heat_capacity_j_kg_k=1800,thermal_conductivity_w_m_k=0.8,
+        electrical_conductivity_s_m=1e-14,primordial_fire_reaction=true},
+}
+local by_name={}
+for _,form in ipairs(forms) do by_name[form.name]=form end
+
+-- Each caller receives a copy; changes cannot mutate the common definition.
+function M.describe(name)
+    local form=by_name[name]
+    if not form then return nil end
+    local out={}
+    for k,v in pairs(common) do out[k]=v end
+    for k,v in pairs(form) do out[k]=v end
+    return out
+end
+
+function M.list()
+    local out={}
+    for i,form in ipairs(forms) do out[i]=M.describe(form.name) end
+    return out
+end
+
+function M.register()
+    ModMaterialsFileAdd("mods/spellcraft/materials/azerite/materials.xml")
+end
+return M

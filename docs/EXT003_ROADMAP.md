@@ -10,7 +10,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 2. Seguridad y concurrencia | V28 integrado; compatibilidad general aceptada por autor | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
 | 3. Integración y activación de fusión | Catálogo universal V29, fusión 1x1 y clases ordinarias; validación pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
 | 4. Solidificación | Cerrado en alcance del prototipo V31; comportamiento visual aceptado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
-| 5. Ampliación de transiciones | Prioridad activa: V32 fusión dinámica unicelular y pares; multicelda y otras clases pendientes | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
+| 5. Ampliación de transiciones | V33: fusión multicelda conectada integrada; fragmentación múltiple y otras clases pendientes | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
 
@@ -68,7 +68,8 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 ## Bloque 5 — ampliación de transiciones (prioridad vigente)
 
 - [x] V32: extender fusión a cuerpos tipo 2 unicelulares aislados y a pares de intercambio térmico, preservar guardas existentes y carga de calor latente si se difiere. Validación manual de la entrega pendiente.
-- [ ] Retirar celdas seleccionadas de cuerpos multicelda sin destruir materia superviviente, transferir registros térmicos e identidad a los cuerpos reconstruidos; resolver dinámicos con contactos/uniones según contrato acreditado.
+- [x] V33: retirar una celda de cuerpos de 3..1024 celdas cuyos supervivientes formen un componente ortogonal conectado; preservar identidad, material y registros térmicos, fragmentador nativo dirigido. Compilación reproducible; validación en juego pendiente.
+- [ ] Completar cuerpos de dos celdas, partición en múltiples componentes y supervivientes recreados; ampliar límites y dinámicos con contactos/uniones según contrato acreditado.
 - [ ] Ampliar rutas directas sólido↔gas y otras clases soportadas; plasma independiente requiere contrato propio.
 
 Cierre del bloque 4 por decisión del autor en este turno: conservar evidencias históricas sin exigir una nueva prueba de la misma estabilidad. No ampliar a persistencia o validación final hasta que lo autorice.

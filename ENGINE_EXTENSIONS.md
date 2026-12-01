@@ -971,3 +971,7 @@ Estabilidad general V30 aceptada por autor. Entrada fusion_expire_freeze con gat
 ### EXT-003 V32 — ampliación de transiciones
 
 Bloque 4 aceptado en alcance del prototipo V31. V32 amplía 3→1 a cuerpos tipo 2 aislados de una celda y pares conservativos; conserva guardas de geometría y ausencia de contactos/juntas, snapshot y expiración de modo6. Dos overlays adicionales, 53 sitios PE intactos. Payload 17822 bytes FNV 69a22baf, run 46583406182 reproducible. Bloque 5 activo; multicelda, transiciones restantes y plasma pendientes. Validación real pendiente. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V33 — fusión multicelda conectada
+
+Fusión parcial por clase 3→1 con retirada de una celda, supervivientes 4-conexos y snapshot térmico exacto. Reutiliza fragmentador nativo dirigido 0x71E120 y borrado de nodo 0x89D360, no elimina el cuerpo completo. Límites 3..1024 celdas, matriz local 64x64, <=256 fixtures, sin juntas ni contactos. Payload 22686 bytes FNV 309a516d, doble build 46585921044 success, MAGIC V33, 53 sitios intactos. Fragmentación múltiple y validación en juego pendientes. Ver docs/THERMODYNAMICS.md.

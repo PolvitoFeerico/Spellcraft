@@ -10,6 +10,14 @@ register("rock_box2d",{
     conductivity=2.5,heat_capacity=0.001,
     transitions={heating={to="lava",threshold=1100,latent_heat=0.4}},
 },true)
-register("water",{conductivity=0.6,heat_capacity=0.00418},true)
-register("lava",{temperature=1400,conductivity=1.5,heat_capacity=0.0012,reservoir=true},true)
+-- Generic cooling rules; inverse transitions use the same latent heat.
+register("water",{
+    conductivity=0.6,heat_capacity=0.00418,
+    transitions={cooling={to="ice_glass",threshold=0,latent_heat=0.334}},
+},true)
+register("lava",{
+    temperature=1400,conductivity=1.5,heat_capacity=0.0012,reservoir=false,
+    transitions={cooling={to="rock_box2d",threshold=1100,latent_heat=0.4}},
+},true)
+-- Lava has finite capacity so conservative contacts can cool it.
 -- No artificial transition destination is assigned to unconfigured matter.

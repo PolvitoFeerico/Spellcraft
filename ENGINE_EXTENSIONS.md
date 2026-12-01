@@ -959,3 +959,7 @@ Autor comunica compatibilidad general de 85c937b; no prueba modo6. Se registran 
 ### EXT-003 V29 — universalización
 
 Catálogo por cinco familias enumeradas por CellFactory y manifest extensible por ModLuaFileAppend; 65535 perfiles, reglas de fase como datos, contactos automáticos genéricos. Tres overlays 0x274c/0x2abb/0x421f amplían sustitución clase 1→1, fusion_proposal admite perfil implícito/sensible sin carga previa. Payload 13296 bytes FNV 78591e5f, run 46487786226 dos builds iguales, run 46488488405 verificación final exitosa (9 Lua, payload idéntico); plantilla y 53 sitios intactos, MAGIC V29. No se declara fusión multicelda/dinámica, solidificación ni plasma implementados. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V30 — solidificación
+
+Transacción 1→3 por regla de enfriamiento, cuerpo 1x1 preparado sin reemplazo, reserva térmica, publicación y rollback dirigido bajo condiciones verificadas. Payload 17296 bytes FNV ff0fc8fe, build 46578272026 reproducible; 53 sitios conservados. Integrado en MAGIC V30, validación en Noita pendiente. Prioridad exclusiva bloque 4. Ver docs/THERMODYNAMICS.md.

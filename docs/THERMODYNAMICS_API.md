@@ -93,3 +93,7 @@ SpellCraftRegisterThermalMaterial("mi_solido",{
 ```
 
 Campos: temperature °C, conductivity W/(m K), heat_capacity J/K por celda, reservoir booleano (fuente abierta unilateral), transitions.heating/cooling con to, threshold °C, latent_heat J/celda. Una regla por dirección. Los parámetros omitidos heredan la clase. Definir perfiles de destino cuando sus defaults no sirvan. Configuración local materials permite overrides; phase_transitions sigue admitido. Registro sólo durante inicio de mundo, callback temporal. Material de efectos puramente visuales o ID0 excluido. Catálogo por clase no significa que toda geometría o transición esté implementada: V29 permite 1→1, 1↔2, 2→2 y 3→1 estático 1x1 sujeto a guardas; solidificación, multicelda/dinámicos y plasma nativo pendientes. El calor sensible de un material sin regla se aplica mediante fuente/pareja; apply_energy requiere regla. No se inventan destinos.
+
+## Solidificación V30
+
+Las reglas declarativas cooling desde clase nativa 1 a clase3 pueden solicitar creación de cuerpo de una celda. Agua y lava tienen inversas experimentales de las reglas de fusión anteriores. Lava posee capacidad finita. Se conserva el contrato de apply_energy/exchange_source y pares; una propuesta rechazada no equivale a conversión. Estado converted sólo tras comprobación terminal, converted_unconfirmed suspende la sesión, phase_charged significa calor ya transferido sin conversión. Sin soporte de agrupación multicelda ni garantía de recuperación de fallos internos de fábrica. Validación en Noita pendiente.

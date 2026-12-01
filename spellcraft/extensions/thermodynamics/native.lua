@@ -5,7 +5,7 @@ local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x985000,0x5000
 local RUNTIME_SIZE=0x10000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V29\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V30\0"
 local runtime=dofile("mods/spellcraft/extensions/thermodynamics/fusion_runtime.lua")
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
@@ -127,6 +127,14 @@ local function open(allow_install)
         or get32(pe,40)~=0x9fd290 or get32(pe,80)~=0xee9000 then return nil,"unknown build" end
     if read(base+0x3048c0,5)~=hex"55 8b ec 6a ff"
         or read(base+0x31b080,8)~=hex"55 8b ec 51 8b c1 53 8b" then return nil,"factory or insertion signature mismatch" end
+    -- Verified callable entries for solidification; no additional detours.
+    if read(base+0x49a5e0,5)~=hex"55 8b ec 6a ff"
+        or read(base+0x31bd10,6)~=hex"55 8b ec 83 e4 f8"
+        or read(base+0x31b400,6)~=hex"55 8b ec 83 ec 14"
+        or read(base+0x31c780,6)~=hex"55 8b ec 83 e4 f8"
+        or read(base+0x30d260,6)~=hex"55 8b ec 83 ec 10" then
+        return nil,"solidification native signature mismatch"
+    end
     local lua_module=k.GetModuleHandleA("lua51.dll")
     if lua_module==nil then return nil,"Lua runtime unavailable" end
     local pcall_symbol=k.GetProcAddress(lua_module,"lua_pcall")

@@ -9,12 +9,16 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
 | 2. Seguridad y concurrencia | V28 integrado; compatibilidad general aceptada por autor | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
 | 3. Integración y activación de fusión | Catálogo universal V29, fusión 1x1 y clases ordinarias; validación pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
-| 4. Solidificación | 4.1 privado completado; integración pendiente | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
+| 4. Solidificación | V30 integrado; validación manual pendiente, prioridad exclusiva | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | V29: catálogo universal y clase 1→1 integrados; sólidos multicelda/dinámicos y plasma pendientes | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
 
-## Decisión vigente — universalización V29
+## Prioridad vigente — solidificación (2026-12-01)
+
+El autor confirma funcionamiento normal de V29 y solicita terminar exclusivamente el bloque 4. V30 integra la transacción 1→3 en el instalador, con perfiles y reglas por clase; no declara validación real ni agrupación multicelda. Corregir los fallos concretos de solidificación antes de avanzar. La interrupción anterior dejó el fuente y el build publicados en 37b474b, no el runtime; esta entrega los sincroniza.
+
+## Decisión histórica — universalización V29
 
 El autor rechaza el desarrollo material por material. Se habilita catálogo de todas las familias enumerables, perfiles por clase y declaraciones extensibles. El planificador usa nombres sólo para registro y resolución de ID, nunca para elegir una implementación nativa. V29 integra 1→1 líquido/polvo, conserva 1↔2 y 2→2, corrige la admisión de fusión 3→1 estática 1x1 sin progreso previo. Persisten restricciones nativas por geometría, asociación, clase y efectos; no son listas de materiales. Run 46488488405: payload idéntico y sintaxis de nueve Lua correcta. La validación será por clases y estabilidad general, no por cada perfil. No se declara completado multicelda/dinámicos, líquido→sólido o plasma por registrar un perfil. Las secciones siguientes conservan historia de V28 y de los bloqueos anteriores, no una orden de pausa vigente.
 
@@ -57,8 +61,8 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 ## Bloque 4 — solidificación estática 1x1
 
 - [x] 4.1. Contrato de fábrica y verificación de publicación: análisis completado, helper privado thermal_solid_created_cell compilado, run 46469754726 (10524 bytes, entrada 0x2720). No confundir retorno de cuerpo con publicación del slot.
-- [ ] 4.2. Preparación y recuperación de cuerpo parcial, conservación del líquido y transferencia térmica. No llamar a fábrica hasta acreditar exclusión y contrato de recuperación.
-- [ ] 4.3. Integración, entrega y validación manual; bloqueada por 2B/3C y contrato de creación.
+- [x] 4.2. V30 prepara cuerpo, reserva térmica y revalida; rollback dirigido antes del reemplazo bajo precondiciones. Fallo incierto se pone en cuarentena. No garantiza recuperación ante fallos internos de fábrica.
+- [ ] 4.3. V30 integrado en instalador y catálogo. Validación manual de la conversión pendiente. Prioridad exclusiva.
 
 ## Pendientes y trazabilidad
 

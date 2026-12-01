@@ -83,8 +83,11 @@ function M.new(provider,config)
         if p.reservoir~=nil and type(p.reservoir)~="boolean" then
             return nil,"invalid reservoir property"
         end
+        if p.class=="plasma" and (p.carrier~="liquid" or p.reservoir==true) then
+            return nil,"plasma requires a finite-capacity liquid carrier"
+        end
         local profile={id=id,temperature=p.temperature,conductivity=p.conductivity,heat_capacity=p.heat_capacity,
-            class=p.class,reservoir=p.reservoir==true}
+            class=p.class,carrier=p.carrier,reservoir=p.reservoir==true}
         profiles[name]=profile
         by_id[id]=profile
         names[#names+1]=name
@@ -535,6 +538,17 @@ function M.new(provider,config)
     end
     local function finish(frame,status,a,b,c,suspend)
         local j=active.job
+        -- Preserve the existing wire ABI (flat tables); identify semantic
+        -- phases from the actual material IDs, never from temperature alone.
+        if status=="ok" and type(a)=="number" and type(b)=="number" and by_id[b] then
+            c=c or {}
+            c.phase=by_id[b].class
+        elseif (status=="converted" or status=="transition_required" or status=="phase_charged"
+            or status=="transition_revalidated") and type(a)=="table" then
+            local from,to=by_id[a.from],by_id[a.to]
+            a.from_phase=from and from.class or nil
+            a.to_phase=to and to.class or nil
+        end
         suspend=suspend or status=="converted_unconfirmed"
         if j.ticket then resolve(j.ticket,status or "invalid",a,b,c)
         elseif not suspend then j.due=frame+j.interval end

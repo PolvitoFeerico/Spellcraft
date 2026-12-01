@@ -21,3 +21,8 @@ register("lava",{
 },true)
 -- Lava has finite capacity so conservative contacts can cool it.
 -- No artificial transition destination is assigned to unconfigured matter.
+-- V39: a mod can declare phase="plasma" on its separately registered liquid
+-- material, with explicit temperature, conductivity and heat_capacity.
+-- Gas -> plasma and plasma -> solid are normal declarative rules, with no
+-- implicit inverse or automatic conversion of fire. No example material
+-- is registered here: content supplies its own identities and thresholds.

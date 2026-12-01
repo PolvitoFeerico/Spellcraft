@@ -89,10 +89,23 @@ function M.resolve(provider,config)
         if not profile then
             if not declaration.optional then return nil,"unknown simulated material: "..name end
         else
+            -- A plasma is a distinct thermodynamic material identity, not
+            -- a rename of the fire cell class. Noita supplies liquid transport.
+            -- Require explicit properties; do not inherit liquid constants.
+            if def.phase~=nil then
+                if def.phase~="plasma" or profile.class~="liquid"
+                    or def.temperature==nil or def.conductivity==nil or def.heat_capacity==nil
+                    or (def.reservoir~=nil and def.reservoir~=false) then
+                    return nil,"invalid plasma profile or carrier: "..name
+                end
+                profile.carrier="liquid"
+                profile.class="plasma"
+                profile.reservoir=false
+            end
             for k,v in pairs(def) do
                 if k=="temperature" or k=="conductivity" or k=="heat_capacity" or k=="reservoir" then
                     profile[k]=v
-                elseif k~="transitions" then
+                elseif k~="transitions" and k~="phase" then
                     return nil,"unknown thermal property: "..tostring(k)
                 end
             end

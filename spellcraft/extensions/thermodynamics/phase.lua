@@ -13,12 +13,16 @@ local function positive(v) return finite(v) and v>0 end
 -- At most one outgoing rule per material and direction; thresholds may differ.
 function M.compile(profiles,definitions)
     if type(profiles)~="table" or type(definitions)~="table" then return nil,"invalid phase configuration" end
-    local capacities,rules={},{}
+    local capacities,rules,phases={},{},{}
     for _,p in pairs(profiles) do
         if type(p)~="table" or not valid_id(p.id) or not positive(p.heat_capacity) or capacities[p.id] then
             return nil,"invalid phase profile"
         end
+        if p.class=="plasma" and (p.carrier~="liquid" or p.reservoir==true) then
+            return nil,"invalid plasma carrier"
+        end
         capacities[p.id]=p.heat_capacity
+        phases[p.id]=p.class
     end
     local count=0
     for k in pairs(definitions) do
@@ -35,6 +39,17 @@ function M.compile(profiles,definitions)
         local a,b=profiles[d.from],profiles[d.to]
         if not a or not b or a.id==b.id then return nil,"invalid phase materials" end
         local sign=d.direction=="heating" and 1 or -1
+        -- All plasma rules still obey the admitted native transition matrix.
+        -- A solid source heats into an ordinary carrier, a solid destination
+        -- cools from it. Fire is combustion, not a plasma carrier or phase.
+        if a.class=="plasma" or b.class=="plasma" then
+            local other=a.class=="plasma" and b.class or a.class
+            if other~="solid" and other~="powder" and other~="liquid" and other~="gas"
+                and other~="plasma" then return nil,"unsupported plasma transition carrier" end
+            if (a.class=="solid" and sign~=1) or (b.class=="solid" and sign~=-1) then
+                return nil,"unsupported solid/plasma transition direction"
+            end
+        end
         rules[a.id]=rules[a.id] or {}
         if rules[a.id][sign] then return nil,"duplicate phase direction" end
         rules[a.id][sign]={from=a.id,to=b.id,sign=sign,threshold=d.threshold,latent=d.latent_heat}
@@ -91,7 +106,7 @@ function M.compile(profiles,definitions)
         if next_rule and (value-next_rule.threshold)*r.sign>0 then
             return nil,"split energy across next phase threshold"
         end
-        return {material=r.to,temperature=value,latent_j=0}
+        return {material=r.to,temperature=value,latent_j=0,phase=phases[r.to]}
     end
     -- state = {material,temperature,latent_j?,direction?}; direction is required
     -- for an incomplete or fully charged phase transition (positive latent_j).
@@ -121,7 +136,7 @@ function M.compile(profiles,definitions)
         end
         local function result(material,value,latent,direction)
             if not temperature(value) then return nil,"temperature outside finite physical range" end
-            return {material=material,temperature=value,latent_j=latent,direction=direction}
+            return {material=material,temperature=value,latent_j=latent,direction=direction,phase=phases[material]}
         end
         if not r then return result(id,t+heat_j/c,0) end
         -- Energy relative to the source material at the directional threshold.
@@ -142,7 +157,8 @@ function M.compile(profiles,definitions)
         end
         -- One transition per call. Remainder heats/cools destination at its C.
         local proposal={from=id,to=r.to,threshold=r.threshold,direction=sign,
-            latent_heat=r.latent,excess_j=sign*(available-r.latent)}
+            latent_heat=r.latent,excess_j=sign*(available-r.latent),
+            from_phase=phases[id],to_phase=phases[r.to]}
         local next_state,err=registry.prepare_conversion(proposal)
         if not next_state then return nil,err end
         return next_state,proposal

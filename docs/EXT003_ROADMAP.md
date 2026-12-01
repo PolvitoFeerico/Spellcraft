@@ -10,7 +10,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 2. Seguridad y concurrencia | V28 integrado; compatibilidad general aceptada por autor | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
 | 3. Integración y activación de fusión | Catálogo universal V29, fusión 1x1 y clases ordinarias; validación pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
 | 4. Solidificación | Cerrado en alcance del prototipo V31; comportamiento visual aceptado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
-| 5. Ampliación de transiciones | V38: sublimación y deposición directas integradas; restantes clases pendientes | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
+| 5. Ampliación de transiciones | V39: implementación cerrada en alcance de portadores admitidos; validación manual pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
 
@@ -73,7 +73,9 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 - [x] V35/V36: cuerpos de dos celdas, fragmentos unitarios, geometría dinámica; guardas de recursos y física conservadas. Validación manual pendiente.
 - [x] V37: supervivientes recreados por modo 4 hacia clase 1 con perfil conservativo acreditado, reserva previa y publicación nativa. Validación manual pendiente; otros destinos, entalpías incompatibles, modos mixtos, contactos/uniones permanecen excluidos. No reabrir la misma ruta salvo defecto concreto o ampliación necesaria para otra transición.
 - [x] V38: sublimación 3→2 y deposición 2→3 directas, propuestas individuales/pares, expiración modo6. Validación manual pendiente; deposición crea sólido 1x1 y sublimación conserva guardas V35–V37.
-- [ ] Otras clases soportadas; plasma independiente requiere contrato propio.
+- [x] V39: estado plasmático declarativo, material independiente sobre transporte líquido, capacidad finita y reglas directas (incluidas gas→plasma y plasma→sólido); matriz 1/2/3 reutilizada. Polvo como estado granular, fuego no se convierte en plasma ni se considera fase material. No se crea clase PE nueva; exclusiones físicas V37/V38 y validación manual permanecen registradas.
+
+Cierre de implementación del bloque 5 en el alcance del prototipo: las cinco familias de materia tienen representación semántica y las conversiones térmicas admitidas dependen de reglas explícitas y clase real. No se exige un material de ejemplo ni se afirma ionización microscópica, transiciones de combustión, soporte universal de toda geometría o validación real. Próximo bloque 6 al autorizarlo el autor.
 
 Cierre del bloque 4 por decisión del autor en este turno: conservar evidencias históricas sin exigir una nueva prueba de la misma estabilidad. No ampliar a persistencia o validación final hasta que lo autorice.
 

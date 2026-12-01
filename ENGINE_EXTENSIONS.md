@@ -991,3 +991,7 @@ Preparación de reemplazos clase 1 y reservas térmicas antes de fragmentación 
 ### EXT-003 V38 — sublimación y deposición directas
 
 Rutas declarativas 3→2 y 2→3 en modo6, fábrica y retiro ordinario, pares y expiración. Sin sitios nuevos. Payload 28692 bytes, FNV 806cdc66, SHA-256 aa6a29d76e8f70c475b4c3bfce80e845a2100b076b655fa75dbe5e86210868b8, 77 relocaciones, 55 sitios totales, doble construcción idéntica, plantilla V27 intacta, tres Lua con sintaxis válida. Build GitHub Actions 46691411625. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V39 — plasma y cierre de implementación del bloque 5
+
+Estado semántico plasmático con ID y perfil finito propios, transporte líquido y reglas directas sobre rutas existentes. No equivale a nueva clase nativa ni habilita combustión como fase. V38 binario nativo 28692 bytes, FNV 806cdc66, reproducido sin diferencias; 55 sitios conservados, siete Lua con sintaxis válida. Build GitHub Actions 46697295447. Validación manual pendiente. Ver docs/THERMODYNAMICS.md y THERMODYNAMICS_API.md.

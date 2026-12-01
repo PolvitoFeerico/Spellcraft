@@ -5,7 +5,7 @@ local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x985000,0x5000
 local RUNTIME_SIZE=0x10000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V30\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V31\0"
 local runtime=dofile("mods/spellcraft/extensions/thermodynamics/fusion_runtime.lua")
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
@@ -530,6 +530,14 @@ local function open(allow_install)
             return "ok",tonumber(value[0]),tonumber(result[12]),{latent_j=tonumber(latent[0]),direction=direction~=0 and direction or nil}
         end
         return ({[0]="idle",[1]="pending",[3]="unset",[4]="capacity",[5]="unsupported",[7]="numeric",[9]="transition_required",[11]="stale_transition"})[state] or "invalid"
+    end
+    local expire_offset=runtime.entry("fusion_expire_freeze")
+    if not expire_offset then return nil,"missing deferred solidification entry" end
+    local expire_freeze=ffi.cast("int (__cdecl *)(void*)",code+expire_offset)
+    -- Native expiry owns the same gate and side lock as the dispatcher.
+    -- Only pending mode-6 cooling 1->3 can be canceled this way.
+    function provider.expire_deferred_solidification()
+        return tonumber(expire_freeze(ptr(storage)))==1
     end
     function provider.poll() return collect(false) end
     function provider.finish_batch() return collect(true) end

@@ -97,3 +97,5 @@ Campos: temperature °C, conductivity W/(m K), heat_capacity J/K por celda, rese
 ## Solidificación V30
 
 Las reglas declarativas cooling desde clase nativa 1 a clase3 pueden solicitar creación de cuerpo de una celda. Agua y lava tienen inversas experimentales de las reglas de fusión anteriores. Lava posee capacidad finita. Se conserva el contrato de apply_energy/exchange_source y pares; una propuesta rechazada no equivale a conversión. Estado converted sólo tras comprobación terminal, converted_unconfirmed suspende la sesión, phase_charged significa calor ya transferido sin conversión. Sin soporte de agrupación multicelda ni garantía de recuperación de fallos internos de fábrica. Validación en Noita pendiente.
+
+V31: `solidification_deferred` significa que una solicitud explícita pendiente clase1→3 venció antes de comenzar mutación; no confirma transformación ni consume energía de esa propuesta. `phase_charged` conserva la carga de un par cuyo reemplazo no se realizó. Los estados inciertos de ejecución conservan su contrato de suspensión. No se programa un reintento forzado.

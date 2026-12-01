@@ -1,4 +1,4 @@
--- V30: relocated fusion payload and checked detour manifest.
+-- V31: relocated fusion payload and checked detour manifest.
 -- The original V27 template remains unchanged on disk. This module builds
 -- its runtime overlays and the extra process-lifetime synchronization page.
 local M={}
@@ -23,6 +23,13 @@ local function hash(body)
         h=(h*403+(h%256)*16777216)%U32
     end
     return h
+end
+function M.entry(name)
+    local offset=payload.entries[name]
+    if type(offset)~="number" or offset<0 or offset>=payload.size or offset~=math.floor(offset) then
+        return nil
+    end
+    return 0x5000+offset
 end
 function M.sites(pcall_addr)
     local sites={}

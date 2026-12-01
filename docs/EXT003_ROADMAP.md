@@ -63,6 +63,7 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 - [x] 4.1. Contrato de fábrica y verificación de publicación: análisis completado, helper privado thermal_solid_created_cell compilado, run 46469754726 (10524 bytes, entrada 0x2720). No confundir retorno de cuerpo con publicación del slot.
 - [x] 4.2. V30 prepara cuerpo, reserva térmica y revalida; rollback dirigido antes del reemplazo bajo precondiciones. Fallo incierto se pone en cuarentena. No garantiza recuperación ante fallos internos de fábrica.
 - [ ] 4.3. V30 integrado en instalador y catálogo. Validación manual de la conversión pendiente. Prioridad exclusiva.
+- Validación del autor 2026-12-01: seis mares de lava y agua, funcionamiento normal; condensación observada no acredita la conversión propia. V31 permite expirar sólo tickets de solidificación aún no ejecutados sin detener el controlador. Mantener el bloque 4 como único objetivo.
 
 ## Pendientes y trazabilidad
 

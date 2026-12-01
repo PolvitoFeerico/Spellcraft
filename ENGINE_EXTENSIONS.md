@@ -963,3 +963,7 @@ Catálogo por cinco familias enumeradas por CellFactory y manifest extensible po
 ### EXT-003 V30 — solidificación
 
 Transacción 1→3 por regla de enfriamiento, cuerpo 1x1 preparado sin reemplazo, reserva térmica, publicación y rollback dirigido bajo condiciones verificadas. Payload 17296 bytes FNV ff0fc8fe, build 46578272026 reproducible; 53 sitios conservados. Integrado en MAGIC V30, validación en Noita pendiente. Prioridad exclusiva bloque 4. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V31 — expiración de solidificación diferida
+
+Estabilidad general V30 aceptada por autor. Entrada fusion_expire_freeze con gate/side lock, cancelación sólo de 1→3 diferida sin mutación, conserva calor latente de par; scheduler consume resultado sin suspender en espera vencida, mantiene incertidumbre terminal si ejecución no aclarada. Payload 17607 bytes FNV ffa86e54, run 46581026796 reproducible. Sin detours nuevos ni cambios de fábrica. Ver docs/THERMODYNAMICS.md.

@@ -656,7 +656,28 @@ function M.new(provider,config)
             if status=="pending" then
                 if frame<active.deadline then return end
                 if conversion_may_be_pending(active) then
-                    provider.cancel()
+                    -- A waiting solidification is not an uncertain mutation.
+                    -- The native expiry routine acquires the dispatch gate and
+                    -- side lock; a busy/quarantined/terminal ticket is untouched.
+                    if provider.expire_deferred_solidification and provider.expire_deferred_solidification() then
+                        local terminal,value,material,details=provider.poll()
+                        if terminal=="phase_charged" then
+                            finish(frame,terminal,value,material,details)
+                        elseif terminal=="unsupported" then
+                            finish(frame,"solidification_deferred")
+                        else
+                            finish(frame,"timeout_unconfirmed",nil,nil,nil,true)
+                        end
+                        return
+                    end
+                    -- A terminal result can have arrived since the first poll.
+                    local terminal,value,material,details=provider.poll()
+                    if terminal~="pending" and terminal~="idle" and terminal~="invalid" then
+                        finish(frame,terminal,value,material,details)
+                        return
+                    end
+                    -- Never clear a possibly committed native solidification.
+                    -- Suspend the controller on unresolved uncertainty instead.
                     finish(frame,"timeout_unconfirmed",nil,nil,nil,true)
                     return
                 end

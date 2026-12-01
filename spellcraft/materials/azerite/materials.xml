@@ -1,9 +1,9 @@
 <Materials>
-    <!-- Stage 002/003: native approximations and mechanical break destination.
-         Thermal phase rules are external; no primordial reaction. -->
+    <!-- Stage 003: mode 4 recreates detached solid fragments as the granular destination.
+         Keep whole-body break_explode disabled for EXT-003 compatibility. -->
     <CellData name="spellcraft_azerite_solid" ui_name="$mat_spellcraft_azerite_solid"
         tags="[box2d],[solid],[spellcraft_azerite]"
-        cell_type="solid" solid_static_type="1" platform_type="1"
+        cell_type="solid" solid_static_type="4" platform_type="1"
         density="16.8" hp="600000" durability="14" crackability="1" solid_restitution="0.02"
         solid_break_to_type="spellcraft_azerite_powder" solid_on_break_explode="0" solid_on_sleep_convert="0"
         solid_friction="0.8" audio_physics_material_solid="rock" audio_physics_material_wall="rock"

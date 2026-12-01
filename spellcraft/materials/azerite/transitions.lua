@@ -25,7 +25,7 @@ local routes={
         surface_condition="native_placement_only"},
     {from="solid",to="gas",trigger="sublimation",direction="heating",latent_j_kg=sublimation_j_kg,condition="low_pressure_world",provisional=true},
     {from="powder",to="gas",trigger="sublimation",direction="heating",latent_j_kg=sublimation_j_kg,condition="low_pressure_world",provisional=true},
-    {from="solid",to="powder",trigger="pulverization",mechanical=true,implementation="native_break_destination",provisional=true},
+    {from="solid",to="powder",trigger="pulverization",mechanical=true,implementation="native_fragment_mode4",fragment_mode=4,provisional=true},
     {from="gas",to="plasma",trigger="nonthermal_ionization",blocked="nonthermal_energy_coupling"},
 }
 function M.list()

@@ -32,7 +32,7 @@ Estas instrucciones se aplican a cualquier agente que trabaje en el repositorio 
 
 - EXT-003, decisión del autor 2026-12-01: iniciar bloque 7 tras V42. Revisar integración conjunta y corregir defectos concretos; no ampliar mecánicas ni repetir bloques cerrados en su alcance. Validación funcional del autor sigue siendo manual. Migración a DLL únicamente tras completar y validar EXT-003.
 
-- Azerita, decisión del autor 2026-12-01: completar cada etapa antes de iniciar la siguiente; prioridad actual 003 hasta resolver las transformaciones pendientes. No trasladar impedimentos de una etapa a otra ni declarar completitud por la sola existencia de reglas o por revisión estática. Resolver lo posible sin duplicar EXT-003; comunicar bloqueos concretos y conservar el punto de reanudación en la etapa activa.
+- Azerita, decisión del autor 2026-12-01: completar cada etapa en su alcance funcional de prototipo antes de iniciar la siguiente. Funcionalidad primero, no perfección científica ni ampliaciones no imprescindibles. Los defectos observados por el autor durante sus partidas y los ajustes de comportamiento se corrigen al final (etapa 010), salvo impedimento indispensable para ejecutar la mecánica básica. No exigir validación manual de cada etapa para continuar; no afirmar pruebas en juego inexistentes. No duplicar EXT-003. Esta decisión reemplaza la exigencia anterior de resolver toda limitación física en 003.
 
 ## Conservación obligatoria del conocimiento técnico
 

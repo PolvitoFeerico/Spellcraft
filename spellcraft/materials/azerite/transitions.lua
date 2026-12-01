@@ -44,7 +44,7 @@ end
 -- This follows the normalization of the existing water profile (0.00418 J/K).
 -- It is NOT a volume/density model. No mass is created or removed by this
 -- Lua manifest; native geometry and actual conservation remain engine limits.
-M.reference_cell_mass_kg=1e-6
+-- The active mass is supplied by environment.lua at catalogue declaration.
 
 -- Constant latent enthalpy, ideal gas, negligible condensed-phase volume.
 -- The liquid vapor curve is anchored at 1 atm / 9000 C. The solid vapor
@@ -90,7 +90,7 @@ function M.profiles(definition,cell_mass_kg,pressure_pa)
     local profiles={}
     for _,form in ipairs(definition.list()) do
         local capacity=form.heat_capacity_j_kg_k*cell_mass_kg
-        if capacity<=0 or capacity==math.huge then return nil,"invalid heat capacity" end
+        if capacity~=capacity or capacity<=0 or capacity==math.huge then return nil,"invalid heat capacity" end
         local p={
             temperature=form.reference_temperature_c or 20,
             conductivity=form.thermal_conductivity_w_m_k,
@@ -117,7 +117,7 @@ function M.profiles(definition,cell_mass_kg,pressure_pa)
             p.transitions=p.transitions or {}
             if p.transitions[r.direction] then return nil,"duplicate Azerite direction" end
             local latent=r.latent_j_kg*cell_mass_kg
-            if latent==math.huge or latent<=0 then return nil,"invalid latent heat" end
+            if latent~=latent or latent==math.huge or latent<=0 then return nil,"invalid latent heat" end
             p.transitions[r.direction]={to=r.to,threshold=threshold,latent_heat=latent}
         end
     end

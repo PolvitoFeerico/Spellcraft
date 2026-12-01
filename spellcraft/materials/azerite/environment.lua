@@ -1,5 +1,8 @@
--- Azerite prototype boundary condition, fixed at world initialization.
--- NOT a measurement of local pressure or an atmospheric simulation.
--- Changing this value changes the thermal catalogue/persistence signature;
--- close the game and use a new world for a different reference pressure.
-return {reference_pressure_pa=101325}
+-- Azerite prototype boundary conditions, immutable during a world session.
+-- Effective cell mass normalizes sensible and latent energy, not native volume.
+-- Both settings affect thermal profile signatures. Change only with Noita
+-- closed and use a new world; no automatic migration of saved heat is assumed.
+return {
+    reference_pressure_pa=101325,
+    reference_cell_mass_kg=1e-6,
+}

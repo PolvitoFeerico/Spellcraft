@@ -121,6 +121,23 @@ function M.profiles(definition,cell_mass_kg,pressure_pa)
             p.transitions[r.direction]={to=r.to,threshold=threshold,latent_heat=latent}
         end
     end
+    -- V37's controlled fragment replacement can carry sensible and latent
+    -- energy only when the source and granular destination profiles agree.
+    -- Do not publish mismatched declarations or silently lose that invariant.
+    local s,p=profiles[prefix.."solid"],profiles[prefix.."powder"]
+    if not s or not p or s.temperature~=p.temperature
+        or s.conductivity~=p.conductivity or s.heat_capacity~=p.heat_capacity
+        or s.reservoir~=p.reservoir then
+        return nil,"incompatible crystal and powder thermal profiles"
+    end
+    for _,direction in ipairs({"heating","cooling"}) do
+        local a=s.transitions and s.transitions[direction]
+        local b=p.transitions and p.transitions[direction]
+        if (a==nil)~=(b==nil) or (a and
+            (a.to~=b.to or a.threshold~=b.threshold or a.latent_heat~=b.latent_heat)) then
+            return nil,"incompatible crystal and powder phase rules"
+        end
+    end
     return profiles
 end
 return M

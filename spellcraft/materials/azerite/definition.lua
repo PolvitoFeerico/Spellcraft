@@ -11,10 +11,18 @@ local common={
     primordial_radiant_power_w_kg=1,
     primordial_amplification_max=10,
 }
+-- The granular form changes packing and fire sensitivity, not the
+-- composition or the intrinsic properties of the crystal particles.
+local crystal={
+    density_kg_m3=4200,heat_capacity_j_kg_k=1800,
+    thermal_conductivity_w_m_k=0.8,electrical_conductivity_s_m=1e-14,
+}
+local function crystalline(form)
+    for k,v in pairs(crystal) do form[k]=v end
+    return form
+end
 local forms={
-    {name="spellcraft_azerite_solid",phase="solid",carrier="solid",
-        density_kg_m3=4200,heat_capacity_j_kg_k=1800,thermal_conductivity_w_m_k=0.8,
-        electrical_conductivity_s_m=1e-14,flammable=false},
+    crystalline{name="spellcraft_azerite_solid",phase="solid",carrier="solid",flammable=false},
     {name="spellcraft_azerite_liquid",phase="liquid",carrier="liquid",
         density_kg_m3=3900,heat_capacity_j_kg_k=2100,thermal_conductivity_w_m_k=1.2,
         electrical_conductivity_s_m=1e-12,viscosity_pa_s=0.035,
@@ -27,10 +35,8 @@ local forms={
         density_kg_m3=1800,heat_capacity_j_kg_k=1500,thermal_conductivity_w_m_k=25,
         electrical_conductivity_s_m=2e4,viscosity_pa_s=0.12,
         surface_tension_n_m=0.80,reference_temperature_c=10000,flammable=false},
-    {name="spellcraft_azerite_powder",phase="solid",form="powder",carrier="powder",
-        density_kg_m3=4200,bulk_density_kg_m3=2520,porosity=0.40,
-        heat_capacity_j_kg_k=1800,thermal_conductivity_w_m_k=0.8,
-        electrical_conductivity_s_m=1e-14,primordial_fire_reaction=true},
+    crystalline{name="spellcraft_azerite_powder",phase="solid",form="powder",carrier="powder",
+        bulk_density_kg_m3=2520,porosity=0.40,primordial_fire_reaction=true},
 }
 local by_name={}
 for _,form in ipairs(forms) do by_name[form.name]=form end

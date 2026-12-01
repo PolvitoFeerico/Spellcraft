@@ -197,6 +197,14 @@ Contrato de referencia contrastado: gun.lua del respaldo vanilla (draw_actions o
 
 Reversión de estas correcciones: restaurar biology.lua, arcane.lua y arcane_card.lua del commit ec02f2e con Noita cerrado. Mantener los IDs y reservas existentes. Próximo paso: partida del autor y corrección de los errores que efectivamente observe.
 
+### 010 — primer fallo manual: cierre al crear partida nueva
+
+El autor informa una lectura de memoria inválida en Noita build Jan 25 2025 15:55:41, instrucción 0x7356B048, dirección leída 0xE9C2765C (captura 2026-12-01, 18:01:58). Se produce al iniciar una partida nueva con SpellCraft activado, antes de generar Azerita manualmente. La dirección de instrucción no identifica por sí sola el módulo ni la causa (ASLR/posible DLL); no se atribuye a EXT-003 o a una reacción concreta sin evidencia. No se ejecutó Noita en esta sesión.
+
+Primera corrección conservadora centrada en registro: expandir los diez CellDataChild de carga a CellData completos con los atributos del padre y las sobreescrituras anteriores, mismo orden, nombres, wang_color, portador, textura y destino de rotura; conservar los quince IDs lógicos y las reglas térmicas. Así se elimina la dependencia de resolución de padres custom durante registro de variantes, no una incompatibilidad de herencia demostrada. Además se retiran los overrides cosmético y de chispas materiales reales añadidos a las dos Reaction, innecesarios para el débito y el efecto base; se mantiene ExplosionConfig y el polvo agotado como destino. Los efectos cosméticos y la propagación deben comprobarse en juego. Referencias: https://noita.wiki.gg/wiki/Modding:Making_a_custom_material y https://noita.wiki.gg/wiki/Documentation:Reaction; la herencia custom está documentada como admitida y los nombres de entrada/salida deben existir. No se concluye que la herencia haya causado el fallo. Se revisó el flujo OnModPostInit/OnWorldInitialized de EXT-003, sin hallar evidencia suficiente para modificarlo en este avance. No se modifica el binario del motor ni el proveedor.
+
+Validación estática: quince nombres conservados en orden, sin atributos duplicados, dos reacciones presentes. Siguiente: autor actualiza main y abre una partida nueva normalmente. Si persiste, investigar específicamente la inicialización nativa y aislar la causa sin eliminar funcionalidades por ensayo indiscriminado. Reversión: materials.xml de e292cf1. Fallo sigue abierto hasta confirmación manual.
+
 ## Reglas de fase que permanecen vigentes
 
  Mantener reglas irreversibles: sólido/polvo→líquido 6000 °C, líquido→gas 9000 °C, gas→líquido por condensación, gas→plasma referencia 30000 °C, plasma→sólido referencia provisional 6000 °C; sublimación seleccionable por presión uniforme; presión local y contacto adicional de recristalización sin confirmar. No habilitar inversas no autorizadas. La pulverización es mecánica, no cambio de fase.

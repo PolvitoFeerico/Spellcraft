@@ -72,57 +72,154 @@
         <Graphics color="ff345db6" texture_file="mods/spellcraft/materials/azerite/textures/powder.png" />
     </CellData>
     <!-- Stage 006: reserve endpoints, not additional aggregation states.
-         Reuse physical carriers and graphics. Plasma keeps residual non-primordial glow. -->
-    <CellDataChild _parent="spellcraft_azerite_solid" name="spellcraft_azerite_solid_depleted"
-        ui_name="$mat_spellcraft_azerite_solid_depleted" wang_color="ff283650"
-        gfx_glow="0" show_in_creative_mode="0"
-        solid_break_to_type="spellcraft_azerite_powder_depleted">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_liquid" name="spellcraft_azerite_liquid_depleted"
-        ui_name="$mat_spellcraft_azerite_liquid_depleted" wang_color="ff344960"
-        gfx_glow="0" show_in_creative_mode="0">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_gas" name="spellcraft_azerite_gas_depleted"
-        ui_name="$mat_spellcraft_azerite_gas_depleted" wang_color="ff455267"
-        gfx_glow="0" show_in_creative_mode="0">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_plasma" name="spellcraft_azerite_plasma_depleted"
-        ui_name="$mat_spellcraft_azerite_plasma_depleted" wang_color="ff5572a1"
-        gfx_glow="80" show_in_creative_mode="0">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_powder" name="spellcraft_azerite_powder_depleted"
-        ui_name="$mat_spellcraft_azerite_powder_depleted" wang_color="ff3d4564"
-        gfx_glow="0" show_in_creative_mode="0">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_solid" name="spellcraft_azerite_solid_saturated"
-        ui_name="$mat_spellcraft_azerite_solid_saturated" wang_color="ff0b4fd8"
-        gfx_glow="175" show_in_creative_mode="0"
-        solid_break_to_type="spellcraft_azerite_powder_saturated">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_liquid" name="spellcraft_azerite_liquid_saturated"
-        ui_name="$mat_spellcraft_azerite_liquid_saturated" wang_color="ff0c70e1"
-        gfx_glow="160" show_in_creative_mode="0">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_gas" name="spellcraft_azerite_gas_saturated"
-        ui_name="$mat_spellcraft_azerite_gas_saturated" wang_color="ff6d9eef"
-        gfx_glow="100" show_in_creative_mode="0">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_plasma" name="spellcraft_azerite_plasma_saturated"
-        ui_name="$mat_spellcraft_azerite_plasma_saturated" wang_color="ff9ad9ff"
-        gfx_glow="255" show_in_creative_mode="0">
-    </CellDataChild>
-    <CellDataChild _parent="spellcraft_azerite_powder" name="spellcraft_azerite_powder_saturated"
-        ui_name="$mat_spellcraft_azerite_powder_saturated" wang_color="ff2449f0"
-        gfx_glow="150" show_in_creative_mode="0">
-    </CellDataChild>
+         Explicit full definitions keep physical carriers and graphics. Plasma keeps residual non-primordial glow. -->
+    <CellData name="spellcraft_azerite_solid_depleted" ui_name="$mat_spellcraft_azerite_solid_depleted"
+        tags="[box2d],[solid],[spellcraft_azerite]"
+        cell_type="solid" solid_static_type="4" platform_type="1"
+        density="16.8" hp="600000" durability="14" crackability="1" solid_restitution="0.02"
+        solid_break_to_type="spellcraft_azerite_powder_depleted" solid_on_break_explode="0" solid_on_sleep_convert="0"
+        solid_friction="0.8" audio_physics_material_solid="rock" audio_physics_material_wall="rock"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="0" gfx_glow_color="0xff347aff" show_in_creative_mode="0"
+        wang_color="ff283650"
+        solid_collide_with_self="1"
+        solid_go_through_sand="0"
+        solid_on_collision_explode="0"
+        solid_on_collision_convert="0"
+        requires_oxygen="0">
+        <Graphics color="d0194dba" texture_file="mods/spellcraft/materials/azerite/textures/solid.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_liquid_depleted" ui_name="$mat_spellcraft_azerite_liquid_depleted"
+        tags="[liquid],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="0" liquid_static="0" platform_type="0"
+        density="15.6" liquid_gravity="1.5" liquid_flow_speed="0.65" liquid_viscosity="8"
+        liquid_stains="0" liquid_stains_self="0" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="0" gfx_glow_color="0xff328aff" show_in_creative_mode="0"
+        wang_color="ff344960"
+        liquid_sticks_to_ceiling="0"
+        liquid_sand_never_box2d="1"
+        requires_oxygen="0">
+        <Graphics color="bd2478d1" texture_file="mods/spellcraft/materials/azerite/textures/liquid.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_gas_depleted" ui_name="$mat_spellcraft_azerite_gas_depleted"
+        tags="[gas],[spellcraft_azerite]"
+        cell_type="gas" liquid_static="0" liquid_sand="0" platform_type="0"
+        density="1" liquid_gravity="0.5" lifetime="0" liquid_stains="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="0" gfx_glow_color="0xff568fff" show_in_creative_mode="0"
+        wang_color="ff455267"
+        requires_oxygen="0"
+        liquid_stains_self="0">
+        <Graphics color="604389df" texture_file="mods/spellcraft/materials/azerite/textures/gas.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_plasma_depleted" ui_name="$mat_spellcraft_azerite_plasma_depleted"
+        tags="[liquid],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="0" liquid_static="0" platform_type="0"
+        density="7.2" liquid_gravity="1.5" liquid_flow_speed="0.25" liquid_viscosity="25"
+        liquid_stains="0" liquid_stains_self="0" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="1"
+        gfx_glow="80" gfx_glow_color="0xff89caff" show_in_creative_mode="0"
+        wang_color="ff5572a1"
+        liquid_damping="0.9"
+        liquid_sticks_to_ceiling="15"
+        liquid_sand_never_box2d="1"
+        requires_oxygen="0">
+        <Graphics color="ff58a9f5" texture_file="mods/spellcraft/materials/azerite/textures/plasma.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_powder_depleted" ui_name="$mat_spellcraft_azerite_powder_depleted"
+        tags="[sand_other],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="1" liquid_static="0" liquid_sand_never_box2d="1" platform_type="1"
+        density="10.08" liquid_gravity="1.5" liquid_flow_speed="1" liquid_stains="0"
+        audio_physics_material_event="sand" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="0" gfx_glow_color="0xff487aff" show_in_creative_mode="0"
+        wang_color="ff3d4564"
+        liquid_viscosity="0"
+        liquid_sticks_to_ceiling="0"
+        liquid_stains_self="0"
+        audio_physics_material_wall="sand"
+        audio_physics_material_solid="sand"
+        requires_oxygen="0">
+        <Graphics color="ff345db6" texture_file="mods/spellcraft/materials/azerite/textures/powder.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_solid_saturated" ui_name="$mat_spellcraft_azerite_solid_saturated"
+        tags="[box2d],[solid],[spellcraft_azerite]"
+        cell_type="solid" solid_static_type="4" platform_type="1"
+        density="16.8" hp="600000" durability="14" crackability="1" solid_restitution="0.02"
+        solid_break_to_type="spellcraft_azerite_powder_saturated" solid_on_break_explode="0" solid_on_sleep_convert="0"
+        solid_friction="0.8" audio_physics_material_solid="rock" audio_physics_material_wall="rock"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="175" gfx_glow_color="0xff347aff" show_in_creative_mode="0"
+        wang_color="ff0b4fd8"
+        solid_collide_with_self="1"
+        solid_go_through_sand="0"
+        solid_on_collision_explode="0"
+        solid_on_collision_convert="0"
+        requires_oxygen="0">
+        <Graphics color="d0194dba" texture_file="mods/spellcraft/materials/azerite/textures/solid.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_liquid_saturated" ui_name="$mat_spellcraft_azerite_liquid_saturated"
+        tags="[liquid],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="0" liquid_static="0" platform_type="0"
+        density="15.6" liquid_gravity="1.5" liquid_flow_speed="0.65" liquid_viscosity="8"
+        liquid_stains="0" liquid_stains_self="0" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="160" gfx_glow_color="0xff328aff" show_in_creative_mode="0"
+        wang_color="ff0c70e1"
+        liquid_sticks_to_ceiling="0"
+        liquid_sand_never_box2d="1"
+        requires_oxygen="0">
+        <Graphics color="bd2478d1" texture_file="mods/spellcraft/materials/azerite/textures/liquid.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_gas_saturated" ui_name="$mat_spellcraft_azerite_gas_saturated"
+        tags="[gas],[spellcraft_azerite]"
+        cell_type="gas" liquid_static="0" liquid_sand="0" platform_type="0"
+        density="1" liquid_gravity="0.5" lifetime="0" liquid_stains="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="100" gfx_glow_color="0xff568fff" show_in_creative_mode="0"
+        wang_color="ff6d9eef"
+        requires_oxygen="0"
+        liquid_stains_self="0">
+        <Graphics color="604389df" texture_file="mods/spellcraft/materials/azerite/textures/gas.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_plasma_saturated" ui_name="$mat_spellcraft_azerite_plasma_saturated"
+        tags="[liquid],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="0" liquid_static="0" platform_type="0"
+        density="7.2" liquid_gravity="1.5" liquid_flow_speed="0.25" liquid_viscosity="25"
+        liquid_stains="0" liquid_stains_self="0" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="1"
+        gfx_glow="255" gfx_glow_color="0xff89caff" show_in_creative_mode="0"
+        wang_color="ff9ad9ff"
+        liquid_damping="0.9"
+        liquid_sticks_to_ceiling="15"
+        liquid_sand_never_box2d="1"
+        requires_oxygen="0">
+        <Graphics color="ff58a9f5" texture_file="mods/spellcraft/materials/azerite/textures/plasma.png" />
+    </CellData>
+    <CellData name="spellcraft_azerite_powder_saturated" ui_name="$mat_spellcraft_azerite_powder_saturated"
+        tags="[sand_other],[spellcraft_azerite]"
+        cell_type="liquid" liquid_sand="1" liquid_static="0" liquid_sand_never_box2d="1" platform_type="1"
+        density="10.08" liquid_gravity="1.5" liquid_flow_speed="1" liquid_stains="0"
+        audio_physics_material_event="sand" lifetime="0"
+        burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
+        gfx_glow="150" gfx_glow_color="0xff487aff" show_in_creative_mode="0"
+        wang_color="ff2449f0"
+        liquid_viscosity="0"
+        liquid_sticks_to_ceiling="0"
+        liquid_stains_self="0"
+        audio_physics_material_wall="sand"
+        audio_physics_material_solid="sand"
+        requires_oxygen="0">
+        <Graphics color="ff345db6" texture_file="mods/spellcraft/materials/azerite/textures/powder.png" />
+    </CellData>
     <!-- Stage 007: charge-consuming fictional game reaction. Only natural
          and saturated powder may react; depleted powder is the residue.
          Native fire contact, not burnable/autoignition, is the trigger. -->
     <Reaction probability="25"
         input_cell1="fire" input_cell2="spellcraft_azerite_powder"
         output_cell1="fire" output_cell2="spellcraft_azerite_powder_depleted"
-        blob_radius2="3" blob_restrict_to_input_material2="1"
-        cosmetic_particle="spark_blue">
+        blob_radius2="3" blob_restrict_to_input_material2="1">
         <ExplosionConfig
             damage="0.6"
             cell_explosion_power="60"
@@ -133,15 +230,13 @@
             damage_mortals="1"
             explosion_sprite="data/particles/explosion_012.xml"
             sparks_enabled="1" sparks_count_min="3" sparks_count_max="6"
-            material_sparks_enabled="1" material_sparks_real="1"
             ray_energy="400000">
         </ExplosionConfig>
     </Reaction>
     <Reaction probability="25"
         input_cell1="fire" input_cell2="spellcraft_azerite_powder_saturated"
         output_cell1="fire" output_cell2="spellcraft_azerite_powder_depleted"
-        blob_radius2="3" blob_restrict_to_input_material2="1"
-        cosmetic_particle="spark_blue">
+        blob_radius2="3" blob_restrict_to_input_material2="1">
         <ExplosionConfig
             damage="1.2"
             cell_explosion_power="90"
@@ -152,7 +247,6 @@
             damage_mortals="1"
             explosion_sprite="data/particles/explosion_012.xml"
             sparks_enabled="1" sparks_count_min="3" sparks_count_max="6"
-            material_sparks_enabled="1" material_sparks_real="1"
             ray_energy="400000">
         </ExplosionConfig>
     </Reaction>

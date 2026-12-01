@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/ext003-multicell-build.yml'
       - 'spellcraft/extensions/thermodynamics/fusion_code.lua'
+      - 'spellcraft/extensions/thermodynamics/solid_retirement.c'
 permissions:
   contents: read
 jobs:

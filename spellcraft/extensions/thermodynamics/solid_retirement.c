@@ -683,6 +683,7 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
         zero_x|=lx==0; zero_y|=ly==0;
         key=ly*MULTI_SIDE+lx;
         if (m->grid[key]) return 0;
+        m->grid[key]=k+1;
         v->cell=cell; v->key=key;
         v->x=(i32)word(cell,0x48); v->y=(i32)word(cell,0x4c);
         q.x=v->x; q.y=v->y;
@@ -692,13 +693,13 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
             if (m->removed!=MULTI_LIMIT || q.x!=t->x || q.y!=t->y) return 0;
             m->removed=k;
         } else {
-            m->grid[key]=k+1;
             first=key;
         }
     }
     /* The native non-padded matrix uses raw local coordinates. Reject
      * unanchored or sparse oversized geometry, then bound flood fill. */
     if (m->removed==MULTI_LIMIT || !zero_x || !zero_y) return 0;
+    m->grid[m->cells[m->removed].key]=0;
     m->queue[tail++]=first; m->grid[first]=0;
     for(;head<tail;++head) {
         u32 at=m->queue[head],x=at%MULTI_SIDE,y=at/MULTI_SIDE;

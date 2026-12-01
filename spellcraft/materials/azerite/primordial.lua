@@ -190,6 +190,21 @@ function M.confirm_form(owner,destination)
     if not store(c,s) then return nil,"reserve write unconfirmed" end
     return snapshot(s)
 end
+-- Nonthermal arcane ionization of a managed confined gas lot. The
+-- consumer must supply already paid arcane energy and own the gas; no
+-- heat or primordial charge is synthesized by changing its identity.
+function M.ionize_arcane(owner,supplied_j)
+    if not positive(supplied_j) then return nil,"invalid arcane input" end
+    local s,c=load(owner)
+    if not s then return nil,c end
+    if s.form.phase~="gas" then return nil,"only gas can be ionized" end
+    local needed=(12*96485.33212/0.200)*s.mass
+    if supplied_j<needed then return nil,"insufficient ionization energy" end
+    s.material=definition.material_for("spellcraft_azerite_plasma","natural")
+    s.form=definition.describe(s.material)
+    if not store(c,s) then return nil,"ionization write unconfirmed; do not repeat" end
+    return {consumed_j=needed,unused_j=supplied_j-needed,reserve=snapshot(s)}
+end
 -- Reaction consumer for a managed powder lot, never for an unclaimed grid
 -- cell. The caller must establish actual fire contact and own the lot;
 -- native material reactions handle loose pixels independently.

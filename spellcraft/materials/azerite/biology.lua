@@ -135,6 +135,18 @@ function M.read(e)
     if not s then return nil,c end
     return snapshot(s)
 end
+-- Direct bioarcane use consumes already assimilated reserve, without
+-- decreasing irreversible vital replacement or crediting a new exposure.
+function M.spend_arcane(e,requested)
+    if not finite(requested) or requested<=0 then return nil,"invalid arcane demand" end
+    local s,c=load(e,false)
+    if not s then return nil,c end
+    local q=math.min(requested,s.reserve)
+    s.reserve=s.reserve-q
+    if not save(c,s) then return nil,"bioarcane debit unconfirmed; do not repeat" end
+    return q,snapshot(s)
+end
+
 local movement={"run_velocity","velocity_min_x","velocity_max_x","fly_velocity_x"}
 local resistance={"melee","slice","projectile","physics_hit"}
 local function apply_factors(e,m,s)

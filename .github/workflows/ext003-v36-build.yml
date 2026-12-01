@@ -1,0 +1,98 @@
+name: EXT-003 V36 native build and publication
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ext003-v36-build.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Build and publish reviewed V36 changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git diff --name-only c626e886e12af91547568dfa7cc719d3fa34df55 HEAD)" = ".github/workflows/ext003-v36-build.yml"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          from pathlib import Path
+          edits={"spellcraft/extensions/thermodynamics/solid_retirement.c":[["#define MULTI_LIMIT 1024u\n#define MULTI_SIDE 64u\n#define MULTI_GROUPS 4u","#define MULTI_BUDGET 67108864u /* transient admission estimate, not a geometry limit */\n#define MULTI_GROUPS 4u"],["    u32 cell,key;\n    i32 x,y;","    u32 cell,key,lx,ly;\n    i32 x,y;"],["    multi_cell cells[MULTI_LIMIT];\n    u32 grid[MULTI_SIDE*MULTI_SIDE],queue[MULTI_LIMIT];","    u32 width,height,area,hash_capacity,workspace_bytes;\n    multi_cell *cells;\n    u32 *grid,*queue,*pointer_map;"],["static int multi_fixtures(u32 base,u32 body) {\n    u32 fixture=word(body,0xbc),n=word(body,0xc0),k;\n    if (!n || n>256) return 0;","/* Allocate only inside the existing owner window, before world mutation.\n * Hash entries are indices+1; unqualified vector values are never dereferenced. */\nstatic u32 multi_allocate(u32 base,u32 bytes) {\n    typedef u32 (__attribute__((cdecl)) *allocate)(u32);\n    return ((allocate)word(base,0xb074f0))(bytes);\n}\nstatic u32 multi_pointer_slot(const multi_work *m,u32 p) {\n    u32 mask=m->hash_capacity-1;\n    u32 hash=(p>>2);\n    u32 at;\n    hash^=hash>>16;\n    hash*=0x7feb352du;\n    hash^=hash>>15;\n    at=hash&mask;\n    while(m->pointer_map[at] && m->cells[m->pointer_map[at]-1].cell!=p)\n        at=(at+1)&mask;\n    return at;\n}\nstatic u32 multi_pointer_index(const multi_work *m,u32 p) {\n    return m->pointer_map[multi_pointer_slot(m,p)];\n}\nstatic int multi_fixtures(u32 base,u32 body) {\n    u32 fixture=word(body,0xbc),n=word(body,0xc0),k;\n    u32 checkpoint=fixture,period=1,span=0;\n    /* Use the native linked-list count, not the old arbitrary 256 limit.\n     * Bound traversal by positive signed count and detect cycles using only\n     * pointers obtained from already checked fixture nodes. */\n    if (!n || n>0x7fffffffu) return 0;"],["        fixture=word(fixture,8);\n    }\n    return fixture==0;\n}\nstatic int multi_owner_kind","        fixture=word(fixture,8);\n        if(fixture && fixture==checkpoint) return 0;\n        if(++span==period) {\n            checkpoint=fixture;span=0;\n            if(period<=0x40000000u) period*=2;\n        }\n    }\n    return fixture==0;\n}\nstatic int multi_owner_kind"],["    u32 materials,material,assoc,begin,end,k,j,key,cell,zero_x=0,zero_y=0,visited=0;","    u32 materials,material,assoc,begin,end,k,j,key,cell,zero_x=0,zero_y=0,visited=0,cap,bytes,max_x=0,max_y=0;"],["        end-begin<8 || end-begin>MULTI_LIMIT*4 || word(assoc,0xc)<end) return 0;\n    m->count=(end-begin)/4; m->removed=MULTI_LIMIT; m->association=assoc; m->material=material;\n    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;","        end-begin<8 || end-begin>0x7fffffffu || word(assoc,0xc)<end) return 0;\n    m->count=(end-begin)/4; m->removed=m->count; m->association=assoc; m->material=material;\n    /* Precheck all products before allocator calls. Reserve snapshot+queue+\n     * a <=4*n pointer table; bound combined work by a process budget. */\n    if(m->count> MULTI_BUDGET/(sizeof(multi_cell)+20u)) return 0;\n    cap=1;\n    while(cap<m->count*2u) cap*=2;\n    bytes=m->count*(sizeof(multi_cell)+4u)+cap*4u;\n    if(bytes>=MULTI_BUDGET) return 0;\n    m->workspace_bytes=bytes;\n    m->cells=(multi_cell *)multi_allocate(base,bytes);\n    if(!m->cells) return 0;\n    m->queue=(u32 *)(m->cells+m->count);\n    m->pointer_map=m->queue+m->count;m->hash_capacity=cap;\n    for(k=0;k<cap;++k) m->pointer_map[k]=0;"],["        if (lx>=MULTI_SIDE || ly>=MULTI_SIDE) return 0;\n        zero_x|=lx==0; zero_y|=ly==0;\n        key=ly*MULTI_SIDE+lx;\n        if (m->grid[key]) return 0;\n        m->grid[key]=k+1;\n        v->cell=cell; v->key=key;","        /* Native raw local indexing is signed; reserve room for padding.\n         * The combined area budget below is tighter than this arithmetic guard. */\n        if(lx>=0x7ffffffdu || ly>=0x7ffffffdu) return 0;\n        zero_x|=lx==0; zero_y|=ly==0;\n        if(lx>max_x) max_x=lx;\n        if(ly>max_y) max_y=ly;\n        v->cell=cell;v->lx=lx;v->ly=ly;\n        key=multi_pointer_slot(m,cell);\n        if(m->pointer_map[key]) return 0;\n        m->pointer_map[key]=k+1;"],["            if (m->removed!=MULTI_LIMIT || q.x!=t->x || q.y!=t->y) return 0;","            if (m->removed!=m->count || q.x!=t->x || q.y!=t->y) return 0;"],["    /* The native non-padded matrix uses raw local coordinates. Reject\n     * unanchored or sparse oversized geometry, then bound flood fill. */\n    if (m->removed==MULTI_LIMIT || !zero_x || !zero_y) return 0;\n    m->grid[m->cells[m->removed].key]=0;","    /* Native 0x744210 allocates raw max+1 by max+1 (unpadded flag 0).\n     * Its component matrices can be full-size, so account conservatively\n     * for 4-byte pointers, masks and padding using 32 bytes per padded slot.\n     * This is an admission estimate, not a measured peak native allocation.\n     * Preserve anchoring and reject overflow/allocation failure before mutation. */\n    if(m->removed==m->count || !zero_x || !zero_y) return 0;\n    m->width=max_x+1;m->height=max_y+1;\n    bytes=(MULTI_BUDGET-m->workspace_bytes)/32u;\n    if(m->width+2u>bytes/(m->height+2u)) return 0;\n    m->area=m->width*m->height;\n    if(m->count>m->area) return 0;\n    m->grid=(u32 *)multi_allocate(base,m->area*4u);\n    if(!m->grid) return 0;\n    for(k=0;k<m->area;++k) m->grid[k]=0;\n    for(k=0;k<m->count;++k) {\n        multi_cell *v=&m->cells[k];\n        key=v->ly*m->width+v->lx;\n        if(m->grid[key]) return 0;\n        m->grid[key]=k+1;v->key=key;\n    }\n    m->grid[m->cells[m->removed].key]=0;"],["for(key=0;key<MULTI_SIDE*MULTI_SIDE;++key) if(m->grid[key])","for(key=0;key<m->area;++key) if(m->grid[key])"],["            u32 at=m->queue[head],x=at%MULTI_SIDE,y=at/MULTI_SIDE;\n            u32 neighbors[4];\n            neighbors[0]=x?at-1:MULTI_SIDE*MULTI_SIDE;\n            neighbors[1]=x+1<MULTI_SIDE?at+1:MULTI_SIDE*MULTI_SIDE;\n            neighbors[2]=y?at-MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;\n            neighbors[3]=y+1<MULTI_SIDE?at+MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;\n            for(j=0;j<4;++j) if(neighbors[j]<MULTI_SIDE*MULTI_SIDE && m->grid[neighbors[j]]) {","            u32 at=m->queue[head],x=at%m->width,y=at/m->width;\n            u32 neighbors[4];\n            neighbors[0]=x?at-1:m->area;\n            neighbors[1]=x+1<m->width?at+1:m->area;\n            neighbors[2]=y?at-m->width:m->area;\n            neighbors[3]=y+1<m->height?at+m->width:m->area;\n            for(j=0;j<4;++j) if(neighbors[j]<m->area && m->grid[neighbors[j]]) {"],["    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;\n    for(k=0;k<m->count;++k) {","    for(k=0;k<m->area;++k) m->grid[k]=0;\n    for(k=0;k<m->count;++k) {"],["            word(v->cell,0x30)!=v->key%MULTI_SIDE || word(v->cell,0x34)!=v->key/MULTI_SIDE) return 0;","            word(v->cell,0x30)!=v->lx || word(v->cell,0x34)!=v->ly) return 0;"],["        /* Search only the already qualified pointers, not unknown vector members. */\n        for(key=0;key<m->count && m->cells[key].cell!=c;++key) {}\n        if(key==m->count || (after && key==m->removed)) return 0;","        /* Lookup only the already qualified pointers, not unknown vector members. */\n        key=multi_pointer_index(m,c);\n        if(!key) return 0;\n        --key;\n        if(after && key==m->removed) return 0;"],["    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;\n    for(i=0;i<m->count;++i) {","    for(k=0;k<m->area;++k) m->grid[k]=0;\n    for(i=0;i<m->count;++i) {"],["            lx>=MULTI_SIDE || ly>=MULTI_SIDE) return 0;\n        x=(i32)lx-(i32)(v->key%MULTI_SIDE);\n        y=(i32)ly-(i32)(v->key/MULTI_SIDE);","            lx>m->width+1u || ly>m->height+1u) return 0;\n        x=(i32)lx-(i32)v->lx;\n        y=(i32)ly-(i32)v->ly;"],["            for(i=0;i<m->count && m->cells[i].cell!=cell;++i) {}\n            if(i==m->count || i==m->removed || m->cells[i].group!=g ||","            i=multi_pointer_index(m,cell);\n            if(!i) return 0;\n            --i;\n            if(i==m->removed || m->cells[i].group!=g ||"],["    status=multi_transaction(base,s,t,source_id,m);\n    ((release)word(base,0xb074f4))((u32)m);","    m->cells=0;m->grid=0;\n    status=multi_transaction(base,s,t,source_id,m);\n    if(m->grid) ((release)word(base,0xb074f4))((u32)m->grid);\n    if(m->cells) ((release)word(base,0xb074f4))((u32)m->cells);\n    ((release)word(base,0xb074f4))((u32)m);"]],"tools/build_fusion_runtime.py":[["Build the V35 runtime payload","Build the V36 runtime payload"],["print(\"V35 payload\"","print(\"V36 payload\""]],"spellcraft/extensions/thermodynamics/native.lua":[["SPELLCRAFT_EXT003_CELL_V35","SPELLCRAFT_EXT003_CELL_V36"]],"spellcraft/extensions/thermodynamics/fusion_runtime.lua":[["-- V35: relocated fusion payload","-- V36: relocated fusion payload"]]}
+          for name,pairs in edits.items():
+              p=Path(name)
+              s=p.read_text()
+              for old,new in pairs:
+                  if s.count(old)!=1: raise SystemExit("Unexpected patch anchor: "+name+": "+old[:80])
+                  s=s.replace(old,new,1)
+              if name.endswith("solid_retirement.c") and ("MULTI_LIMIT" in s or "MULTI_SIDE" in s): raise SystemExit("Fixed geometry left")
+              p.write_text(s)
+          PY
+          python3 tools/verify_native_block.py
+          python3 tools/build_fusion_runtime.py | tee /tmp/v36-build.txt
+          cp spellcraft/extensions/thermodynamics/fusion_code.lua /tmp/v36-first.lua
+          python3 tools/build_fusion_runtime.py
+          cmp /tmp/v36-first.lua spellcraft/extensions/thermodynamics/fusion_code.lua
+          python3 - <<'PY'
+          import ctypes, ctypes.util
+          name=next((n for v in ("lua5.4","lua5.3","lua5.2","lua5.1","luajit-5.1") if (n:=ctypes.util.find_library(v))),None)
+          if not name: raise SystemExit("Lua compiler unavailable")
+          lib=ctypes.CDLL(name)
+          lib.luaL_newstate.restype=ctypes.c_void_p
+          lib.lua_close.argtypes=[ctypes.c_void_p]
+          load=getattr(lib,"luaL_loadfilex",None)
+          if load:
+              load.argtypes=[ctypes.c_void_p,ctypes.c_char_p,ctypes.c_char_p]
+              compile_file=lambda L,p:load(L,p,None)
+          else:
+              load=lib.luaL_loadfile
+              load.argtypes=[ctypes.c_void_p,ctypes.c_char_p]
+              compile_file=lambda L,p:load(L,p)
+          load.restype=ctypes.c_int
+          for name in ("native.lua","fusion_runtime.lua","fusion_code.lua"):
+              L=lib.luaL_newstate()
+              if not L: raise SystemExit("Lua state unavailable")
+              rc=compile_file(L,("spellcraft/extensions/thermodynamics/"+name).encode())
+              lib.lua_close(L)
+              if rc: raise SystemExit("Invalid Lua syntax: "+name)
+              print("Lua syntax OK:",name)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,re
+          build=Path("/tmp/v36-build.txt").read_text()
+          m=re.search(r"V36 payload (\d+) bytes,? FNV ([0-9a-f]+),? SHA-256 ([0-9a-f]+),? relocations (\d+),? sites (\d+)",build)
+          if not m or m[5]!="40": raise SystemExit("Unexpected V36 manifest: "+build)
+          report=f"Payload {m[1]} bytes, FNV {m[2]}, SHA-256 {m[3]}, {m[4]} relocaciones, 40 sitios manifest +13 base +IAT (54), doble construcción idéntica, plantilla V27 intacta, tres Lua con sintaxis válida. Build GitHub Actions {os.environ['GITHUB_RUN_ID']}."
+          edits={"AGENTS.md":[["## Conservación obligatoria del conocimiento técnico","- Decisión del autor 2026-12-01: al finalizar y validar EXT-003 al 100 %, migrar a DLL propias de 32 bits cargadas desde LuaJIT FFI, sin inyector externo. No iniciar la migración durante las implementaciones vigentes; conservar contratos y fuentes C/ASM reutilizables.\n\n## Conservación obligatoria del conocimiento técnico"]],"DEVELOPMENT_STATE.md":[["Siguientes objetivos exclusivos del bloque 5: ampliar geometrías fuera de 64x64/1024 celdas, supervivientes recreados;","V36 sustituye límites fijos de 64x64/1024 celdas y 256 fixtures por captura y matriz dinámica, índices por puntero, conteo físico nativo con detección de ciclos y admisión de recursos de 64 MiB. @BUILD@ Pendiente validación manual V36. Decisión del autor: migrar a FFI + DLL propias sin inyector externo solo tras completar y validar EXT-003. Siguientes objetivos exclusivos del bloque 5: supervivientes recreados;"]],"docs/EXT003_ROADMAP.md":[["V34: fragmentación multicelda en hasta cuatro cuerpos integrada; casos restantes pendientes","V36: fragmentación multicelda con fragmentos unitarios y geometría dinámica integrada; casos restantes pendientes"]],"ENGINE_EXTENSIONS.md":[]}
+          for name,pairs in edits.items():
+              p=Path(name)
+              s=p.read_text()
+              for old,new in pairs:
+                  if s.count(old)!=1: raise SystemExit("Unexpected doc anchor: "+name)
+                  s=s.replace(old,new.replace("@BUILD@",report),1)
+              if name=="ENGINE_EXTENSIONS.md": s=s.rstrip()+"\n\n### EXT-003 V36 — geometría dinámica de fragmentación\n\nSe reemplazan los topes fijos de matriz/celdas/fixtures por asignación dinámica y comprobaciones de cardinalidad/recursos. Conserva 54 sitios nativos. Ver [THERMODYNAMICS.md](docs/THERMODYNAMICS.md), V36. Migración a DLL propias mediante FFI acordada para después del cierre y validación de EXT-003; no se implementa en esta versión.\n"
+              p.write_text(s)
+          p=Path("docs/THERMODYNAMICS.md")
+          p.write_text(p.read_text().rstrip()+"\n\n"+"""## V36 — geometría dinámica de fragmentación (2026-12-01)
+          
+          Base c626e886e12af91547568dfa7cc719d3fa34df55. Ejecutable PE32 original verificado localmente mediante sha256sum: 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd. objdump -d -M intel: 0x71E120–0x71E1C6 invoca 0x744210 con flag 0 y vector de retirada; 0x744210–0x7443AE toma mínimos/máximos de todas las celdas (0x744267–0x7442B4), calcula dimensiones con máximo+1 sin padding, multiplicación 32 bits 0x7442F9, reserva área*4 por IAT 0xF074F0 y escribe por índice local bruto y*width+x en 0x744385–0x744395. Se mantiene la condición min_x=min_y=0 ya aplicada por V35. 0x91EF70–0x91F1F0 y 0x932AB0–0x932B70 construyen matrices de componentes de tamaño original completo, no 64x64. 0x95B8A0 usa límites de ancho y alto en flood fill; 0x71DDBD–0x71DDD9 reescribe coordenadas locales e identidad. Se reutilizan los contratos nativos de V35; ningún sitio nuevo ni cambio de offsets de interfaz.
+          
+          Implementación en solid_retirement.c: multi_work contiene punteros y dimensiones variables. Una reserva previa contiene snapshots, cola BFS y tabla abierta de índices por puntero (capacidad potencia de dos >=2*n y <4*n); una segunda contiene la cuadrícula rectangular de (max_x+1)*(max_y+1) obtenida tras verificar todos los slots globales y el vector de asociación. Se detectan duplicados por puntero y coordenada; las búsquedas de miembros del vector ya no recorren linealmente todos los snapshots para cada miembro. Cada entrada se verifica exactamente una vez mediante la cuadrícula y los mismos punteros, no se desreferencian candidatos ajenos. Se mantiene BFS 4-conexo, cardinalidad esperada, rebasing uniforme, permisos V35 y doble comprobación de estados sensible/latente y fixtures. Cada asignación se libera por IAT 0xF074F4 al retornar, incluso si se rechaza la operación. Se suprime el límite artificial de 256 fixtures y se exige cardinalidad positiva representable en int32, lista exacta, identidad/forma/proxy y detección de ciclos de Brent; no se elimina ninguna guarda física de contacto/juntas.
+          
+          Admisión: presupuesto provisional 64 MiB por transacción para snapshot+cola+hash más estimación conservadora de 32 bytes por slot rectangular acolchado en dos ejes (+2). No es una cota demostrada del pico de memoria del motor ni una medición de rendimiento; es una política de admisión para evitar multiplicaciones inválidas y cargas patológicas en un proceso de 32 bits. Se comprueban productos con divisiones antes de multiplicar; reserva fallida implica rechazo previo sin mutación. No se prometen dimensiones arbitrarias, geometrías no ancladas, materias recreadas ni manejo universal de OOM dentro del fragmentador nativo. Se mantiene máximo cuatro componentes al retirar una celda de un cuerpo 4-conexo, límites de coordenadas globales y restricciones de propietario, contacto/junta y modo de reemplazo. No se amplía el número de celdas retiradas por transacción.
+          
+          """+report+"\n\nReproducción: python3 tools/verify_native_block.py y python3 tools/build_fusion_runtime.py. No se ejecutó Noita; pendiente validación manual V36 y medición de rendimiento. Reversión conjunta al commit c626e886e12af91547568dfa7cc719d3fa34df55 (solid_retirement.c, build_fusion_runtime.py, fusion_runtime.lua, native.lua y fusion_code.lua), juego cerrado. Próximo objetivo: resolver supervivientes recreados. Decisión del autor: la migración a DLL propias con FFI sin inyector externo se realizará únicamente tras completar y validar EXT-003.\n")
+          print(report)
+          PY
+          git diff --check
+          git diff --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add spellcraft/extensions/thermodynamics/solid_retirement.c spellcraft/extensions/thermodynamics/fusion_runtime.lua spellcraft/extensions/thermodynamics/native.lua spellcraft/extensions/thermodynamics/fusion_code.lua tools/build_fusion_runtime.py AGENTS.md DEVELOPMENT_STATE.md docs/THERMODYNAMICS.md docs/EXT003_ROADMAP.md ENGINE_EXTENSIONS.md
+          git commit -m "EXT-003: V36 geometría dinámica de fragmentación"
+          git push origin HEAD:refs/heads/main

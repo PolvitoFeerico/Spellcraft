@@ -115,4 +115,45 @@
         ui_name="$mat_spellcraft_azerite_powder_saturated" wang_color="ff2449f0"
         gfx_glow="150" show_in_creative_mode="0">
     </CellDataChild>
+    <!-- Stage 007: charge-consuming fictional game reaction. Only natural
+         and saturated powder may react; depleted powder is the residue.
+         Native fire contact, not burnable/autoignition, is the trigger. -->
+    <Reaction probability="25"
+        input_cell1="fire" input_cell2="spellcraft_azerite_powder"
+        output_cell1="fire" output_cell2="spellcraft_azerite_powder_depleted"
+        blob_radius2="3" blob_restrict_to_input_material2="1"
+        cosmetic_particle="spark_blue">
+        <ExplosionConfig
+            damage="0.6"
+            cell_explosion_power="60"
+            cell_explosion_radius_min="9"
+            cell_explosion_radius_max="12"
+            cell_explosion_probability="1"
+            hole_enabled="0" hole_destroy_liquid="0"
+            damage_mortals="1"
+            explosion_sprite="data/particles/explosion_012.xml"
+            sparks_enabled="1" sparks_count_min="3" sparks_count_max="6"
+            material_sparks_enabled="1" material_sparks_real="1"
+            ray_energy="400000">
+        </ExplosionConfig>
+    </Reaction>
+    <Reaction probability="25"
+        input_cell1="fire" input_cell2="spellcraft_azerite_powder_saturated"
+        output_cell1="fire" output_cell2="spellcraft_azerite_powder_depleted"
+        blob_radius2="3" blob_restrict_to_input_material2="1"
+        cosmetic_particle="spark_blue">
+        <ExplosionConfig
+            damage="1.2"
+            cell_explosion_power="90"
+            cell_explosion_radius_min="12"
+            cell_explosion_radius_max="16"
+            cell_explosion_probability="1"
+            hole_enabled="0" hole_destroy_liquid="0"
+            damage_mortals="1"
+            explosion_sprite="data/particles/explosion_012.xml"
+            sparks_enabled="1" sparks_count_min="3" sparks_count_max="6"
+            material_sparks_enabled="1" material_sparks_real="1"
+            ray_energy="400000">
+        </ExplosionConfig>
+    </Reaction>
 </Materials>

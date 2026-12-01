@@ -61,6 +61,7 @@ for _,charge in ipairs({"depleted","saturated"}) do
         for k,v in pairs(base) do form[k]=v end
         form.name=base.name.."_"..charge
         form.charge=charge
+        if charge=="depleted" and form.form=="powder" then form.primordial_fire_reaction=false end
         form.primordial_initial_j_kg=charge=="depleted" and 0 or common.primordial_energy_capacity_j_kg
         by_name[form.name]=form
         variants[#variants+1]=form

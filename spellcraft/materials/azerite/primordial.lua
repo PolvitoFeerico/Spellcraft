@@ -190,4 +190,34 @@ function M.confirm_form(owner,destination)
     if not store(c,s) then return nil,"reserve write unconfirmed" end
     return snapshot(s)
 end
+-- Reaction consumer for a managed powder lot, never for an unclaimed grid
+-- cell. The caller must establish actual fire contact and own the lot;
+-- native material reactions handle loose pixels independently.
+-- The fictional discharge is abrupt, not an ordinary rate-limited transfer.
+-- Full remaining reserve is released to match the depleted grid endpoint.
+function M.release_reaction(owner)
+    local s,c=load(owner)
+    if not s then return nil,c end
+    if s.form.form~="powder" then return nil,"only granular Azerite reacts to fire" end
+    if s.energy<=0 then return nil,"depleted reserve" end
+    local released=s.energy-s.correction
+    if not positive(released) then return nil,"depleted reserve" end
+    s.energy=0;s.correction=0;s.overloaded=false;s.spent=s.allowance
+    if not store(c,s) then return nil,"reaction debit unconfirmed; do not repeat" end
+    return {released_j=released,residue=definition.material_for(s.material,"depleted"),reserve=snapshot(s)}
+end
+
+-- One-shot overload leakage for managed reserves. No energy is generated:
+-- the caller applies only the returned primordial release, after the debit.
+-- A conservative provisional fraction; structural damage is not automatic.
+function M.release_overload(owner)
+    local s,c=load(owner)
+    if not s then return nil,c end
+    if not s.overloaded then return nil,"no unresolved overload" end
+    local released=math.min(math.max(0,s.energy-s.correction),s.capacity*0.01)
+    if released>0 then change(s,-released) end
+    s.overloaded=false;s.spent=s.allowance
+    if not store(c,s) then return nil,"overload debit unconfirmed; do not repeat" end
+    return {released_j=released,reserve=snapshot(s)}
+end
 return M

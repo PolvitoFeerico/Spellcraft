@@ -1,0 +1,27 @@
+name: EXT-003 V32 transition build
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ext003-transition-build.yml'
+      - 'spellcraft/extensions/thermodynamics/fusion_code.lua'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build reproducible native code
+        run: |
+          python3 tools/verify_native_block.py
+          python3 tools/build_fusion_runtime.py
+          cp spellcraft/extensions/thermodynamics/fusion_code.lua /tmp/first.lua
+          python3 tools/build_fusion_runtime.py
+          cmp /tmp/first.lua spellcraft/extensions/thermodynamics/fusion_code.lua
+          echo FUSION_PAYLOAD_BEGIN
+          base64 -w 120 spellcraft/extensions/thermodynamics/fusion_code.lua
+          echo FUSION_PAYLOAD_END

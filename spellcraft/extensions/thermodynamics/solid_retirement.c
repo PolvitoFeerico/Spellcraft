@@ -210,7 +210,8 @@ int thermal_solid_retirement_status(u32 base,volatile u32 *storage,const retirem
     if (map!=(int)found) return 0;
     if (found) {
         body=t->old_body; /* Proven member with matching logical identity. */
-        if (word(body,8) || word(body,0xb0)!=p || word(body,0x11c) || byte(body,0x119)!=1 ||
+        if ((word(body,8)!=0 && word(body,8)!=2) ||
+            word(body,0xb0)!=p || word(body,0x11c) || byte(body,0x119)!=1 ||
             word(body,0xc4) || word(body,0xc8) || word(body,0xc0)!=1) return 0;
         fixture=word(body,0xbc);
         if (!fixture_polygon_ready(base,fixture,body)) return 0;
@@ -265,7 +266,8 @@ static int world_contains_once(const retirement_ticket *t) {
 static int source_attached(u32 base,const retirement_ticket *t,u32 source_id) {
     u32 w=t->world,p=t->physics,body,association,begin,end,material,materials,fixture;
     body=t->old_body; /* Current member of both world and physics lists. */
-    if (word(body,8) || word(body,0xb0)!=p || byte(body,0x119) ||
+    if ((word(body,8)!=0 && word(body,8)!=2) ||
+        word(body,0xb0)!=p || byte(body,0x119) ||
         word(body,0xc4) || word(body,0xc8) || word(body,0xc0)!=1) return 0;
     fixture=word(body,0xbc);
     if (!fixture_polygon_ready(base,fixture,body)) return 0;
@@ -281,7 +283,8 @@ static int source_attached(u32 base,const retirement_ticket *t,u32 source_id) {
     material=word(t->old_cell,0x14); materials=word(w,0x53c);
     if (!material || !materials || source_id>=word(materials,0x24) ||
         material!=word(materials,0x18)+source_id*0x290u || word(material,0x30)!=source_id ||
-        word(material,0x38)!=3 || word(material,0x204) || byte(material,0x1af)) return 0;
+        word(material,0x38)!=3 || word(material,0x204) || byte(material,0x1af) ||
+        word(body,8)!=((i32)word(material,0x1a4)>0?0u:2u)) return 0;
     return 1;
 }
 
@@ -409,8 +412,9 @@ static int fusion_proposal(volatile u32 *s,const retirement_ticket *t,u32 source
         (dest[8] && (dest[14]!=capacity.words[0] || dest[15]!=capacity.words[1]))) return 0;
     value.value=threshold.value+excess.value/capacity.value;
     if (!valid_celsius(value)) return 0;
+    if ((cooling || s[30]==4) &&
+        (capacity.words[0]!=s[0x460/4] || capacity.words[1]!=s[0x464/4])) return 0;
     if (cooling) {
-        if (capacity.words[0]!=s[0x460/4] || capacity.words[1]!=s[0x464/4]) return 0;
         if (dest[8]) {
             thermal_double next=load_double(dest+10);
             if (!valid_celsius(next) || value.value<next.value) return 0;
@@ -813,7 +817,7 @@ int thermal_solid_publish_result(volatile u32 *s,const retirement_ticket *t,u32 
     cooling=s[36]==1 && s[37]==3;
     if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 || s[0x468/4]!=t->world ||
         s[20]!=(u32)t->x || s[21]!=(u32)t->y || s[24]!=1 || s[25]!=1 || s[26]!=1 ||
-        (s[30]!=0 && (!cooling || s[30]!=4)) ||
+        (s[30]!=0 && s[30]!=4) ||
         (!cooling && (s[36]!=3 || s[37]!=1)) || s[49]!=t->material ||
         s[50]!=source_id || s[51]!=source_id || s[58]!=(cooling?0xffffffffu:1u) ||
         (s[38] && s[38]!=t->old_cell) || (status==5 && s[38]!=t->old_cell) ||
@@ -871,7 +875,7 @@ static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) 
     cooling=s[36]==1 && s[37]==3;
     if (!s[17] || s[18]!=1 || s[19]!=9 || s[0x458/4]!=6 ||
         s[0x468/4]!=world || s[24]!=1 || s[25]!=1 || s[26]!=1 ||
-        (s[30]!=0 && (!cooling || s[30]!=4)) ||
+        (s[30]!=0 && s[30]!=4) ||
         (!cooling && (s[36]!=3 || s[37]!=1)) || !s[38] || !s[49] || s[49]>65535 ||
         !s[50] || s[50]>65535 || s[49]==s[50] || s[50]!=s[51] ||
         s[58]!=(cooling?0xffffffffu:1u)) {
@@ -1180,7 +1184,7 @@ int thermal_solid_runtime_dispatch(u32 base,volatile u32 *storage,u32 world) {
     return result;
 }
 
-/* V31: expire only a deferred cooling 1->3 ticket that has not begun
+/* V31: expire only a deferred 1->3 or 3->1 ticket that has not begun
  * mutation. Share the exact gate with dispatch_core, then acquire the side
  * lock. Never clear a live transaction or an uncertain/terminal result.
  * 1 = terminal rejection published, 0 = no matching idle deferred ticket.
@@ -1200,7 +1204,8 @@ int fusion_expire_freeze(volatile u32 *s) {
             s[0x458/4]==6 && s[0x468/4] &&
             s[24]==1 && s[25]==1 && s[26]==1 &&
             (s[30]==0 || s[30]==4) &&
-            s[36]==1 && s[37]==3 && s[58]==0xffffffffu &&
+            ((s[36]==1 && s[37]==3 && s[58]==0xffffffffu) ||
+             (s[36]==3 && s[37]==1 && s[58]==1)) &&
             !__atomic_load_n(p+2,__ATOMIC_ACQUIRE)) {
             s[38]=0; s[0x458/4]=0; s[0x468/4]=0; s[26]=0;
             ++s[29];

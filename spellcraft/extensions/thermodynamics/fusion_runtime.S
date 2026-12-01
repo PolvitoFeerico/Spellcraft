@@ -211,6 +211,18 @@ fusion_ordinary_validate:
  ret
 .globl fusion_ordinary_pair
 fusion_ordinary_pair:
+ cmp dword ptr [esp+8],3
+ jne 5f
+ cmp dword ptr [esp+4],1
+ jne 2f
+ cmp dword ptr [edi+0x38],1
+ jne 2f
+ # EBX is the live source material, previously resolved by ID.
+ cmp byte ptr [ebx+0x1af],0
+ jne 2f
+ mov ecx,1
+ jmp 4f
+5:
  cmp dword ptr [esp+8],1
  jne 1f
  cmp dword ptr [edi+0x38],1
@@ -252,11 +264,62 @@ fusion_freeze_tail:
 .globl fusion_freeze_pair_tail
 fusion_freeze_pair_tail:
  cmp dword ptr [ebp+148],3
+ je 3f
+ cmp dword ptr [ebp+144],3
  jne 1f
+3:
  mov dword ptr [ebp+0x458],6
  jmp 2f
 1:
  mov dword ptr [ebp+0x458],4
 2:
  push FREEZE_PAIR_CONT
+ ret
+
+# V32: add native CSolidCell to the pair proposal path. The worker may
+# inspect this same visited cell, not its body or association. Ownership and
+# single-cell cardinality are checked only by the exclusive dispatcher.
+.equ PAIR_SOLID_VT,0xa1b20015
+.equ PAIR_LIQUID_VT,0xa1b20016
+.equ PAIR_LIQUID_CONT,0xa1b20017
+.equ PAIR_GAS_CONT,0xa1b20018
+.equ PAIR_WORLD_CONT,0xa1b20019
+.equ PREFLIGHT_TYPE_CONT,0xa1b2001a
+.equ PREFLIGHT_REJECT,0xa1b2001b
+.globl fusion_pair_source
+fusion_pair_source:
+ cmp dword ptr [eax],PAIR_SOLID_VT
+ jne 1f
+ cmp [eax+0x48],ecx
+ jne 2f
+ cmp [eax+0x4c],edx
+ jne 2f
+ mov dword ptr [esp+8],3
+ push PAIR_WORLD_CONT
+ ret
+1:
+ cmp dword ptr [eax],PAIR_LIQUID_VT
+ jne 3f
+ push PAIR_LIQUID_CONT
+ ret
+3:
+ push PAIR_GAS_CONT
+ ret
+2:
+ push ORD_PAIR_REJECT
+ ret
+
+# Read-only legacy preflight retains geometry and all other guards, while
+# allowing either native physical body class. The commit separately checks
+# that the body type matches the actual registered material.
+.globl fusion_preflight_type
+fusion_preflight_type:
+ cmp dword ptr [edx+8],0
+ je 1f
+ cmp dword ptr [edx+8],2
+ je 1f
+ push PREFLIGHT_REJECT
+ ret
+1:
+ push PREFLIGHT_TYPE_CONT
  ret

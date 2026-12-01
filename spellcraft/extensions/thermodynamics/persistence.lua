@@ -5,11 +5,11 @@ local M={}
 local ffi=require("ffi")
 local bit=require("bit")
 local phase=dofile("mods/spellcraft/extensions/thermodynamics/phase.lua")
-local MAGIC="SCTHERM1"
+local MAGIC="SCTHERM2"
 local U32=4294967296
 local MAX_PREFIX=8*1024*1024
-local MAX_MANIFEST=65536
-local MAX_RECORDS=32768
+local MAX_MANIFEST=1024*1024 -- per-image palette admission budget
+local MAX_RECORDS=131072 -- native table cardinality; buckets may fill earlier
 local HEADER,RECORD=32,24
 local MAX_APPENDIX=HEADER+MAX_MANIFEST+MAX_RECORDS*RECORD+4
 local function finite(v)
@@ -63,50 +63,98 @@ end
 local function valid_prefix(prefix)
     return type(prefix)=="string" and #prefix>0 and #prefix<=MAX_PREFIX
 end
--- Entire physical configuration is canonicalized by material name, never by
--- transient engine material ID. Keep the exact bytes, not just a profile hash.
+-- Canonical signatures use names and exact profile bits, never runtime IDs.
+-- Only materials with records in the captured image enter the palette.
+local classes={solid=3,powder=1,liquid=1,gas=2,fire=4,plasma=1}
+local semantic={solid=1,powder=2,liquid=3,gas=4,fire=5,plasma=6}
+local function named(name)
+    return type(name)=="string" and #name>=1 and #name<=128 and not name:find("%z")
+end
+local function name_bytes(name) return string.char(#name)..name end
 local function manifest_for(config)
     if type(config)~="table" or type(config.materials)~="table" then
-        return nil,"invalid persistence configuration"
+        return nil,"invalid resolved persistence configuration"
     end
-    local names,profiles,rules={}, {}, {}
+    local names,profiles,rules,signatures={},{},{},{}
     for name,p in pairs(config.materials) do
-        if #names>=256 or type(name)~="string" or #name<1 or #name>128
-            or name:find("%z") or type(p)~="table" or not temperature(p.temperature)
+        if #names>=65535 or not named(name) or type(p)~="table"
+            or not semantic[p.class] or not temperature(p.temperature)
             or not finite(p.conductivity) or p.conductivity<0
-            or not finite(p.heat_capacity) or p.heat_capacity<=0 then
-            return nil,"invalid persistence profile"
+            or not finite(p.heat_capacity) or p.heat_capacity<=0
+            or (p.reservoir~=nil and type(p.reservoir)~="boolean")
+            or (p.class=="plasma" and (p.carrier~="liquid" or p.reservoir==true)) then
+            return nil,"invalid resolved persistence profile"
         end
         names[#names+1]=name
     end
     table.sort(names)
     for id,name in ipairs(names) do
         local p=config.materials[name]
-        profiles[name]={id=id,temperature=p.temperature,conductivity=p.conductivity,
-            heat_capacity=p.heat_capacity}
+        profiles[name]={id=id,class=p.class,carrier=p.carrier,temperature=p.temperature,
+            conductivity=p.conductivity,heat_capacity=p.heat_capacity,reservoir=p.reservoir==true}
         rules[name]={}
     end
-    local definitions=config.phase_transitions
-    if definitions==nil then definitions={} end
+    local definitions=config.phase_transitions or {}
     local registry,err=phase.compile(profiles,definitions)
     if not registry then return nil,err end
     for _,r in ipairs(definitions) do
         local sign=r.direction=="heating" and 1 or -1
-        rules[r.from][sign]={destination=profiles[r.to].id,threshold=r.threshold,latent=r.latent_heat}
+        rules[r.from][sign]={destination=r.to,threshold=r.threshold,latent=r.latent_heat}
     end
-    local bytes={u16(#names)}
     for _,name in ipairs(names) do
         local p=profiles[name]
-        bytes[#bytes+1]=string.char(#name)..name..f64(p.temperature)
-            ..f64(p.conductivity)..f64(p.heat_capacity)
+        local bytes={name_bytes(name),string.char(semantic[p.class],p.reservoir and 1 or 0),
+            f64(p.temperature),f64(p.conductivity),f64(p.heat_capacity)}
         for _,sign in ipairs({1,-1}) do
             local r=rules[name][sign]
-            bytes[#bytes+1]=r and ("\1"..u16(r.destination)..f64(r.threshold)..f64(r.latent)) or "\0"
+            if r then
+                local dest=profiles[r.destination]
+                bytes[#bytes+1]="\1"..name_bytes(r.destination)..string.char(semantic[dest.class])
+                    ..f64(dest.heat_capacity)..f64(r.threshold)..f64(r.latent)
+            else bytes[#bytes+1]="\0" end
         end
+        signatures[name]=table.concat(bytes)
     end
-    local manifest=table.concat(bytes)
-    if #manifest>MAX_MANIFEST then return nil,"persistence manifest too large" end
-    return {bytes=manifest,names=names,profiles=profiles,rules=rules}
+    return {profiles=profiles,rules=rules,signatures=signatures}
+end
+local function palette_for(m,used)
+    local names,ids,bytes={}, {}, {}
+    for name in pairs(used) do names[#names+1]=name end
+    table.sort(names)
+    if #names>65535 then return nil,"too many material identities" end
+    bytes[1]=u16(#names)
+    local size=2
+    for id,name in ipairs(names) do
+        local signature=m.signatures[name]
+        size=size+2+#signature
+        if size>MAX_MANIFEST then return nil,"thermal palette exceeds admission budget" end
+        bytes[#bytes+1]=u16(#signature)..signature
+        ids[name]=id
+    end
+    return table.concat(bytes),ids
+end
+local function decode_palette(m,bytes)
+    if #bytes<2 then return nil,"missing thermal palette" end
+    local count=get16(bytes,1)
+    local names,pos,last={},3,nil
+    if count==0 then return nil,"empty thermal palette" end
+    for i=1,count do
+        if pos+1>#bytes then return nil,"truncated thermal palette" end
+        local size=get16(bytes,pos)
+        pos=pos+2
+        if size<2 or size>#bytes-pos+1 then return nil,"invalid signature length" end
+        local n=bytes:byte(pos)
+        if n<1 or n>=size then return nil,"invalid signature name" end
+        local name=bytes:sub(pos+1,pos+n)
+        if (last and name<=last) or bytes:sub(pos,pos+size-1)~=m.signatures[name] then
+            return nil,"thermal profile or rule changed"
+        end
+        names[i]=name
+        last=name
+        pos=pos+size
+    end
+    if pos~=#bytes+1 then return nil,"trailing palette bytes" end
+    return names
 end
 local function validate(m,r)
     if type(r)~="table" or not integer(r.index,0,262143)
@@ -115,6 +163,7 @@ local function validate(m,r)
         or not finite(r.latent_j) or r.latent_j<0 then
         return nil,"invalid thermal record"
     end
+    if classes[m.profiles[r.material].class]~=r.class then return nil,"material carrier mismatch" end
     local direction=r.direction
     if direction==nil or direction==0 then
         if r.latent_j~=0 then return nil,"latent energy without phase" end
@@ -140,13 +189,13 @@ function M.new(config)
     function codec.begin_capture(cx,cy)
         if active then return nil,"thermal capture busy" end
         if not coord(cx) or not coord(cy) then return nil,"invalid chunk coordinates" end
-        local records,seen={},{}
+        local records,seen,used={},{},{}
         local capture={}
         active=capture
         function capture.discard()
             if active==capture then
                 active=nil
-                records,seen={},{}
+                records,seen,used={},{},{}
             end
         end
         function capture.add(record)
@@ -157,8 +206,9 @@ function M.new(config)
                 return nil,why or "duplicate or over-capacity thermal capture"
             end
             seen[record.index]=true
-            records[#records+1]=u32(record.index)..u16(m.profiles[record.material].id)
-                ..string.char(record.class,dir)..f64(record.temperature)..f64(record.latent_j)
+            used[record.material]=true
+            records[#records+1]={index=record.index,name=record.material,
+                bits=string.char(record.class,dir)..f64(record.temperature)..f64(dir==0 and 0 or record.latent_j)}
             return true
         end
         -- Accept a copied result from thermal_capture_row, never its pointers.
@@ -206,9 +256,14 @@ function M.new(config)
             if active~=capture then return nil,"capture closed" end
             if not valid_prefix(prefix) then capture.discard(); return nil,"invalid original payload" end
             if #records==0 then capture.discard(); return "" end
+            local manifest,ids=palette_for(m,used)
+            if not manifest then capture.discard(); return nil,ids end
+            table.sort(records,function(a,b) return a.index<b.index end)
+            local packed={}
+            for i,r in ipairs(records) do packed[i]=u32(r.index)..u16(ids[r.name])..r.bits end
             local header=MAGIC..u32(#prefix)..u32(crc32(prefix))..u32(cx)..u32(cy)
-                ..u32(#m.bytes)..u32(#records)
-            local body=header..m.bytes..table.concat(records)
+                ..u32(#manifest)..u32(#records)
+            local body=header..manifest..table.concat(packed)
             capture.discard()
             return body..u32(crc32(body))
         end
@@ -227,33 +282,33 @@ function M.new(config)
         local mx,my=get32(appendix,17),get32(appendix,21)
         local ml,count=get32(appendix,25),get32(appendix,29)
         if plen~=#prefix or mx~=cx%U32 or my~=cy%U32
-            or ml~=#m.bytes or ml>MAX_MANIFEST or count<1 or count>MAX_RECORDS
+            or ml<2 or ml>MAX_MANIFEST or count<1 or count>MAX_RECORDS
             or #appendix~=HEADER+ml+count*RECORD+4 then
             return nil,"thermal appendix bounds or chunk mismatch"
         end
         if pcrc~=crc32(prefix) or get32(appendix,#appendix-3)~=crc32(appendix:sub(1,-5)) then
             return nil,"thermal appendix integrity mismatch"
         end
-        if appendix:sub(HEADER+1,HEADER+ml)~=m.bytes then
-            return nil,"thermal configuration changed"
-        end
-        local records,seen={},{}
+        local names,why=decode_palette(m,appendix:sub(HEADER+1,HEADER+ml))
+        if not names then return nil,why end
+        local records,seen,used={},{},{}
         local scratch=ffi.new("double[1]")
         for i=1,count do
             local at=HEADER+ml+1+(i-1)*RECORD
             local index=get32(appendix,at)
             local id=get16(appendix,at+4)
             local class,dir=appendix:byte(at+6,at+7)
-            if dir>2 or not m.names[id] or seen[index] then
+            if dir>2 or not names[id] or seen[index] or (i>1 and index<=records[i-1].index) then
                 return nil,"invalid or duplicate persisted cell"
             end
-            local r={index=index,material=m.names[id],class=class,
+            local r={index=index,material=names[id],class=class,
                 direction=dir==1 and 1 or (dir==2 and -1 or nil),
                 temperature=read64(appendix,at+8,scratch),latent_j=read64(appendix,at+16,scratch)}
             if validate(m,r)==nil then return nil,"invalid persisted phase state" end
-            seen[index]=true
+            seen[index]=true;used[id]=true
             records[i]=r
         end
+        for id=1,#names do if not used[id] then return nil,"unused palette identity" end end
         return records
     end
     -- Owner-side conversion of a fully validated appendix to native input.

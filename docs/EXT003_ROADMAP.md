@@ -11,7 +11,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 3. Integración y activación de fusión | Catálogo universal V29, fusión 1x1 y clases ordinarias; validación pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
 | 4. Solidificación | Cerrado en alcance del prototipo V31; comportamiento visual aceptado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | V39: implementación cerrada en alcance de portadores admitidos; validación manual pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
-| 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
+| 6. Persistencia termodinámica | V40: formato, catálogo y captura coherente actualizados; integración de E/S pendiente | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
 
 ## Prioridad vigente — solidificación (2026-12-01)

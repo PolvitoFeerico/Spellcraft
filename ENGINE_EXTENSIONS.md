@@ -995,3 +995,7 @@ Rutas declarativas 3→2 y 2→3 en modo6, fábrica y retiro ordinario, pares y 
 ### EXT-003 V39 — plasma y cierre de implementación del bloque 5
 
 Estado semántico plasmático con ID y perfil finito propios, transporte líquido y reglas directas sobre rutas existentes. No equivale a nueva clase nativa ni habilita combustión como fase. V38 binario nativo 28692 bytes, FNV 806cdc66, reproducido sin diferencias; 55 sitios conservados, siete Lua con sintaxis válida. Build GitHub Actions 46697295447. Validación manual pendiente. Ver docs/THERMODYNAMICS.md y THERMODYNAMICS_API.md.
+
+### EXT-003 V40 — comienzo bloque 6
+
+SCTHERM2 por imagen y catálogo actualizado, captura coherente bajo un lock y restauración por reserva atómica. Aún sin conexión E/S. Captura/restauración x86 enlazadas en .text privada de 2292 bytes SHA-256 3ac90c352477d338f895f71a7ddea265769239b7f7f39cf52ee3f2b3d6a33be4, dos builds idénticos, sin relocaciones ni símbolos indefinidos, cuatro Lua con sintaxis válida, runtime V38 intacto. Build 46698730021. Ver docs/THERMODYNAMICS_STABILITY.md.

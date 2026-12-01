@@ -221,8 +221,21 @@ function M.new(provider,config)
     local anchor_x,anchor_y,last_refresh
     local active,cursor,last=nil,1,nil
     local scheduler={}
-    local queue={}
     local running=false
+    -- Owner-only codec uses this world's already-resolved catalogue, not the
+    -- raw configuration with empty materials. Lazy until save/load connects.
+    local persistence_codec
+    function scheduler.persistence_codec()
+        if not running then return nil,"thermodynamics unavailable" end
+        if not persistence_codec then
+            local persistence=dofile("mods/spellcraft/extensions/thermodynamics/persistence.lua")
+            local codec,why=persistence.new(config)
+            if not codec then return nil,why end
+            persistence_codec=codec
+        end
+        return persistence_codec
+    end
+    local queue={}
     local suspended=false
     local prefer_public=true
     local api={version=1}

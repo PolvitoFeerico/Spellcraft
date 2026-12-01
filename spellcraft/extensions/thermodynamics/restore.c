@@ -1,16 +1,21 @@
-/* EXT-003 V25: restore a validated chunk image, not installed as a hook.
+/* EXT-003 V40: restore a validated chunk image, not installed as a hook.
  * Caller owns the entire reconstructed grid, immutable input and disjoint scratch.
- * Runtime material IDs must be resolved from a validated SCTHERM1 manifest.
+ * Runtime material IDs must be resolved from a validated SCTHERM2 palette.
  */
 typedef unsigned int u32;
 typedef struct { u32 index, material_class_direction, t_lo, t_hi, l_lo, l_hi; } thermal_record;
-typedef struct { u32 reserved[131072], planned[32768]; } thermal_scratch;
+typedef struct { u32 reserved[131072], planned[131072]; } thermal_scratch;
 static double number(u32 lo, u32 hi)
 {
     union { u32 w[2]; double d; } v;
     v.w[0]=lo; v.w[1]=hi; return v.d;
 }
 static int finite(u32 hi) { return (hi&0x7ff00000u)!=0x7ff00000u; }
+/* IEEE-754 bits of -273.15; no absolute .rodata reference in PE payload. */
+static int valid_temperature(u32 lo,u32 hi) {
+    return finite(hi) && (!(hi&0x80000000u) || hi<0xc0711266u ||
+        (hi==0xc0711266u && lo<=0x66666666u));
+}
 /* cells has 262144 entries. Return count, -1 invalid/full, -2 busy.
  * No override is published on rejection. Requires exclusive grid ownership,
  * validated V25 storage/module base and all buffers, with no concurrent reset.
@@ -21,7 +26,7 @@ int thermal_restore_image(volatile u32 *storage, const u32 *cells,
 {
     u32 i, used=0, expected=0;
     int result=-1;
-    if (!storage || !cells || !records || !scratch || !module_base || count>32768) return -1;
+    if (!storage || !cells || !records || !scratch || !module_base || count>131072) return -1;
     if (!count) return 0;
     for (i=0;i<131072;++i) scratch->reserved[i]=0;
     if (!__atomic_compare_exchange_n(storage+16,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED)) return -2;
@@ -35,7 +40,7 @@ int thermal_restore_image(volatile u32 *storage, const u32 *cells,
         volatile u32 *rule,*cap;
         if (index>=262144 || (i && index<=records[i-1].index) || !id ||
             (klass!=1 && klass!=2) || dir>2 || !finite(r->t_hi) || !finite(r->l_hi) ||
-            number(r->t_lo,r->t_hi)<-273.15 || number(r->l_lo,r->l_hi)<0) goto done;
+            !valid_temperature(r->t_lo,r->t_hi) || number(r->l_lo,r->l_hi)<0) goto done;
         if (!dir && (r->l_lo || r->l_hi)) goto done;
         p=cells[index]; if (!p) goto done;
         cell=(const u32 *)p;

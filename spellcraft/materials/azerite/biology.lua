@@ -99,6 +99,9 @@ end
 -- quantity and living tissue. A debit is performed by the stage-006 API.
 function M.absorb_managed(receiver,owner,requested_j)
     if receiver==owner or not finite(requested_j) or requested_j<=0 then return nil,"invalid contact" end
+    -- Explicit contact may occur outside the automatic player/enemy scan.
+    -- Confirm the production driver before debiting the mineral source.
+    if not M.attach(receiver) then return nil,"receiver driver unavailable" end
     local s,c=load(receiver,true)
     if not s then return nil,c end
     local q,why=primordial.draw(owner,requested_j,s.capacity-s.reserve,"biological_contact")

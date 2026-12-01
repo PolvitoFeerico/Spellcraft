@@ -57,8 +57,12 @@ local function acquire(player,wand)
         end
     end
 end
-function M.prepare(player,requested_mana)
+function M.prepare(context,requested_mana)
+    if not context or context==0 or not EntityGetIsAlive(context) then return nil end
+    -- Accept the caster or its active wand, never another carried item.
+    local player=EntityGetRootEntity(context)
     local wand=wand_of(player)
+    if context~=player and context~=wand then return nil end
     if not wand or not finite(requested_mana) or requested_mana<0 then return nil end
     local reserve=primordial.read(wand)
     if not reserve then reserve=acquire(player,wand) end

@@ -1,9 +1,11 @@
 <Materials>
-    <!-- Stage 002: native approximations only. No phase rules or primordial reactions. -->
+    <!-- Stage 002/003: native approximations and mechanical break destination.
+         Thermal phase rules are external; no primordial reaction. -->
     <CellData name="spellcraft_azerite_solid" ui_name="$mat_spellcraft_azerite_solid"
         tags="[box2d],[solid],[spellcraft_azerite]"
         cell_type="solid" solid_static_type="1" platform_type="1"
         density="16.8" hp="600000" durability="14" crackability="1" solid_restitution="0.02"
+        solid_break_to_type="spellcraft_azerite_powder" solid_on_break_explode="0"
         solid_friction="0.8" audio_physics_material_solid="rock" audio_physics_material_wall="rock"
         burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
         gfx_glow="105" gfx_glow_color="0xff347aff" show_in_creative_mode="1"

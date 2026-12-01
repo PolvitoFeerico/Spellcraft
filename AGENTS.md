@@ -32,6 +32,8 @@ Estas instrucciones se aplican a cualquier agente que trabaje en el repositorio 
 
 - EXT-003, decisión del autor 2026-12-01: iniciar bloque 7 tras V42. Revisar integración conjunta y corregir defectos concretos; no ampliar mecánicas ni repetir bloques cerrados en su alcance. Validación funcional del autor sigue siendo manual. Migración a DLL únicamente tras completar y validar EXT-003.
 
+- Azerita, decisión del autor 2026-12-01: completar cada etapa antes de iniciar la siguiente; prioridad actual 003 hasta resolver las transformaciones pendientes. No trasladar impedimentos de una etapa a otra ni declarar completitud por la sola existencia de reglas o por revisión estática. Resolver lo posible sin duplicar EXT-003; comunicar bloqueos concretos y conservar el punto de reanudación en la etapa activa.
+
 ## Conservación obligatoria del conocimiento técnico
 
 - En cada avance o subetapa, registrar no solo qué se hizo sino cómo se hizo, por qué se eligió ese método y cómo reproducirlo o reutilizarlo. Registrar también hallazgos útiles de investigaciones sin cambios de código y métodos de trabajo generales, aunque no pertenezcan al objetivo inmediato. No dejar conocimiento reutilizable exclusivamente en el chat, en logs temporales ni en mensajes de commit.

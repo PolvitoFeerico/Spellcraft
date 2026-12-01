@@ -12,10 +12,14 @@ local routes={
         -- Minimum experimental input, not a complete plasma enthalpy.
         latent_j_kg=12*96485.33212/0.200,reference_pressure_pa=101325,provisional=true},
     {from="plasma",to="solid",trigger="recrystallization",direction="cooling",threshold_c=6000,
-        provisional=true,blocked="recrystallization_energy_and_surface_condition"},
+        -- Prototype proxy: first recombination + crystal-ordering energy.
+        -- Not a measured enthalpy; the sheet leaves both this and the surface
+        -- requirement open. Native solid placement checks still apply.
+        latent_j_kg=12*96485.33212/0.200+2e6,provisional=true,
+        surface_condition="native_placement_only"},
     {from="solid",to="gas",trigger="sublimation",blocked="pressure_curve_and_trigger"},
     {from="powder",to="gas",trigger="sublimation",blocked="pressure_curve_and_trigger"},
-    {from="solid",to="powder",trigger="pulverization",blocked="mechanical_fragmentation_contract"},
+    {from="solid",to="powder",trigger="pulverization",mechanical=true,implementation="native_break_destination",provisional=true},
     {from="gas",to="plasma",trigger="nonthermal_ionization",blocked="nonthermal_energy_coupling"},
 }
 function M.list()
@@ -54,7 +58,7 @@ function M.profiles(definition,cell_mass_kg)
         profiles[form.name]=p
     end
     for _,r in ipairs(M.list()) do
-        if not r.blocked then
+        if not r.blocked and r.direction then
             local p=profiles[r.from]
             if not p or not profiles[r.to] then return nil,"unknown Azerite route" end
             p.transitions=p.transitions or {}

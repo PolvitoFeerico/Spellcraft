@@ -157,6 +157,7 @@ fusion_world:
  push edi
  push ebp
  push BASE
+ cld
  call thermal_solid_runtime_dispatch
  add esp,16
  fxrstor [esp]
@@ -185,6 +186,12 @@ fusion_ordinary_visit:
  jne 1f
  cmp dword ptr [esi+0x38],1
  je 2f
+ cmp dword ptr [esi+0x38],3
+ jne 1f
+ cmp dword ptr [ebp+232],-1
+ jne 1f
+ mov eax,3
+ jmp 2f
 1:
  xor eax,3
 2:
@@ -207,8 +214,16 @@ fusion_ordinary_pair:
  cmp dword ptr [esp+8],1
  jne 1f
  cmp dword ptr [edi+0x38],1
+ je 3f
+ cmp dword ptr [edi+0x38],3
  jne 1f
+ cmp dword ptr [esp+4],-1
+ jne 1f
+ mov ecx,3
+ jmp 4f
+3:
  mov ecx,1
+4:
  mov [esp+12],ecx
 1:
  cmp [edi+0x38],ecx
@@ -217,4 +232,31 @@ fusion_ordinary_pair:
  ret
 2:
  push ORD_PAIR_REJECT
+ ret
+
+# Both explicit and charged-pair solidification are dispatched by the same
+# exclusive mode 6 owner window as fusion. No new game detour.
+.equ FREEZE_PAIR_CONT,0xa1b20014
+.globl fusion_freeze_tail
+fusion_freeze_tail:
+ cmp dword ptr [ebp+148],3
+ jne 1f
+ mov dword ptr [ebp+0x458],6
+ jmp 2f
+1:
+ mov dword ptr [ebp+0x458],4
+2:
+ push VISIT_RELEASE
+ ret
+
+.globl fusion_freeze_pair_tail
+fusion_freeze_pair_tail:
+ cmp dword ptr [ebp+148],3
+ jne 1f
+ mov dword ptr [ebp+0x458],6
+ jmp 2f
+1:
+ mov dword ptr [ebp+0x458],4
+2:
+ push FREEZE_PAIR_CONT
  ret

@@ -659,12 +659,12 @@ function M.new(provider,config)
                     -- A waiting solidification is not an uncertain mutation.
                     -- The native expiry routine acquires the dispatch gate and
                     -- side lock; a busy/quarantined/terminal ticket is untouched.
-                    if provider.expire_deferred_solidification and provider.expire_deferred_solidification() then
+                    if provider.expire_deferred_solid_transition and provider.expire_deferred_solid_transition() then
                         local terminal,value,material,details=provider.poll()
                         if terminal=="phase_charged" then
                             finish(frame,terminal,value,material,details)
                         elseif terminal=="unsupported" then
-                            finish(frame,"solidification_deferred")
+                            finish(frame,"solid_transition_deferred")
                         else
                             finish(frame,"timeout_unconfirmed",nil,nil,nil,true)
                         end

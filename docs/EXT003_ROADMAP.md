@@ -9,8 +9,8 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 1. Coordinador de fusión | Completado en alcance privado 1x1 | Transacción de sólido estático a líquido, comprobaciones de identidad y retirada, compilación reproducible; no equivale a fusión jugable. |
 | 2. Seguridad y concurrencia | V28 integrado; compatibilidad general aceptada por autor | Dominio propietario acotado, barreras existentes suficientes frente a productores pertinentes, reentrada y fallos de entrega tratados, decisión de admisión explícita. |
 | 3. Integración y activación de fusión | Catálogo universal V29, fusión 1x1 y clases ordinarias; validación pendiente | Dispatcher separado opt-in, ticket local, entorno FP conservado, reserva y ABI cotejados, status 5/12/14 publicado; verificación de integridad y validación manual del autor. |
-| 4. Solidificación | V30 integrado; validación manual pendiente, prioridad exclusiva | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
-| 5. Ampliación de transiciones | V29: catálogo universal y clase 1→1 integrados; sólidos multicelda/dinámicos y plasma pendientes | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
+| 4. Solidificación | Cerrado en alcance del prototipo V31; comportamiento visual aceptado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
+| 5. Ampliación de transiciones | Prioridad activa: V32 fusión dinámica unicelular y pares; multicelda y otras clases pendientes | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | Pendiente (codec/captura/restauración privados existentes) | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
 | 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
 
@@ -62,8 +62,16 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 
 - [x] 4.1. Contrato de fábrica y verificación de publicación: análisis completado, helper privado thermal_solid_created_cell compilado, run 46469754726 (10524 bytes, entrada 0x2720). No confundir retorno de cuerpo con publicación del slot.
 - [x] 4.2. V30 prepara cuerpo, reserva térmica y revalida; rollback dirigido antes del reemplazo bajo precondiciones. Fallo incierto se pone en cuarentena. No garantiza recuperación ante fallos internos de fábrica.
-- [ ] 4.3. V30 integrado en instalador y catálogo. Validación manual de la conversión pendiente. Prioridad exclusiva.
+- [x] 4.3. Integración V30/V31 y compatibilidad visual aceptada por el autor; cierre funcional del alcance implementado. Sin atribución inequívoca de la reacción a la extensión ni agrupación multicelda.
 - Validación del autor 2026-12-01: seis mares de lava y agua, funcionamiento normal; condensación observada no acredita la conversión propia. V31 permite expirar sólo tickets de solidificación aún no ejecutados sin detener el controlador. Mantener el bloque 4 como único objetivo.
+
+## Bloque 5 — ampliación de transiciones (prioridad vigente)
+
+- [x] V32: extender fusión a cuerpos tipo 2 unicelulares aislados y a pares de intercambio térmico, preservar guardas existentes y carga de calor latente si se difiere. Validación manual de la entrega pendiente.
+- [ ] Retirar celdas seleccionadas de cuerpos multicelda sin destruir materia superviviente, transferir registros térmicos e identidad a los cuerpos reconstruidos; resolver dinámicos con contactos/uniones según contrato acreditado.
+- [ ] Ampliar rutas directas sólido↔gas y otras clases soportadas; plasma independiente requiere contrato propio.
+
+Cierre del bloque 4 por decisión del autor en este turno: conservar evidencias históricas sin exigir una nueva prueba de la misma estabilidad. No ampliar a persistencia o validación final hasta que lo autorice.
 
 ## Pendientes y trazabilidad
 

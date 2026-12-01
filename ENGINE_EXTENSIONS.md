@@ -967,3 +967,7 @@ Transacción 1→3 por regla de enfriamiento, cuerpo 1x1 preparado sin reemplazo
 ### EXT-003 V31 — expiración de solidificación diferida
 
 Estabilidad general V30 aceptada por autor. Entrada fusion_expire_freeze con gate/side lock, cancelación sólo de 1→3 diferida sin mutación, conserva calor latente de par; scheduler consume resultado sin suspender en espera vencida, mantiene incertidumbre terminal si ejecución no aclarada. Payload 17607 bytes FNV ffa86e54, run 46581026796 reproducible. Sin detours nuevos ni cambios de fábrica. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V32 — ampliación de transiciones
+
+Bloque 4 aceptado en alcance del prototipo V31. V32 amplía 3→1 a cuerpos tipo 2 aislados de una celda y pares conservativos; conserva guardas de geometría y ausencia de contactos/juntas, snapshot y expiración de modo6. Dos overlays adicionales, 53 sitios PE intactos. Payload 17822 bytes FNV 69a22baf, run 46583406182 reproducible. Bloque 5 activo; multicelda, transiciones restantes y plasma pendientes. Validación real pendiente. Ver docs/THERMODYNAMICS.md.

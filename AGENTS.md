@@ -26,6 +26,8 @@ Estas instrucciones se aplican a cualquier agente que trabaje en el repositorio 
 
 - EXT-003, decisión del autor 2026-12-01: prioridad exclusiva bloque 4 (solidificación líquido→sólido) hasta completar implementación y validación funcional. No avanzar fusión multicelda, plasma, persistencia ni otros objetivos mientras esté abierto. Reutilizar mecanismos integrados, evitar reauditorías repetitivas y preparaciones privadas sin conexión; trabajar por clase y corregir fallos concretos. No declarar completitud absoluta sin evidencia. El autor valida jugando en Noita, no material por material. Esta decisión prevalece sobre las anteriores.
 
+- EXT-003, decisión del autor 2026-12-01 (bloque 5): aceptar cierre funcional del bloque 4 en el alcance del prototipo V31, con la limitación documentada de que las reacciones visuales no identifican el origen vanilla o EXT-003, y sin agrupación multicelda. Prioridad actual: ampliar transiciones por clase nativa, reutilizar el dominio existente, no reabrir solidificación salvo defecto concreto. No avanzar persistencia ni validación final por iniciativa propia. Esta decisión reemplaza la prioridad exclusiva anterior.
+
 ## Conservación obligatoria del conocimiento técnico
 
 - En cada avance o subetapa, registrar no solo qué se hizo sino cómo se hizo, por qué se eligió ese método y cómo reproducirlo o reutilizarlo. Registrar también hallazgos útiles de investigaciones sin cambios de código y métodos de trabajo generales, aunque no pertenezcan al objetivo inmediato. No dejar conocimiento reutilizable exclusivamente en el chat, en logs temporales ni en mensajes de commit.

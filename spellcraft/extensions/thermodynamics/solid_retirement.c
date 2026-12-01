@@ -1179,3 +1179,41 @@ int thermal_solid_runtime_dispatch(u32 base,volatile u32 *storage,u32 world) {
     }
     return result;
 }
+
+/* V31: expire only a deferred cooling 1->3 ticket that has not begun
+ * mutation. Share the exact gate with dispatch_core, then acquire the side
+ * lock. Never clear a live transaction or an uncertain/terminal result.
+ * 1 = terminal rejection published, 0 = no matching idle deferred ticket.
+ * A charged pair retains its already transferred energy and status 15.
+ * No world reads, calls, waits, re-enqueue or retries here. */
+int fusion_expire_freeze(volatile u32 *s) {
+    volatile u32 *p;
+    u32 expected=0;
+    int result=0;
+    if (!s || ((u32)s&3)) return 0;
+    p=s+0x984000/4;
+    if (__atomic_load_n(p+2,__ATOMIC_ACQUIRE)) return 0;
+    if (!__atomic_compare_exchange_n(p+1,&expected,1,0,
+            __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return 0;
+    if (try_lock(s)) {
+        if (s[17] && s[18]==1 && s[19]==9 &&
+            s[0x458/4]==6 && s[0x468/4] &&
+            s[24]==1 && s[25]==1 && s[26]==1 &&
+            (s[30]==0 || s[30]==4) &&
+            s[36]==1 && s[37]==3 && s[58]==0xffffffffu &&
+            !__atomic_load_n(p+2,__ATOMIC_ACQUIRE)) {
+            s[38]=0; s[0x458/4]=0; s[0x468/4]=0; s[26]=0;
+            ++s[29];
+            if (s[30]==4) {
+                s[31]=5;
+                s[18]=15;
+            } else {
+                s[18]=5;
+            }
+            result=1;
+        }
+        unlock(s);
+    }
+    __atomic_store_n(p+1,0,__ATOMIC_RELEASE);
+    return result;
+}

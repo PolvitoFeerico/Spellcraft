@@ -205,6 +205,10 @@ Primera corrección conservadora centrada en registro: expandir los diez CellDat
 
 Validación estática: quince nombres conservados en orden, sin atributos duplicados, dos reacciones presentes. Siguiente: autor actualiza main y abre una partida nueva normalmente. Si persiste, investigar específicamente la inicialización nativa y aislar la causa sin eliminar funcionalidades por ensayo indiscriminado. Reversión: materials.xml de e292cf1. Fallo sigue abierto hasta confirmación manual.
 
+### 010 — segundo cierre comunicado, sin causa atribuida
+
+Capturas 18:07:01/18:07:11: misma lectura inválida 0x7356B048→0xE9C2765C y selector Just-In-Time de excepción Win32 no controlada. La primera corrección f234678 no resolvió el cierre comunicado. Comparación de GitHub entre 7ee76e0 (anterior a Azerita) y f234678: ningún archivo del núcleo EXT-003 cambió; sí init.lua, catálogo de hechizos y archivos Azerita. PE aportado noita(1).exe, SHA-256 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd: objdump -p confirma RVA 0xb074f0 malloc, 0xb074f4 free, 0xb07830 lua_pcall; coinciden con persistence_native.c y fusion_runtime.lua. Se revisaron material_catalog, native.lua, configuración, registro de fases y arranque/persistencia; no hay evidencia suficiente para atribuir el crash a uno de ellos. El núcleo V44 era preexistente, pero su funcionamiento integral aún no está acreditado por el autor. No eliminar mecánicas ni cambiar otro offset por tanteo. Comprobar partida nueva sólo con SpellCraft activo; si persiste, comparar con 7ee76e0 en instalación separada, sin alterar main ni partidas existentes. No se ejecutó el juego ni se instalaron sondas. Este avance es registro del fallo, no una corrección funcional.
+
 ## Reglas de fase que permanecen vigentes
 
  Mantener reglas irreversibles: sólido/polvo→líquido 6000 °C, líquido→gas 9000 °C, gas→líquido por condensación, gas→plasma referencia 30000 °C, plasma→sólido referencia provisional 6000 °C; sublimación seleccionable por presión uniforme; presión local y contacto adicional de recristalización sin confirmar. No habilitar inversas no autorizadas. La pulverización es mecánica, no cambio de fase.

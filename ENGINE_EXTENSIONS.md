@@ -999,3 +999,7 @@ Estado semántico plasmático con ID y perfil finito propios, transporte líquid
 ### EXT-003 V40 — comienzo bloque 6
 
 SCTHERM2 por imagen y catálogo actualizado, captura coherente bajo un lock y restauración por reserva atómica. Aún sin conexión E/S. Captura/restauración x86 enlazadas en .text privada de 2292 bytes SHA-256 3ac90c352477d338f895f71a7ddea265769239b7f7f39cf52ee3f2b3d6a33be4, dos builds idénticos, sin relocaciones ni símbolos indefinidos, cuatro Lua con sintaxis válida, runtime V38 intacto. Build 46698730021. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 V41 — persistencia ordinaria integrada
+
+SCTHERM2 unido al ciclo de imagen nativo; captura, append, lectura, restore y destructor; perfiles preparados en OnModPostInit. Cuerpos rígidos y validación manual pendientes. Payload 36783 bytes, FNV 94b3dcd0, SHA-256 fb13b33053f9a180a5e12512b23dd893836538e19add0661bf68d0d048254aba, 95 relocaciones, 46 sitios manifest +13 base +IAT (60), doble construcción idéntica, plantilla V27 intacta, seis Lua con sintaxis válida. Build GitHub Actions 46703972302. Ver docs/THERMODYNAMICS_STABILITY.md.

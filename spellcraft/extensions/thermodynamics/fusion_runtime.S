@@ -187,6 +187,120 @@ recreated_original:
  xchg eax,[esp]
  ret
 
+
+# V41: image capture, serialization, read, restoration and destructor.
+# Every wrapper preserves integer state, flags and floating-point environment.
+.macro persist_enter
+ pushfd
+ pushad
+ mov edi,esp
+ and esp,-16
+ sub esp,512
+ fxsave [esp]
+ cld
+.endm
+.macro persist_exit bytes
+ add esp,\bytes
+ fxrstor [esp]
+ mov esp,edi
+ popad
+ popfd
+.endm
+.macro persist_jump rva
+ push eax
+ mov eax,BASE
+ lea eax,[eax+\rva]
+ xchg eax,[esp]
+ ret
+.endm
+persist_capture:
+ # Only detached block consumer 0x741AB8.
+ pushfd
+ push eax
+ mov eax,BASE
+ add eax,0x341abd
+ cmp [ebp+4],eax
+ pop eax
+ jne 1f
+ popfd
+ persist_enter
+ push dword ptr [ebp-0xa4]
+ push dword ptr [ebp-0x9c]
+ push STORAGE
+ push BASE
+ call thermal_persist_capture
+ persist_exit 16
+ jmp 2f
+1:
+ popfd
+2:
+ cmp byte ptr [ebp-0x98],0
+ persist_jump 0x340461
+persist_append:
+ persist_enter
+ mov eax,[edi+12]
+ lea eax,[eax+0x18]
+ push eax
+ push dword ptr [edi+4]
+ push STORAGE
+ push BASE
+ call thermal_persist_append
+ persist_exit 16
+ lea edx,[esp+0x14]
+ mov ecx,edi
+ persist_jump 0x521f77
+persist_read:
+ persist_enter
+ lea eax,[ebp-0x58]
+ push eax
+ push dword ptr [edi+4]
+ push STORAGE
+ push BASE
+ call thermal_persist_read
+ persist_exit 16
+ cmp dword ptr [ebp-0x40],0x10
+ push eax
+ mov eax,BASE
+ mov esi,[eax+0xb07504]
+ pop eax
+ persist_jump 0x521b2a
+persist_restore:
+ # Only original loader 0x73B343; never restore arbitrary images.
+ pushfd
+ push eax
+ mov eax,BASE
+ add eax,0x33b348
+ cmp [ebp+4],eax
+ pop eax
+ jne 1f
+ popfd
+ persist_enter
+ push dword ptr [ebp-0xb8]
+ lea eax,[ebp-0x168]
+ push eax
+ push STORAGE
+ push BASE
+ call thermal_persist_restore
+ persist_exit 16
+ jmp 2f
+1:
+ popfd
+2:
+ lea ecx,[ebp-0x168]
+ persist_jump 0x33ed05
+persist_drop:
+ persist_enter
+ sub esp,4
+ push dword ptr [edi+24]
+ push STORAGE
+ push BASE
+ call thermal_persist_drop
+ persist_exit 16
+ push ebp
+ mov ebp,esp
+ push -1
+ persist_jump 0x33ed55
+
 scope_leave:
  pushfd
  pushad

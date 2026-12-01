@@ -5,7 +5,7 @@ local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x985000,0x5000
 local RUNTIME_SIZE=0x10000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V38\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V41\0"
 local runtime=dofile("mods/spellcraft/extensions/thermodynamics/fusion_runtime.lua")
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
@@ -156,6 +156,11 @@ local function open(allow_install)
         or read(base+0xc013dc,4)~=u32(base+0x31b2d0) then
         return nil,"replacement factory caller signature mismatch"
     end
+    if read(base+0x1df30,6)~=hex"55 8b ec 56 57 8b"
+        or read(base+0x341ab8,5)~=hex"e8 93 e7 ff ff"
+        or read(base+0x33b343,5)~=hex"e8 08 36 00 00" then
+        return nil,"persistence native caller mismatch"
+    end
     local lua_module=k.GetModuleHandleA("lua51.dll")
     if lua_module==nil then return nil,"Lua runtime unavailable" end
     local pcall_symbol=k.GetProcAddress(lua_module,"lua_pcall")
@@ -272,6 +277,17 @@ local function open(allow_install)
     local pair_gas_enable=ffi.cast("int (__cdecl *)(int)",code+0x3c00)
     local pair_cross_enable=ffi.cast("int (__cdecl *)(int)",code+0x4000)
     local provider={}
+    local persistence_offset=runtime.entry("fusion_persistence_config")
+    if not persistence_offset then return nil,"missing persistence entry" end
+    local persist_config=ffi.cast("int (__cdecl *)(uint32_t,void*,const void*,uint32_t)",code+persistence_offset)
+    function provider.configure_persistence(blob)
+        if type(blob)~="string" or #blob>33554432 then return nil,"invalid persistence catalogue" end
+        if persist_config(base,ptr(storage),blob,#blob)~=1 then return nil,"native persistence catalogue rejected" end
+        return true
+    end
+    function provider.disable_persistence()
+        return persist_config(base,ptr(storage),nil,0)==1
+    end
     local control=ffi.cast("volatile uint32_t*",storage+0x984000)
     local mailbox=ffi.cast("volatile uint32_t*",storage)
     local function coordinate(v) return type(v)=="number" and v>=-2147483648 and v<=2147483647 and v==math.floor(v) end

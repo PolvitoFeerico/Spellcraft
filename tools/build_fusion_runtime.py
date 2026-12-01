@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the V38 runtime payload; no game execution, no installation."""
+"""Build the V41 runtime payload; no game execution, no installation."""
 import hashlib
 import os
 from pathlib import Path
@@ -53,6 +53,11 @@ SITES=[
     (0x84c38c, "8bc65f66c7462401005ec3", "leave"),
     (0x91f07e, "83f8017e64", "singleton"),
     (0x71b28d, "e82e96feff", "recreate"),
+    (0x74045a, "80bd68ffffff00", "persist_capture"),
+    (0x921f71, "8d5424148bcf", "persist_append"),
+    (0x921b20, "837dc0108b350475f000", "persist_read"),
+    (0x73ecff, "8d8d98feffff", "persist_restore"),
+    (0x73ed50, "558bec6aff", "persist_drop"),
 ]
 def run(*args):
     return subprocess.check_output(args,text=True,env={**os.environ,"LC_ALL":"C"})
@@ -70,6 +75,9 @@ def build():
         if any(va<end and start<va+len(raw) for start,end in ranges):
             raise SystemExit("Overlapping sites")
         ranges.append((va,va+len(raw)))
+        if kind.startswith("persist_"):
+            asm+=f"\n.globl fusion_hook_{i}\nfusion_hook_{i}:\n jmp {kind}\n"
+            continue
         if kind=="recreate":
             asm+=f"\n.globl fusion_hook_{i}\nfusion_hook_{i}:\n jmp recreated_factory_call\n"
             continue
@@ -91,8 +99,13 @@ def build():
             "-fno-pic","-fno-pie","-fno-stack-protector",
             "-fno-asynchronous-unwind-tables","-fno-unwind-tables",
             "-Wall","-Wextra","-Werror","-c",str(R/"solid_retirement.c"),"-o",str(t/"solid.o"))
+        for name in ("capture","restore","persistence_native"):
+            run("gcc","-m32","-msse2","-mfpmath=sse","-O2","-ffreestanding",
+                "-fno-pic","-fno-pie","-fno-stack-protector","-fno-tree-loop-distribute-patterns","-fno-tree-vectorize","-fno-tree-slp-vectorize","-fno-store-merging","-fno-jump-tables",
+                "-fno-asynchronous-unwind-tables","-fno-unwind-tables",
+                "-Wall","-Wextra","-Werror","-c",str(R/(name+".c")),"-o",str(t/(name+".o")))
         run("ld","-m","elf_i386","-Ttext=0","-e","fusion_world",
-            str(t/"scope.o"),str(t/"solid.o"),"-o",str(t/"fusion.elf"))
+            str(t/"scope.o"),str(t/"solid.o"),str(t/"capture.o"),str(t/"restore.o"),str(t/"persistence_native.o"),"-o",str(t/"fusion.elf"))
         elf=str(t/"fusion.elf")
         if run("nm","-u",elf).strip() or "There are no relocations" not in run("readelf","-rW",elf):
             raise SystemExit("Unresolved native payload")
@@ -105,7 +118,7 @@ def build():
         code=(t/"fusion.bin").read_bytes()
         if len(code)!=allocated[0][2] or not code or len(code)>0xb000: raise SystemExit("Payload bounds")
         names={name:int(addr,16) for addr,name in re.findall(r"^([0-9a-f]+)\s+T\s+(fusion_\w+)$",run("nm","-n",elf),re.M)}
-    required=["fusion_world","fusion_cross_gate","fusion_solid_entry","fusion_solid_tail","fusion_lua_pcall","fusion_ordinary_visit","fusion_ordinary_validate","fusion_ordinary_pair","fusion_freeze_tail","fusion_freeze_pair_tail","fusion_expire_freeze","fusion_pair_source","fusion_preflight_type"]+[f"fusion_hook_{i}" for i in range(len(SITES))]
+    required=["fusion_world","fusion_cross_gate","fusion_solid_entry","fusion_solid_tail","fusion_lua_pcall","fusion_ordinary_visit","fusion_ordinary_validate","fusion_ordinary_pair","fusion_freeze_tail","fusion_freeze_pair_tail","fusion_expire_freeze","fusion_pair_source","fusion_preflight_type","fusion_persistence_config"]+[f"fusion_hook_{i}" for i in range(len(SITES))]
     if set(names)!=set(required) or any(v>=len(code) for v in names.values()): raise SystemExit("Unexpected entry symbols")
     markers=list(range(0xa1b20001,0xa1b2001c))+[0xa1b21000+i for i,s in enumerate(SITES) if s[2]=="enter"]
     rel=[]
@@ -125,5 +138,5 @@ def build():
     out += [f'{{rva=0x{va-0x400000:x},original="{h}",slot={0x5000+names[f"fusion_hook_{i}"]}}},' for i,(va,h,_) in enumerate(SITES)]
     out += ["}}",""]
     (R/"fusion_code.lua").write_text("\n".join(out))
-    print("V38 payload",len(code),"bytes, FNV",f"{fnv(code):08x}","SHA-256",hashlib.sha256(code).hexdigest(), "relocations",len(rel),"sites",len(SITES))
+    print("V41 payload",len(code),"bytes, FNV",f"{fnv(code):08x}","SHA-256",hashlib.sha256(code).hexdigest(), "relocations",len(rel),"sites",len(SITES))
 if __name__=="__main__": build()

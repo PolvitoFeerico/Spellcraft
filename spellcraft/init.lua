@@ -176,6 +176,7 @@ if not thermal_ok or not thermal_provider then
 end
 if thermal_ok and thermal_provider then
     local thermal_scheduler,thermal_bridge,last_thermal_frame
+    local thermal_prepared=false
     local function start_thermal_bridge()
         if not thermal_bridge_module or not thermal_scheduler then return end
         local ok,owner=pcall(thermal_bridge_module.start,thermal_scheduler.api)
@@ -191,12 +192,14 @@ if thermal_ok and thermal_provider then
         last_thermal_frame=nil
         local old=thermal_scheduler
         thermal_scheduler=nil
+        thermal_prepared=false
         if old then pcall(old.stop) end
+        pcall(thermal_provider.disable_persistence)
         -- Native pointers cannot survive a world/session discontinuity.
         -- Reset clears the thermal tables under their native lock.
         return pcall(thermal_provider.reset)
     end
-    local function start_thermal_session()
+    local function start_thermal_session(prepare_only)
         local ok,controller=pcall(function()
             local config=dofile("mods/spellcraft/extensions/thermodynamics/configuration.lua")
             local module=dofile("mods/spellcraft/extensions/thermodynamics/scheduler.lua")
@@ -204,28 +207,58 @@ if thermal_ok and thermal_provider then
             if not instance then error(err or "invalid thermal configuration") end
             local started,reason=instance.start()
             if not started then error(reason or "thermal initialization rejected") end
+            -- Persistence must be ready before native chunk reconstruction.
+            -- A failure disables only persistence, not ordinary thermodynamics.
+            local persisted,why=pcall(function()
+                local codec,err=instance.persistence_codec()
+                if not codec then error(err) end
+                local blob,err=codec.native_catalog(thermal_provider)
+                if not blob then error(err) end
+                local accepted,err=thermal_provider.configure_persistence(blob)
+                if not accepted then error(err) end
+            end)
+            if not persisted then
+                thermal_provider.disable_persistence()
+                print("[SpellCraft EXT-003] persistence unavailable: "..tostring(why))
+            end
             return instance
         end)
         if ok and controller then
             thermal_scheduler=controller
-            SpellCraftThermodynamics=controller.api
-            start_thermal_bridge()
+            if prepare_only then
+                thermal_prepared=true
+            else
+                SpellCraftThermodynamics=controller.api
+                start_thermal_bridge()
+            end
+            return true
         else
             -- Discard any partially registered defaults during initialization.
             print("[SpellCraft EXT-003] thermal initialization: "..tostring(controller))
+            pcall(thermal_provider.disable_persistence)
             pcall(thermal_provider.reset)
         end
     end
+    local previous_thermal_post_init=OnModPostInit
+    function OnModPostInit()
+        if previous_thermal_post_init then previous_thermal_post_init() end
+        if retire_thermal_session() then start_thermal_session(true) end
+    end
     local previous_thermal_world=OnWorldInitialized
     function OnWorldInitialized()
-        local retired=retire_thermal_session()
+        local prepared=thermal_prepared and thermal_scheduler
+        thermal_prepared=false
+        local retired=prepared or retire_thermal_session()
         if previous_thermal_world then previous_thermal_world() end
-        if retired then start_thermal_session() end
+        if prepared then
+            SpellCraftThermodynamics=prepared.api
+            start_thermal_bridge()
+        elseif retired then start_thermal_session() end
     end
     local previous_thermal_post=OnWorldPostUpdate
     function OnWorldPostUpdate()
         if previous_thermal_post then previous_thermal_post() end
-        if thermal_scheduler then
+        if thermal_scheduler and not thermal_prepared then
             local at=GameGetFrameNum()
             if last_thermal_frame and at<last_thermal_frame then
                 -- A backwards frame counter is treated conservatively as

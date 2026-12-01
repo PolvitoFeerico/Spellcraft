@@ -183,6 +183,26 @@ function M.new(config)
     local m,err=manifest_for(config)
     if not m then return nil,err end
     local codec={}
+    -- Copy once to native-owned storage before world loading. Stable names
+    -- determine ordering; the index table is transient and never serialized.
+    function codec.native_catalog(provider)
+        local names,index,entries={}, {}, {}
+        for name in pairs(m.signatures) do names[#names+1]=name end
+        table.sort(names)
+        local pos=262144
+        for _,name in ipairs(names) do
+            local id=provider.material_id(name)
+            local sig=m.signatures[name]
+            if not integer(id,1,65535) or index[id] or #sig>512 then return nil,"invalid native persistence identity" end
+            index[id]=pos
+            entries[#entries+1]=u16(id)..u16(#sig)..sig
+            pos=pos+4+#sig
+            if pos>33554432 then return nil,"native persistence catalogue too large" end
+        end
+        local offsets={}
+        for id=0,65535 do offsets[id+1]=u32(index[id] or 0) end
+        return table.concat(offsets)..table.concat(entries)
+    end
     local active
     -- One staged image per owner. On an invalid or overflowing record, discard
     -- the entire capture; never silently publish a truncated set.

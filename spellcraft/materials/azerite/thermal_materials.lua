@@ -2,7 +2,8 @@
 -- Do not install a second provider, register mid-world or bypass its scheduler.
 local definition=dofile("mods/spellcraft/materials/azerite/definition.lua")
 local graph=dofile("mods/spellcraft/materials/azerite/transitions.lua")
-local profiles,why=graph.profiles(definition,graph.reference_cell_mass_kg)
+local environment=dofile("mods/spellcraft/materials/azerite/environment.lua")
+local profiles,why=graph.profiles(definition,graph.reference_cell_mass_kg,environment.reference_pressure_pa)
 if not profiles then
     print("[SpellCraft Azerite] phase declarations unavailable: "..tostring(why))
     return

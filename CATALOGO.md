@@ -69,6 +69,6 @@ Perk pasivo no acumulable: el primer impacto de daño sagrado efectivo atribuido
 
 *Estado de desarrollo: Pluma angelical, Apoteosis y Arcángel están registrados en sus catálogos naturales (Arcángel condicionado al proveedor nativo). La aparición aleatoria efectiva no se ha documentado por separado; los valores de balance de Pluma angelical son provisionales.*
 
-## Materiales — Azerita (prototipo, etapa 002)
+## Materiales — Azerita (prototipo, etapa 003 parcial)
 
-Cinco formas registradas: Azerita sólida, líquida, gaseosa, plasmática y Pólvora de Azerita. Identidad común; texturas azules y doradas originales, luminiscencia, dureza elevada del sólido, flujos diferenciados y conductividad plasmática. Parámetros nativos provisionales. Disponibles en el modo creativo nativo cuando esté habilitado; sin distribución natural ni mecánicas especiales aún. Validación manual pendiente. Ver docs/AZERITE.md.
+Cinco formas registradas: Azerita sólida, líquida, gaseosa, plasmática y Pólvora de Azerita. Identidad común; texturas azules y doradas originales, luminiscencia, dureza elevada del sólido, flujos diferenciados y conductividad plasmática. Parámetros nativos provisionales. Disponibles en el modo creativo nativo cuando esté habilitado; sin distribución natural ni reacciones primordiales aún. Con EXT-003 disponible, cinco reglas térmicas experimentales registradas; retorno plasmático, sublimación y pulverización pendientes. Validación manual pendiente. Ver docs/AZERITE.md.

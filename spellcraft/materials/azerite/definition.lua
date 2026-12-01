@@ -1,5 +1,5 @@
 -- Stage 001/002: declarative identity. SI references are not native cell units.
--- No simulation, transitions, energy mutation or native hooks are installed here.
+-- Thermal phase rules are supplied by a separate declaration to EXT-003.
 local M={}
 local common={
     element="azerite", symbol="Az", magical_atomic_number=80,
@@ -76,5 +76,7 @@ function M.register()
         end
     end
     ModMaterialsFileAdd("mods/spellcraft/materials/azerite/materials.xml")
+    ModLuaFileAppend("mods/spellcraft/extensions/thermodynamics/material_definitions.lua",
+        "mods/spellcraft/materials/azerite/thermal_materials.lua")
 end
 return M

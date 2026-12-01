@@ -975,3 +975,7 @@ Bloque 4 aceptado en alcance del prototipo V31. V32 amplía 3→1 a cuerpos tipo
 ### EXT-003 V33 — fusión multicelda conectada
 
 Fusión parcial por clase 3→1 con retirada de una celda, supervivientes 4-conexos y snapshot térmico exacto. Reutiliza fragmentador nativo dirigido 0x71E120 y borrado de nodo 0x89D360, no elimina el cuerpo completo. Límites 3..1024 celdas, matriz local 64x64, <=256 fixtures, sin juntas ni contactos. Payload 22686 bytes FNV 309a516d, doble build 46585921044 success, MAGIC V33, 53 sitios intactos. Fragmentación múltiple y validación en juego pendientes. Ver docs/THERMODYNAMICS.md.
+
+### EXT-003 V34 — fragmentación múltiple
+
+Fusión de una celda con hasta cuatro componentes supervivientes de al menos dos celdas. El fragmentador nativo reasigna punteros/IDs a cuerpos registrados; se verifica cardinalidad, propiedad y estado térmico bit a bit, permite rebasing local uniforme. Permiso contado para 0x71DC6C→0x9BCC40 bajo mismo dueño, no nuevos detours. Payload 24190 bytes FNV 6b783760, run 46588296755 success, MAGIC V34. No admite fragmentos unitarios, sustitución de material, cuerpos fuera de límites o con juntas/contactos. Validación en Noita pendiente. Ver docs/THERMODYNAMICS.md.

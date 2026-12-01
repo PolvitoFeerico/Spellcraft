@@ -983,3 +983,7 @@ Fusión de una celda con hasta cuatro componentes supervivientes de al menos dos
 ### EXT-003 V36 — geometría dinámica de fragmentación
 
 Se reemplazan los topes fijos de matriz/celdas/fixtures por asignación dinámica y comprobaciones de cardinalidad/recursos. Conserva 54 sitios nativos. Ver [THERMODYNAMICS.md](docs/THERMODYNAMICS.md), V36. Migración a DLL propias mediante FFI acordada para después del cierre y validación de EXT-003; no se implementa en esta versión.
+
+### EXT-003 V37 — supervivientes recreados
+
+Preparación de reemplazos clase 1 y reservas térmicas antes de fragmentación modo 4, detour de fábrica acotado a cadena nativa, verificación de entrega uno a uno. Perfiles incompatibles y demás destinos excluidos. Payload 28318 bytes, FNV aa9a85e8, SHA-256 6bc2301640e49408f72506f8e2060409a7aba4a610b23592c28fcbf2e6f72637, 76 relocaciones, 41 sitios manifest +13 base +IAT (55), doble construcción idéntica, plantilla V27 intacta, tres Lua con sintaxis válida. Build GitHub Actions 46653982088. Ver docs/THERMODYNAMICS.md.

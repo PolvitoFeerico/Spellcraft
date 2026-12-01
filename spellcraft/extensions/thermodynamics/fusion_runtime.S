@@ -116,6 +116,77 @@ singleton_keep:
  xchg eax,[esp]
  ret
 
+
+# V37: intercept only the verified native factory CALL within the mode-4
+# replacement chain. Outside the transaction replay original CALL semantics.
+# At entry ESP points to four original thiscall stack args.
+recreated_factory_call:
+ pushfd
+ pushad
+ mov edx,STORAGE
+ cmp dword ptr [edx+0x98401c],0
+ je recreated_original
+ mov edx,DOMAIN
+ cmp dword ptr [edx],0x80000000
+ jne recreated_original
+ mov ecx,fs:[0x24]
+ cmp ecx,[OWNER]
+ jne recreated_original
+ cmp dword ptr [NEST],0
+ jne recreated_original
+ mov edx,BASE
+ lea ecx,[edx+0x31b302]
+ cmp [ebp+4],ecx
+ jne recreated_original
+ mov eax,[ebp]
+ lea ecx,[edx+0x31b7df]
+ cmp [eax+4],ecx
+ jne recreated_original
+ mov eax,[eax]
+ lea ecx,[edx+0x31dbb0]
+ cmp [eax+4],ecx
+ jne recreated_original
+ mov edi,esp
+ and esp,-16
+ sub esp,512
+ fxsave [esp]
+ sub esp,4
+ push dword ptr [edi+48]
+ push dword ptr [edi+44]
+ push dword ptr [edi+40]
+ push dword ptr [edi+36]
+ push dword ptr [edi+24]
+ push STORAGE
+ push BASE
+ cld
+ call thermal_recreated_factory
+ add esp,32
+ fxrstor [esp]
+ mov esp,edi
+ test eax,eax
+ jz recreated_original
+ mov [edi+28],eax
+ popad
+ popfd
+ lea esp,[esp+16]
+ push eax
+ mov eax,BASE
+ lea eax,[eax+0x31b292]
+ xchg eax,[esp]
+ ret
+recreated_original:
+ popad
+ popfd
+ push eax
+ mov eax,BASE
+ lea eax,[eax+0x31b292]
+ xchg eax,[esp]
+ push eax
+ mov eax,BASE
+ lea eax,[eax+0x3048c0]
+ xchg eax,[esp]
+ ret
+
 scope_leave:
  pushfd
  pushad

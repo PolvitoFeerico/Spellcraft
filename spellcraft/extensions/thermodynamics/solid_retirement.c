@@ -618,12 +618,14 @@ int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u3
 typedef struct {
     u32 cell,key,lx,ly;
     i32 x,y;
-    u32 present,direction,tlo,thi,llo,lhi,group;
+    u32 present,direction,tlo,thi,llo,lhi,group,replacement,stage;
 } multi_cell;
 typedef struct {
     u32 count,removed,association,material,groups,singletons;
     u32 group_size[MULTI_GROUPS],group_flag[MULTI_GROUPS];
     u32 width,height,area,hash_capacity,workspace_bytes;
+    u32 world,keep,recreate_count,handed,replacement_id,replacement_material;
+    i32 origin_x,origin_y;
     multi_cell *cells;
     u32 *grid,*queue,*pointer_map;
 } multi_work;
@@ -718,6 +720,7 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
     m->queue=(u32 *)(m->cells+m->count);
     m->pointer_map=m->queue+m->count;m->hash_capacity=cap;
     for(k=0;k<cap;++k) m->pointer_map[k]=0;
+    for(k=0;k<m->count;++k) {m->cells[k].stage=0;m->cells[k].replacement=0;}
     for(k=0;k<m->count;++k) {
         multi_cell *v=&m->cells[k];
         u32 lx,ly;
@@ -797,32 +800,195 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
         if(tail==1) ++m->singletons;
         m->group_size[g]=tail;visited+=tail;++m->groups;
     }
+    if(!m->groups || visited!=m->count-1) return 0;
+    m->recreate_count=0;m->keep=0;m->handed=0;m->world=t->world;
     if(m->groups>1) {
-        for(k=0;k<m->groups;++k) if(m->group_flag[k]==4) return 0;
+        u32 mode4=0,expected=0,id,dest;
+        for(k=0;k<m->groups;++k) {
+            if(m->group_flag[k]==4) ++mode4;
+            if(m->group_size[k]>m->group_size[m->keep]) m->keep=k;
+        }
+        if(mode4) {
+            /* 0x91EF70 places the largest group first, ties keep the first
+             * row-major component. Uniform mode 4 bypasses the later mode
+             * 3/5 reordering. Only the remaining components are recreated. */
+            if(mode4!=m->groups) return 0;
+            id=word(material,0x1e8);
+            if(!id || id>65535 || id>=word(materials,0x24)) return 0;
+            dest=word(materials,0x18)+id*0x290u;
+            if(word(dest,0x30)!=id || word(dest,0x38)!=1 ||
+                byte(dest,0x8c) || word(dest,0x204)) return 0;
+            m->replacement_material=dest;m->replacement_id=id;
+            for(k=0;k<m->count;++k) {
+                multi_cell *v=&m->cells[k];
+                i32 ox,oy;
+                if(k==m->removed || v->group==m->keep) continue;
+                ox=v->x-(i32)v->lx;oy=v->y-(i32)v->ly;
+                if(!expected) {m->origin_x=ox;m->origin_y=oy;expected=1;}
+                else if(ox!=m->origin_x || oy!=m->origin_y) return 0;
+                ++m->recreate_count;
+            }
+            if(m->recreate_count!=m->count-1-m->group_size[m->keep]) return 0;
+        }
     }
-    return m->groups && visited==m->count-1;
+    return 1;
 }
-/* The source cell will be destroyed; all other cells retain their exact
- * pointer/record identity. Capture/check sensible and latent bits under the
- * side lock; absent override means the unchanged registered default. */
-static int multi_heat(volatile u32 *s,multi_work *m,int capture) {
+/* The native replacement is mechanical, not a declared heat-induced
+ * phase transition. Do not invent an enthalpy offset or phase energy.
+ * Preserve the model's sensible state only with identical capacity;
+ * active latent progress also requires identical directional rules. */
+static int multi_recreate_profile(volatile u32 *s,const multi_work *m) {
+    u32 from=word(m->material,0x30),to=m->replacement_id;
+    volatile u32 *a=s+0x904000/4+from*2,*b=s+0x904000/4+to*2;
+    thermal_double cap=load_double(a);
+    return a[0]==b[0] && a[1]==b[1] && finite_double(cap) && cap.value>0 &&
+        s[0x201000/4+from*4]==1 && s[0x201000/4+to*4]==1;
+}
+static int multi_recreate_state(volatile u32 *s,const multi_work *m,const multi_cell *v) {
+    thermal_double temp,latent;
+    u32 from=word(m->material,0x30),to=m->replacement_id,k,off;
+    volatile u32 *a,*b;
+    temp.words[0]=v->tlo;temp.words[1]=v->thi;
+    latent.words[0]=v->llo;latent.words[1]=v->lhi;
+    if(!valid_celsius(temp) || !finite_double(latent)) return 0;
+    if(!v->direction) return !v->llo && !v->lhi;
+    if(v->direction!=1 && v->direction!=0xffffffffu) return 0;
+    off=v->direction==1?0:8;
+    a=s+0x504000/4+from*16+off;b=s+0x504000/4+to*16+off;
+    if(!a[0] || a[2]!=v->tlo || a[3]!=v->thi ||
+        latent.value<=0 || latent.value>load_double(a+4).value ||
+        !finite_double(load_double(a+4))) return 0;
+    for(k=0;k<8;++k) if(a[k]!=b[k]) return 0;
+    return 1;
+}
+static int multi_replacement_record(volatile u32 *s,const multi_cell *v) {
+    u32 k,n=0;
+    volatile u32 *r=bucket(s,v->replacement);
+    if(!v->replacement) return 0;
+    for(k=0;k<8;++k,r+=4) if(r[0]==v->replacement) {
+        if(r[1]!=v->direction || r[2]!=v->tlo || r[3]!=v->thi ||
+            r[0x303000/4]!=v->llo || r[0x303004/4]!=v->lhi) return 0;
+        ++n;
+    }
+    return n==1;
+}
+/* Capture/check all records while locked. Explicitly materialize the old
+ * default when a replacement receives a new identity. */
+static int multi_heat(volatile u32 *s,multi_work *m,int capture,int after) {
     u32 i,k,n;
-    if (!s[17]) return 0;
+    volatile u32 *profile=s+0x201000/4+word(m->material,0x30)*4;
+    if (!s[17] || (m->recreate_count && !multi_recreate_profile(s,m))) return 0;
     for(i=0;i<m->count;++i) {
         multi_cell *v=&m->cells[i];
         volatile u32 *r,*entry;
+        int recreate;
         if (i==m->removed) continue;
+        recreate=m->recreate_count && v->group!=m->keep;
         entry=bucket(s,v->cell); r=0;n=0;
         for(k=0;k<8;++k,entry+=4) if(entry[0]==v->cell) {r=entry;++n;}
         if(n>1) return 0;
+        if(after && recreate) {
+            if(n || v->stage!=2 || !multi_replacement_record(s,v) ||
+                !multi_recreate_state(s,m,v)) return 0;
+            continue;
+        }
         if(capture) {
             v->present=n;
             if(r) {v->direction=r[1]; v->tlo=r[2];v->thi=r[3];
                 v->llo=r[0x303000/4];v->lhi=r[0x303004/4];}
+            else if(recreate) {
+                if(profile[0]!=1) return 0;
+                v->direction=0;v->llo=0;v->lhi=0;v->tlo=profile[2];v->thi=profile[3];
+            }
         } else if(n!=v->present || (r && (r[1]!=v->direction || r[2]!=v->tlo ||
             r[3]!=v->thi || r[0x303000/4]!=v->llo || r[0x303004/4]!=v->lhi))) return 0;
+        if(recreate) {
+            if(!multi_recreate_state(s,m,v)) return 0;
+            if(!r && (profile[0]!=1 || profile[2]!=v->tlo || profile[3]!=v->thi)) return 0;
+            if(!capture && (v->stage!=1 || !multi_replacement_record(s,v))) return 0;
+        }
     }
     return 1;
+}
+/* Construct the exact class-1 cells while every original is still alive.
+ * The native allocator therefore cannot recycle any original identity.
+ * Reserve the actual pointer-keyed records before any destructive call. */
+static int multi_prepare_replacements(u32 base,volatile u32 *s,const retirement_ticket *t,multi_work *m) {
+    typedef u32 (__attribute__((thiscall)) *factory)(u32,i32,i32,u32,u32);
+    retirement_ticket q=*t;
+    u32 i,k,p;
+    if(!m->recreate_count) return 12;
+    for(i=0;i<m->count;++i) {
+        multi_cell *v=&m->cells[i];
+        volatile u32 *r,*free_entry=0;
+        if(i==m->removed || v->group==m->keep) continue;
+        q.x=v->x;q.y=v->y;q.material=m->replacement_id;
+        if(!world_phase_ready(base,t->world) || current_cell(&q)!=v->cell ||
+            s[0x984008/4]) return 14;
+        p=((factory)(base+0x3048c0))(t->world,v->x,v->y,m->replacement_material,0);
+        if(!p) return s[0x984008/4]?14:5;
+        q.liquid=p;
+        if(multi_pointer_index(m,p) || !world_phase_ready(base,t->world) ||
+            current_cell(&q)!=v->cell || !liquid_matches(base,&q)) return 14;
+        v->replacement=p;v->stage=1;
+        if(!try_lock(s)) return 14;
+        if(s[0x984008/4] || !multi_recreate_profile(s,m) ||
+            !multi_recreate_state(s,m,v)) {unlock(s);return 14;}
+        r=bucket(s,p);
+        for(k=0;k<8;++k,r+=4) {
+            if(r[0]==p) {v->stage=0;unlock(s);return 14;}
+            if(!r[0] && !free_entry) free_entry=r;
+        }
+        if(!free_entry) {unlock(s);return 5;}
+        free_entry[2]=v->tlo;free_entry[3]=v->thi;
+        free_entry[0x303000/4]=v->llo;free_entry[0x303004/4]=v->lhi;
+        free_entry[1]=v->direction;free_entry[0]=p;
+        unlock(s);
+    }
+    return 12;
+}
+/* Invoked only from the exact nested factory callsite by the native stub.
+ * Native 0x71B140 retains responsibility for slot publication/notification.
+ * A mismatch quarantines the operation; returning zero tells the stub to
+ * execute the original factory instead of publishing a NULL object. */
+u32 thermal_recreated_factory(u32 base,volatile u32 *s,u32 world,i32 x,i32 y,u32 material,u32 flag) {
+    multi_work *m=(multi_work *)s[0x98401c/4];
+    multi_cell *v;
+    retirement_ticket q;
+    i32 lx,ly;
+    u32 index;
+    if(!m || world!=m->world || flag || material!=m->replacement_material ||
+        !world_phase_ready(base,world) || s[0x984008/4]) goto fail;
+    lx=x-m->origin_x;ly=y-m->origin_y;
+    if(lx<0 || ly<0 || (u32)lx>=m->width || (u32)ly>=m->height) goto fail;
+    index=m->grid[(u32)ly*m->width+(u32)lx];
+    if(!index || index>m->count) goto fail;
+    v=&m->cells[index-1];
+    if(index-1==m->removed || v->group==m->keep || v->x!=x || v->y!=y ||
+        v->stage!=1 || !v->replacement) goto fail;
+    q.world=world;q.x=x;q.y=y;q.material=m->replacement_id;q.liquid=v->replacement;
+    if(!current_slot(&q) || current_cell(&q) || !liquid_matches(base,&q)) goto fail;
+    if(!try_lock(s)) goto fail;
+    if(!multi_replacement_record(s,v)) {unlock(s);goto fail;}
+    unlock(s);
+    v->stage=2;++m->handed;
+    return v->replacement;
+fail:
+    s[0x984008/4]=1;
+    return 0;
+}
+static int multi_release_replacements(volatile u32 *s,multi_work *m) {
+    u32 i,p;
+    int ok=1;
+    if(!m->cells) return 1;
+    for(i=0;i<m->count;++i) {
+        multi_cell *v=&m->cells[i];
+        if(v->stage!=1) continue;
+        p=v->replacement;v->stage=0;
+        discard_private(p);
+        if(!record_absent(s,p)) ok=0;
+    }
+    return ok;
 }
 /* Recheck vector membership and each exact original world slot. No old
  * target is dereferenced after native fragmentation. */
@@ -864,8 +1030,8 @@ static int multi_live(u32 base,const retirement_ticket *t,multi_work *m,int afte
 
 /* After native splitting, qualify each surviving cell by its exact world
  * slot before reading its new logical body identity. Every predicted group
- * must belong to exactly one distinct, registered body; no new cell objects
- * or coordinate-based thermal migration. Local coordinates may be rebased
+ * must belong to a registered body or an explicitly prepared replacement.
+ * Identity transfer is only via the exact native factory path. Local coordinates may be rebased
  * by the same translation throughout a component. */
 static int multi_fragments_live(u32 base,const retirement_ticket *t,multi_work *m) {
     u32 bodies[MULTI_GROUPS],lo[MULTI_GROUPS],hi[MULTI_GROUPS],assoc[MULTI_GROUPS];
@@ -883,7 +1049,13 @@ static int multi_fragments_live(u32 base,const retirement_ticket *t,multi_work *
         if(i==m->removed) continue;
         g=v->group;
         q.x=v->x;q.y=v->y;
-        if(g>=m->groups || current_cell(&q)!=cell ||
+        if(g>=m->groups) return 0;
+        if(m->recreate_count && g!=m->keep) {
+            q.material=m->replacement_id;q.liquid=v->replacement;
+            if(v->stage!=2 || !target_live(base,&q)) return 0;
+            continue;
+        }
+        if(current_cell(&q)!=cell ||
             word(cell,0)!=base+0xbf8a6c || word(cell,0x14)!=m->material ||
             word(cell,0x48)!=(u32)v->x || word(cell,0x4c)!=(u32)v->y) return 0;
         b=word(cell,0x18);idlo=word(cell,0x38);idhi=word(cell,0x3c);
@@ -896,6 +1068,7 @@ static int multi_fragments_live(u32 base,const retirement_ticket *t,multi_work *
             for(j=0;j<m->groups;++j) if(bodies[j] &&
                 (bodies[j]==b || (lo[j]==idlo && hi[j]==idhi))) return 0;
             q.old_body=b;q.id_lo=idlo;q.id_hi=idhi;
+            if(m->recreate_count && b!=t->old_body) return 0;
             if(b==t->old_body) {
                 if(idlo!=t->id_lo || idhi!=t->id_hi || !multi_owner(base,&q,m->material)) return 0;
                 ++old;
@@ -914,6 +1087,7 @@ static int multi_fragments_live(u32 base,const retirement_ticket *t,multi_work *
     }
     if(old!=1) return 0;
     for(g=0;g<m->groups;++g) {
+        if(m->recreate_count && g!=m->keep) continue;
         if(!bodies[g]) return 0;
         begin=word(assoc[g],4);end=word(assoc[g],8);
         n=m->group_size[g];
@@ -942,7 +1116,7 @@ static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 s
     u32 material,materials,object,k,node,iterator,removed,vec[3];
     volatile u32 *entry,*free_entry=0;
     int valid;
-    if(s[0x984018/4] || s[0x984014/4] || s[0x984010/4]) return 14;
+    if(s[0x98401c/4] || s[0x984018/4] || s[0x984014/4] || s[0x984010/4]) return 14;
     if(!multi_capture(base,t,source_id,m) || !word(t->world,0x5d0) ||
         !word(word(t->world,0x5d0),0x40)) return 5;
     materials=word(t->world,0x53c);
@@ -950,9 +1124,11 @@ static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 s
     material=word(materials,0x18)+t->material*0x290u;
     if(word(material,0x30)!=t->material || word(material,0x38)!=1 || byte(material,0x8c)) return 5;
     if(!try_lock(s)) return 5;
-    valid=fusion_proposal(s,t,source_id,&before,&temp) && multi_heat(s,m,1);
+    valid=fusion_proposal(s,t,source_id,&before,&temp) && multi_heat(s,m,1,0);
     unlock(s);
     if(!valid) return 5;
+    valid=multi_prepare_replacements(base,s,t,m);
+    if(valid!=12) return valid;
     object=((factory)(base+0x3048c0))(t->world,t->x,t->y,material,0);
     if(s[0x984008/4]) return 14;
     if(!object) return 5;
@@ -961,7 +1137,7 @@ static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 s
     if(!liquid_matches(base,t) || !multi_live(base,t,m,0) || word(t->world,0x5a0)) return 14;
     if(!try_lock(s)) return 14;
     valid=fusion_proposal(s,t,source_id,&after,&again) && same_snapshot(&before,&after) &&
-        temp.words[0]==again.words[0] && temp.words[1]==again.words[1] && multi_heat(s,m,0);
+        temp.words[0]==again.words[0] && temp.words[1]==again.words[1] && multi_heat(s,m,0,0);
     if(valid) {
         entry=bucket(s,object);
         for(k=0;k<8;++k,entry+=4) {
@@ -997,23 +1173,31 @@ static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 s
     if(word(t->world,0x5a0) || s[0x984008/4]) return 14;
     /* Authorize only the known synchronous internal transform call from
      * 0x71DC6C, once per additional component. No foreign producer bypass. */
-    if(s[0x984018/4] || s[0x984014/4] || s[0x984010/4]) return 14;
-    s[0x984014/4]=m->groups-1;
+    if(s[0x98401c/4] || s[0x984018/4] || s[0x984014/4] || s[0x984010/4]) return 14;
+    if(m->recreate_count) {
+        for(k=0;k<m->area;++k) m->grid[k]=0;
+        for(k=0;k<m->count;++k)
+            if(k!=m->removed && m->cells[k].group!=m->keep) m->grid[m->cells[k].key]=k+1;
+        s[0x98401c/4]=(u32)m;
+    }
+    s[0x984014/4]=m->recreate_count?0:m->groups-1;
     s[0x984018/4]=m->singletons;
     ((fragment)(base+0x31e120))(t->world,t->old_body,vec);
-    valid=!s[0x984018/4] && !s[0x984014/4] && !s[0x984010/4];
+    valid=!s[0x984018/4] && !s[0x984014/4] && !s[0x984010/4] &&
+        m->handed==m->recreate_count;
+    s[0x98401c/4]=0;
     s[0x984018/4]=0;
     s[0x984014/4]=0;
     if(!valid || s[0x984008/4] || word(t->world,0x5a0) ||
         !target_live(base,t) || !multi_fragments_live(base,t,m) ||
         thermal_live(s,t,1)!=1 || !try_lock(s)) return 14;
-    valid=multi_heat(s,m,0);
+    valid=multi_heat(s,m,0,1);
     unlock(s);
     if(!valid) return 14;
     ((notify_cell)(base+0x318bb0))(t->world,t->x,t->y,1);
     if(s[0x984008/4] || !target_live(base,t) || !multi_fragments_live(base,t,m) ||
         thermal_live(s,t,1)!=1 || !try_lock(s)) return 14;
-    valid=multi_heat(s,m,0);
+    valid=multi_heat(s,m,0,1);
     unlock(s);
     return valid?12:14;
 }
@@ -1027,6 +1211,7 @@ static int thermal_multi_execute(u32 base,volatile u32 *s,retirement_ticket *t,u
     if(!m) return 5;
     m->cells=0;m->grid=0;
     status=multi_transaction(base,s,t,source_id,m);
+    if(!multi_release_replacements(s,m) || s[0x984008/4]) status=14;
     if(m->grid) ((release)word(base,0xb074f4))((u32)m->grid);
     if(m->cells) ((release)word(base,0xb074f4))((u32)m->cells);
     ((release)word(base,0xb074f4))((u32)m);

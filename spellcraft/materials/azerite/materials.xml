@@ -1,5 +1,5 @@
 <Materials>
-    <!-- Stage 003: mode 4 recreates detached solid fragments as the granular destination.
+    <!-- Stage 005: physical carriers, with mode 4 recreating detached fragments as powder.
          Keep whole-body break_explode disabled for EXT-003 compatibility. -->
     <CellData name="spellcraft_azerite_solid" ui_name="$mat_spellcraft_azerite_solid"
         tags="[box2d],[solid],[spellcraft_azerite]"
@@ -9,7 +9,12 @@
         solid_friction="0.8" audio_physics_material_solid="rock" audio_physics_material_wall="rock"
         burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
         gfx_glow="105" gfx_glow_color="0xff347aff" show_in_creative_mode="1"
-        wang_color="ff194dba">
+        wang_color="ff194dba"
+        solid_collide_with_self="1"
+        solid_go_through_sand="0"
+        solid_on_collision_explode="0"
+        solid_on_collision_convert="0"
+        requires_oxygen="0">
         <Graphics color="d0194dba" texture_file="mods/spellcraft/materials/azerite/textures/solid.png" />
     </CellData>
     <CellData name="spellcraft_azerite_liquid" ui_name="$mat_spellcraft_azerite_liquid"
@@ -19,7 +24,10 @@
         liquid_stains="0" liquid_stains_self="0" lifetime="0"
         burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
         gfx_glow="95" gfx_glow_color="0xff328aff" show_in_creative_mode="1"
-        wang_color="ff2478d1">
+        wang_color="ff2478d1"
+        liquid_sticks_to_ceiling="0"
+        liquid_sand_never_box2d="1"
+        requires_oxygen="0">
         <Graphics color="bd2478d1" texture_file="mods/spellcraft/materials/azerite/textures/liquid.png" />
     </CellData>
     <CellData name="spellcraft_azerite_gas" ui_name="$mat_spellcraft_azerite_gas"
@@ -28,17 +36,23 @@
         density="1" liquid_gravity="0.5" lifetime="0" liquid_stains="0"
         burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
         gfx_glow="55" gfx_glow_color="0xff568fff" show_in_creative_mode="1"
-        wang_color="ff4389df">
+        wang_color="ff4389df"
+        requires_oxygen="0"
+        liquid_stains_self="0">
         <Graphics color="604389df" texture_file="mods/spellcraft/materials/azerite/textures/gas.png" />
     </CellData>
     <CellData name="spellcraft_azerite_plasma" ui_name="$mat_spellcraft_azerite_plasma"
         tags="[liquid],[spellcraft_azerite]"
         cell_type="liquid" liquid_sand="0" liquid_static="0" platform_type="0"
-        density="7.2" liquid_gravity="1.5" liquid_flow_speed="0.35" liquid_viscosity="25"
+        density="7.2" liquid_gravity="1.5" liquid_flow_speed="0.25" liquid_viscosity="25"
         liquid_stains="0" liquid_stains_self="0" lifetime="0"
         burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="1"
         gfx_glow="220" gfx_glow_color="0xff89caff" show_in_creative_mode="1"
-        wang_color="ff58a9f5">
+        wang_color="ff58a9f5"
+        liquid_damping="0.9"
+        liquid_sticks_to_ceiling="15"
+        liquid_sand_never_box2d="1"
+        requires_oxygen="0">
         <Graphics color="ff58a9f5" texture_file="mods/spellcraft/materials/azerite/textures/plasma.png" />
     </CellData>
     <CellData name="spellcraft_azerite_powder" ui_name="$mat_spellcraft_azerite_powder"
@@ -48,7 +62,13 @@
         audio_physics_material_event="sand" lifetime="0"
         burnable="0" on_fire="0" generates_smoke="0" electrical_conductivity="0"
         gfx_glow="90" gfx_glow_color="0xff487aff" show_in_creative_mode="1"
-        wang_color="ff345db6">
+        wang_color="ff345db6"
+        liquid_viscosity="0"
+        liquid_sticks_to_ceiling="0"
+        liquid_stains_self="0"
+        audio_physics_material_wall="sand"
+        audio_physics_material_solid="sand"
+        requires_oxygen="0">
         <Graphics color="ff345db6" texture_file="mods/spellcraft/materials/azerite/textures/powder.png" />
     </CellData>
 </Materials>

@@ -124,6 +124,8 @@ ModMaterialsFileAdd("mods/spellcraft/mechanics/checkpoint/materials.xml")
 dofile("mods/spellcraft/materials/azerite/definition.lua").register()
 -- Stage 006: independent persistent primordial reserve API for consumers.
 SpellCraftPrimordial=dofile("mods/spellcraft/api/primordial.lua")
+local azerite_biology=dofile("mods/spellcraft/api/azerite_biology.lua")
+local last_azerite_biology_scan=-120
 ModLuaFileAppend("data/scripts/biomes/temple_altar.lua","mods/spellcraft/mechanics/checkpoint/temple_append.lua")
 local respawn = dofile("mods/spellcraft/mechanics/respawn.lua")
 respawn.configure(death_screen,flush_damage)
@@ -135,6 +137,7 @@ local previous_respawn_spawn = OnPlayerSpawned
 function OnPlayerSpawned(player)
     respawn.update_player(player)
     if previous_respawn_spawn then previous_respawn_spawn(player) end
+    azerite_biology.attach(player)
 end
 local previous_respawn_pre = OnWorldPreUpdate
 function OnWorldPreUpdate()
@@ -146,6 +149,10 @@ function OnWorldPostUpdate()
     if previous_respawn_post then previous_respawn_post() end
     respawn.update()
     local frame=GameGetFrameNum()
+    if frame<last_azerite_biology_scan or frame-last_azerite_biology_scan>=120 then
+        last_azerite_biology_scan=frame
+        azerite_biology.scan()
+    end
     if frame<last_statue_scan or frame-last_statue_scan>=60 then
         checkpoint.ensure_existing()
         last_statue_scan=frame

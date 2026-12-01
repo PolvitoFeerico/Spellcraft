@@ -82,6 +82,56 @@ int fusion_persistence_config(u32 base,volatile u32 *s,const u8 *b,u32 n){
     unlock(r);
     release(base,old);return 1;
 }
+/* V43: cancellation/reset share the real dispatch gate, not a Lua
+ * check-then-act. Reset is only for a confirmed session boundary. Never
+ * release quarantine or clear a live/uncertain conversion. Lock order:
+ * gate -> persistence registry -> thermal side lock (try-lock).
+ * Registry and records are retired together on an admitted reset.
+ */
+int fusion_session_control(u32 base,volatile u32 *s,u32 reset){
+    volatile u32 *p=s+0x984000u/4;
+    registry *r=reg(s);
+    u32 expected=0,i;
+    int result=0,registry_held=0;
+    if(reset>1||p[2])return 0;
+    if(!__atomic_compare_exchange_n(p+1,&expected,1,0,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE))return 0;
+    if(reset){
+        expected=0;
+        if(!__atomic_compare_exchange_n(&r->lock,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED))goto done;
+        registry_held=1;
+    }
+    expected=0;
+    if(!__atomic_compare_exchange_n(s+16,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED))goto done;
+    if(!p[2]&&!p[4]&&s[18]!=14 &&
+        (reset || !(s[18]==1&&s[19]==9&&s[0x458/4]==6))){
+        /* Exact V27 resettable range; never erase code, lock or process
+         * domain/gate. Increment ticket epoch before retiring ownership. */
+        s[18]=0;s[38]=0;++s[29];
+        s[0x458/4]=0;s[0x468/4]=0;s[26]=0;
+        if(reset){
+            s[17]=0;
+            for(i=1024;i<0x984000u/4;++i)s[i]=0;
+        }
+        result=1;
+    }
+    __atomic_store_n(s+16,0,__ATOMIC_RELEASE);
+    if(result&&reset){
+        release(base,r->catalog);r->catalog=0;r->length=0;
+        for(i=0;i<STAGES;++i){
+            if(r->images[i].image)release(base,r->images[i].bytes);
+            r->images[i].image=0;r->images[i].bytes=0;
+        }
+    }
+done:
+    if(registry_held)unlock(r);
+    if(p[2]||p[4]){
+        __atomic_store_n(p+1,2,__ATOMIC_RELEASE);
+        return 0;
+    }
+    __atomic_store_n(p+1,0,__ATOMIC_RELEASE);
+    return result;
+}
+
 static const u8 *signature(registry *r,u32 id,u32 *len){
     u32 off;if(!r->catalog||!id||id>65535)return 0;
     off=g32(r->catalog+id*4);

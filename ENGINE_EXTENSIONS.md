@@ -1007,3 +1007,7 @@ SCTHERM2 unido al ciclo de imagen nativo; captura, append, lectura, restore y de
 ### EXT-003 V42 — persistencia de sólidos y cierre de implementación del bloque 6
 
 Sección SCSOLID1 en mismo payload nativo, identidad de cuerpo y matriz local, reservas térmicas atómicas. Payload 43356 bytes, FNV ba51a9f8, SHA-256 6ab78dfcb24405778b445c555a7c1208ff57a97a4f9a1106811e59296e606571, 113 relocaciones, 50 sitios manifest +13 base +IAT (64), doble construcción idéntica, plantilla V27 intacta, seis Lua con sintaxis válida. Build GitHub Actions 46705408186. Validación manual pendiente. Ver docs/THERMODYNAMICS_STABILITY.md.
+
+### EXT-003 V43 — comienzo del bloque 7
+
+Control de sesión bajo gate nativo y locks de registros/catálogo; manejo de rechazo real y suspensión sin reinicio destructivo. Payload 43996 bytes, FNV d860be41, SHA-256 67e33bd9923b422859ca8841fe58752c3ec0ba9892d32848b5dd6a6fbb5774b6, 113 relocaciones, 64 sitios conservados, doble construcción idéntica, plantilla V27 intacta, 14 Lua con sintaxis válida. Build GitHub Actions 46706765272. Ver docs/THERMODYNAMICS_STABILITY.md. Validación manual pendiente.

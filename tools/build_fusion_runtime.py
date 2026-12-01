@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the V42 runtime payload; no game execution, no installation."""
+"""Build the V43 runtime payload; no game execution, no installation."""
 import hashlib
 import os
 from pathlib import Path
@@ -122,7 +122,7 @@ def build():
         code=(t/"fusion.bin").read_bytes()
         if len(code)!=allocated[0][2] or not code or len(code)>0xb000: raise SystemExit("Payload bounds")
         names={name:int(addr,16) for addr,name in re.findall(r"^([0-9a-f]+)\s+T\s+(fusion_\w+)$",run("nm","-n",elf),re.M)}
-    required=["fusion_world","fusion_cross_gate","fusion_solid_entry","fusion_solid_tail","fusion_lua_pcall","fusion_ordinary_visit","fusion_ordinary_validate","fusion_ordinary_pair","fusion_freeze_tail","fusion_freeze_pair_tail","fusion_expire_freeze","fusion_pair_source","fusion_preflight_type","fusion_persistence_config"]+[f"fusion_hook_{i}" for i in range(len(SITES))]
+    required=["fusion_world","fusion_cross_gate","fusion_solid_entry","fusion_solid_tail","fusion_lua_pcall","fusion_ordinary_visit","fusion_ordinary_validate","fusion_ordinary_pair","fusion_freeze_tail","fusion_freeze_pair_tail","fusion_expire_freeze","fusion_pair_source","fusion_preflight_type","fusion_persistence_config","fusion_session_control"]+[f"fusion_hook_{i}" for i in range(len(SITES))]
     if set(names)!=set(required) or any(v>=len(code) for v in names.values()): raise SystemExit("Unexpected entry symbols")
     markers=list(range(0xa1b20001,0xa1b2001c))+[0xa1b21000+i for i,s in enumerate(SITES) if s[2]=="enter"]
     rel=[]
@@ -142,5 +142,5 @@ def build():
     out += [f'{{rva=0x{va-0x400000:x},original="{h}",slot={0x5000+names[f"fusion_hook_{i}"]}}},' for i,(va,h,_) in enumerate(SITES)]
     out += ["}}",""]
     (R/"fusion_code.lua").write_text("\n".join(out))
-    print("V42 payload",len(code),"bytes, FNV",f"{fnv(code):08x}","SHA-256",hashlib.sha256(code).hexdigest(), "relocations",len(rel),"sites",len(SITES))
+    print("V43 payload",len(code),"bytes, FNV",f"{fnv(code):08x}","SHA-256",hashlib.sha256(code).hexdigest(), "relocations",len(rel),"sites",len(SITES))
 if __name__=="__main__": build()

@@ -30,6 +30,8 @@ Estas instrucciones se aplican a cualquier agente que trabaje en el repositorio 
 
 - Decisión del autor 2026-12-01: al finalizar y validar EXT-003 al 100 %, migrar a DLL propias de 32 bits cargadas desde LuaJIT FFI, sin inyector externo. No iniciar la migración durante las implementaciones vigentes; conservar contratos y fuentes C/ASM reutilizables.
 
+- EXT-003, decisión del autor 2026-12-01: iniciar bloque 7 tras V42. Revisar integración conjunta y corregir defectos concretos; no ampliar mecánicas ni repetir bloques cerrados en su alcance. Validación funcional del autor sigue siendo manual. Migración a DLL únicamente tras completar y validar EXT-003.
+
 ## Conservación obligatoria del conocimiento técnico
 
 - En cada avance o subetapa, registrar no solo qué se hizo sino cómo se hizo, por qué se eligió ese método y cómo reproducirlo o reutilizarlo. Registrar también hallazgos útiles de investigaciones sin cambios de código y métodos de trabajo generales, aunque no pertenezcan al objetivo inmediato. No dejar conocimiento reutilizable exclusivamente en el chat, en logs temporales ni en mensajes de commit.

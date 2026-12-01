@@ -374,7 +374,7 @@ function M.new(provider,config)
     end
     function scheduler.start()
         -- An uncertain conversion cannot be resumed by restarting this controller.
-        if suspended then return nil,"thermal session suspended" end
+        if suspended or running then return nil,"thermal session already started or suspended" end
         -- Call only immediately after provider.reset() for a new world.
         for _,name in ipairs(names) do
             local p=profiles[name]
@@ -584,26 +584,32 @@ function M.new(provider,config)
             and (in_place_gas or cross_class)
             and (phase_rules.manages(j.a.id) or phase_rules.manages(j.b.id))
     end
-    local function invalidate_requests()
+    local function invalidate_requests(active_status,queued_status)
         if active then
-            provider.cancel()
-            if active.job.ticket then resolve(active.job.ticket,"world_reset_unconfirmed") end
+            -- Stop Lua ownership only. The native gate controls any later
+            -- cancellation/reset; do not clear an uncertain transaction.
+            if active.job.ticket then resolve(active.job.ticket,active_status) end
             active=nil
         end
-        for _,j in ipairs(queue) do resolve(j.ticket,"world_reset") end
+        for _,j in ipairs(queue) do resolve(j.ticket,queued_status) end
         queue={}
         prefer_public=true
     end
     function scheduler.stop()
         running=false
-        invalidate_requests()
+        suspended=true
+        invalidate_requests("world_reset_unconfirmed","world_reset")
+    end
+    function scheduler.suspend()
+        running=false
+        suspended=true
+        invalidate_requests("timeout_unconfirmed","session_suspended")
     end
     function scheduler.update(frame)
         if not running or not integer(frame,0,2147483647) or frame==last then return end
         if last and frame<last then
-            invalidate_requests()
-            for _,j in ipairs(jobs) do j.due=frame; j.samples=nil end
-            last_refresh=nil
+            scheduler.suspend()
+            return
         end
         last=frame
         refresh_automatic(frame)
@@ -637,7 +643,11 @@ function M.new(provider,config)
             local status,proposal,material,details=provider.poll()
             if active.phase=="reservoir_check" then
                 if status=="pending" and frame<active.deadline then return end
-                if status=="pending" then provider.cancel(); finish(frame); return end
+                if status=="pending" then
+                    local canceled=provider.cancel()
+                    finish(frame,canceled and "timeout_unconfirmed" or "session_suspended",nil,nil,nil,not canceled)
+                    return
+                end
                 -- Revalidate the reservoir ID and read its actual temperature.
                 -- The subsequent filtered visit validates the target. These
                 -- are two visits, not a conservative atomic pair.
@@ -709,12 +719,21 @@ function M.new(provider,config)
                     return
                 end
                 if j.ticket then
-                    provider.cancel()
+                    local canceled=provider.cancel()
                     -- Completion may race cancellation. Do not claim rollback.
-                    finish(frame,"timeout_unconfirmed")
+                    finish(frame,"timeout_unconfirmed",nil,nil,nil,not canceled)
                     return
                 end
-                if j.kind=="source" then provider.finish_batch() else provider.cancel() end
+                if j.kind=="source" then
+                    local terminal,value,mat,info=provider.finish_batch()
+                    if terminal=="pending" or terminal=="idle" or terminal=="invalid" then
+                        finish(frame,"timeout_unconfirmed",nil,nil,nil,true)
+                    else finish(frame,terminal,value,mat,info) end
+                    return
+                end
+                local canceled=provider.cancel()
+                finish(frame,"timeout_unconfirmed",nil,nil,nil,not canceled)
+                return
             end
             finish(frame,status,proposal,material,details)
             return

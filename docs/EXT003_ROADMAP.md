@@ -12,7 +12,7 @@ Aprobada el 2026-11-30 tras el commit 88ddf5e. Complementa las ocho etapas origi
 | 4. Solidificación | Cerrado en alcance del prototipo V31; comportamiento visual aceptado | Conversión líquido→sólido, creación y retirada coherentes, ownership y rollback delimitados, verificación estática/compilación y validación manual. |
 | 5. Ampliación de transiciones | V39: implementación cerrada en alcance de portadores admitidos; validación manual pendiente | Contratos para multicelda, dinámicos, supervivientes recreados y casos restantes; conservar deshabilitado lo no acreditado. |
 | 6. Persistencia termodinámica | V42: persistencia ordinaria y cuerpos rígidos integrados en alcance admitido; validación manual pendiente | Transferencia y vida de imágenes, compatibilidad, guardado/carga integrados sin corromper partida, validación manual. |
-| 7. Integración y validación final | Pendiente | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
+| 7. Integración y validación final | V43: integración de ciclo de sesión corregida; revisión conjunta y validación manual pendientes | Integración conjunta, revisión de exactitud, estabilidad y rendimiento; pruebas manuales del autor, limitaciones registradas; no confundir validación general con cobertura exhaustiva. |
 
 ## Prioridad vigente — solidificación (2026-12-01)
 
@@ -78,6 +78,12 @@ Decisión: no autorizar mutación de sólidos en 0x71A7C4 hasta acreditar el dom
 Cierre de implementación del bloque 5 en el alcance del prototipo: las cinco familias de materia tienen representación semántica y las conversiones térmicas admitidas dependen de reglas explícitas y clase real. No se exige un material de ejemplo ni se afirma ionización microscópica, transiciones de combustión, soporte universal de toda geometría o validación real. Próximo bloque 6 al autorizarlo el autor.
 
 Cierre del bloque 4 por decisión del autor en este turno: conservar evidencias históricas sin exigir una nueva prueba de la misma estabilidad. No ampliar a persistencia o validación final hasta que lo autorice.
+
+## Bloque 7 — integración y validación final (prioridad vigente)
+
+- [x] V43: unificar propiedad de cancelación/reset y retirada de catálogo, conservar estado ante incertidumbre, comprobar resultado real de reinicio, retirar API y puente al suspender. Sin sitios PE nuevos.
+- [ ] Cotejo conjunto acotado de rutas de persistencia y fase, integridad, límites de memoria y scheduler; corregir fallos concretos que impidan el cierre. No reabrir ampliaciones excluidas por alcance.
+- [ ] Validación manual por el autor jugando normalmente, incluida conservación de datos al guardar/cargar y estabilidad/rendimiento. Sin nuevas entidades de prueba o sondas. Registrar resultados y restricciones; no declarar completado por compilación.
 
 ## Pendientes y trazabilidad
 

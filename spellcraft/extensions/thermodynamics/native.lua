@@ -5,7 +5,7 @@ local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x985000,0x5000
 local RUNTIME_SIZE=0x10000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V42\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V43\0"
 local runtime=dofile("mods/spellcraft/extensions/thermodynamics/fusion_runtime.lua")
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
@@ -260,8 +260,6 @@ local function open(allow_install)
     local code=storage+DATA_SIZE
     local submit=ffi.cast("int (__cdecl *)(uint32_t,int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0x600)
     local poll=ffi.cast("int (__cdecl *)(void*,int)",code+0x740)
-    local cancel=ffi.cast("void (__cdecl *)(void)",code+0x800)
-    local reset=ffi.cast("void (__cdecl *)(void)",code+0x840)
     local default_set=ffi.cast("int (__cdecl *)(uint32_t,uint32_t,uint32_t,uint32_t)",code+0x880)
     local pair_submit=ffi.cast("int (__cdecl *)(int32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t)",code+0xc80)
     local scan_collect=ffi.cast("int (__cdecl *)(void*,void*,int)",code+0x1480)
@@ -277,6 +275,9 @@ local function open(allow_install)
     local pair_gas_enable=ffi.cast("int (__cdecl *)(int)",code+0x3c00)
     local pair_cross_enable=ffi.cast("int (__cdecl *)(int)",code+0x4000)
     local provider={}
+    local session_offset=runtime.entry("fusion_session_control")
+    if not session_offset then return nil,"missing session control entry" end
+    local session_control=ffi.cast("int (__cdecl *)(uint32_t,void*,uint32_t)",code+session_offset)
     local persistence_offset=runtime.entry("fusion_persistence_config")
     if not persistence_offset then return nil,"missing persistence entry" end
     local persist_config=ffi.cast("int (__cdecl *)(uint32_t,void*,const void*,uint32_t)",code+persistence_offset)
@@ -580,12 +581,12 @@ local function open(allow_install)
     function provider.poll() return collect(false) end
     function provider.finish_batch() return collect(true) end
     function provider.cancel()
-        if tonumber(control[1])==1 then return nil,"fusion owns mailbox" end
-        cancel(); return true
+        if session_control(base,ptr(storage),0)~=1 then return nil,"thermal cancellation rejected" end
+        return true
     end
     function provider.reset()
-        if tonumber(control[1])==1 then return nil,"fusion owns mailbox" end
-        reset(); return true
+        if session_control(base,ptr(storage),1)~=1 then return nil,"thermal reset rejected" end
+        return true
     end
     return provider
 end

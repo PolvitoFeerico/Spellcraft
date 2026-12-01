@@ -172,7 +172,7 @@ local thermal_ok,thermal_provider,thermal_reason=pcall(function()
     return dofile("mods/spellcraft/extensions/thermodynamics/native.lua").install()
 end)
 if not thermal_ok or not thermal_provider then
-    print("[SpellCraft EXT-003] V28 installation: "..tostring(thermal_ok and thermal_reason or thermal_provider))
+    print("[SpellCraft EXT-003] V43 installation: "..tostring(thermal_ok and thermal_reason or thermal_provider))
 end
 if thermal_ok and thermal_provider then
     local thermal_scheduler,thermal_bridge,last_thermal_frame
@@ -194,10 +194,25 @@ if thermal_ok and thermal_provider then
         thermal_scheduler=nil
         thermal_prepared=false
         if old then pcall(old.stop) end
-        pcall(thermal_provider.disable_persistence)
-        -- Native pointers cannot survive a world/session discontinuity.
-        -- Reset clears the thermal tables under their native lock.
-        return pcall(thermal_provider.reset)
+        -- A successful pcall is not a successful native reset.
+        -- The native admission gate retires catalogue/staging and records.
+        local ok,accepted,why=pcall(thermal_provider.reset)
+        if not ok or accepted~=true then
+            print("[SpellCraft EXT-003] session reset rejected: "..tostring(ok and why or accepted))
+            return false
+        end
+        return true
+    end
+    local function suspend_thermal_session(reason)
+        SpellCraftThermodynamics=nil
+        stop_thermal_bridge()
+        if thermal_scheduler then pcall(thermal_scheduler.suspend) end
+        thermal_prepared=false
+        thermal_scheduler=nil
+        last_thermal_frame=nil
+        -- Keep the native state; the last operation may have been applied.
+        -- Only a later confirmed world initialization can request reset.
+        print("[SpellCraft EXT-003] session suspended: "..tostring(reason))
     end
     local function start_thermal_session(prepare_only)
         local ok,controller=pcall(function()
@@ -235,8 +250,10 @@ if thermal_ok and thermal_provider then
         else
             -- Discard any partially registered defaults during initialization.
             print("[SpellCraft EXT-003] thermal initialization: "..tostring(controller))
-            pcall(thermal_provider.disable_persistence)
-            pcall(thermal_provider.reset)
+            local reset_ok,reset_accepted=pcall(thermal_provider.reset)
+            if not reset_ok or reset_accepted~=true then
+                print("[SpellCraft EXT-003] incomplete initialization retained; native reset rejected")
+            end
         end
     end
     local previous_thermal_post_init=OnModPostInit
@@ -261,15 +278,17 @@ if thermal_ok and thermal_provider then
         if thermal_scheduler and not thermal_prepared then
             local at=GameGetFrameNum()
             if last_thermal_frame and at<last_thermal_frame then
-                -- A backwards frame counter is treated conservatively as
-                -- a new thermal session, not proof of a successful load.
-                if retire_thermal_session() then start_thermal_session() end
+                -- A backwards frame counter is not a proven world boundary.
+                suspend_thermal_session("frame discontinuity")
+                return
             end
-            if not thermal_scheduler then return end
-            local ok=pcall(thermal_scheduler.update,at)
+            local ok,why=pcall(thermal_scheduler.update,at)
             if not ok then
-                -- No automatic retry of a possibly applied operation.
-                retire_thermal_session()
+                suspend_thermal_session(why)
+                return
+            end
+            if not thermal_scheduler.api.available() then
+                suspend_thermal_session("native operation unconfirmed")
                 return
             end
             last_thermal_frame=at

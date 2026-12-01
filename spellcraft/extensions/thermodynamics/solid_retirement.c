@@ -613,24 +613,49 @@ int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u3
  * cell pointers in this branch. Do not allow singleton debris or multiple
  * components (those native paths can recreate or destroy survivors).
  * All scratch is private and freed in the same owner window. */
-#define MULTI_LIMIT 1024u
-#define MULTI_SIDE 64u
+#define MULTI_BUDGET 67108864u /* transient admission estimate, not a geometry limit */
 #define MULTI_GROUPS 4u
 typedef struct {
-    u32 cell,key;
+    u32 cell,key,lx,ly;
     i32 x,y;
     u32 present,direction,tlo,thi,llo,lhi,group;
 } multi_cell;
 typedef struct {
     u32 count,removed,association,material,groups,singletons;
     u32 group_size[MULTI_GROUPS],group_flag[MULTI_GROUPS];
-    multi_cell cells[MULTI_LIMIT];
-    u32 grid[MULTI_SIDE*MULTI_SIDE],queue[MULTI_LIMIT];
+    u32 width,height,area,hash_capacity,workspace_bytes;
+    multi_cell *cells;
+    u32 *grid,*queue,*pointer_map;
 } multi_work;
 
+/* Allocate only inside the existing owner window, before world mutation.
+ * Hash entries are indices+1; unqualified vector values are never dereferenced. */
+static u32 multi_allocate(u32 base,u32 bytes) {
+    typedef u32 (__attribute__((cdecl)) *allocate)(u32);
+    return ((allocate)word(base,0xb074f0))(bytes);
+}
+static u32 multi_pointer_slot(const multi_work *m,u32 p) {
+    u32 mask=m->hash_capacity-1;
+    u32 hash=(p>>2);
+    u32 at;
+    hash^=hash>>16;
+    hash*=0x7feb352du;
+    hash^=hash>>15;
+    at=hash&mask;
+    while(m->pointer_map[at] && m->cells[m->pointer_map[at]-1].cell!=p)
+        at=(at+1)&mask;
+    return at;
+}
+static u32 multi_pointer_index(const multi_work *m,u32 p) {
+    return m->pointer_map[multi_pointer_slot(m,p)];
+}
 static int multi_fixtures(u32 base,u32 body) {
     u32 fixture=word(body,0xbc),n=word(body,0xc0),k;
-    if (!n || n>256) return 0;
+    u32 checkpoint=fixture,period=1,span=0;
+    /* Use the native linked-list count, not the old arbitrary 256 limit.
+     * Bound traversal by positive signed count and detect cycles using only
+     * pointers obtained from already checked fixture nodes. */
+    if (!n || n>0x7fffffffu) return 0;
     for (k=0;k<n;++k) {
         u32 shape,proxy,count,vertices;
         if (!fixture || (fixture&3) || word(fixture,0xc)!=body) return 0;
@@ -642,6 +667,11 @@ static int multi_fixtures(u32 base,u32 body) {
             (count && (word(proxy,0x20)!=fixture || word(proxy,0x24) ||
              !proxy_tree_ready(word(body,0xb0),proxy)))) return 0;
         fixture=word(fixture,8);
+        if(fixture && fixture==checkpoint) return 0;
+        if(++span==period) {
+            checkpoint=fixture;span=0;
+            if(period<=0x40000000u) period*=2;
+        }
     }
     return fixture==0;
 }
@@ -660,7 +690,7 @@ static int multi_owner(u32 base,const retirement_ticket *t,u32 material) {
 }
 /* Exact coordinate and identity checks precede all cell reads. */
 static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi_work *m) {
-    u32 materials,material,assoc,begin,end,k,j,key,cell,zero_x=0,zero_y=0,visited=0;
+    u32 materials,material,assoc,begin,end,k,j,key,cell,zero_x=0,zero_y=0,visited=0,cap,bytes,max_x=0,max_y=0;
     retirement_ticket q=*t;
     if (!world_phase_ready(base,t->world) || word(t->world,0x5a0) ||
         current_cell(t)!=t->old_cell || !source_id || source_id>65535) return 0;
@@ -673,9 +703,21 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
     if (!assoc || (assoc&3) || word(assoc,0)!=t->old_body || word(assoc,0x38)!=material) return 0;
     begin=word(assoc,4); end=word(assoc,8);
     if (!begin || (begin&3) || end<=begin || ((end-begin)&3) ||
-        end-begin<8 || end-begin>MULTI_LIMIT*4 || word(assoc,0xc)<end) return 0;
-    m->count=(end-begin)/4; m->removed=MULTI_LIMIT; m->association=assoc; m->material=material;
-    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;
+        end-begin<8 || end-begin>0x7fffffffu || word(assoc,0xc)<end) return 0;
+    m->count=(end-begin)/4; m->removed=m->count; m->association=assoc; m->material=material;
+    /* Precheck all products before allocator calls. Reserve snapshot+queue+
+     * a <=4*n pointer table; bound combined work by a process budget. */
+    if(m->count> MULTI_BUDGET/(sizeof(multi_cell)+20u)) return 0;
+    cap=1;
+    while(cap<m->count*2u) cap*=2;
+    bytes=m->count*(sizeof(multi_cell)+4u)+cap*4u;
+    if(bytes>=MULTI_BUDGET) return 0;
+    m->workspace_bytes=bytes;
+    m->cells=(multi_cell *)multi_allocate(base,bytes);
+    if(!m->cells) return 0;
+    m->queue=(u32 *)(m->cells+m->count);
+    m->pointer_map=m->queue+m->count;m->hash_capacity=cap;
+    for(k=0;k<cap;++k) m->pointer_map[k]=0;
     for(k=0;k<m->count;++k) {
         multi_cell *v=&m->cells[k];
         u32 lx,ly;
@@ -684,30 +726,51 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
             word(cell,0x18)!=t->old_body || word(cell,0x14)!=material ||
             word(cell,0x38)!=t->id_lo || word(cell,0x3c)!=t->id_hi) return 0;
         lx=word(cell,0x30); ly=word(cell,0x34);
-        if (lx>=MULTI_SIDE || ly>=MULTI_SIDE) return 0;
+        /* Native raw local indexing is signed; reserve room for padding.
+         * The combined area budget below is tighter than this arithmetic guard. */
+        if(lx>=0x7ffffffdu || ly>=0x7ffffffdu) return 0;
         zero_x|=lx==0; zero_y|=ly==0;
-        key=ly*MULTI_SIDE+lx;
-        if (m->grid[key]) return 0;
-        m->grid[key]=k+1;
-        v->cell=cell; v->key=key;
+        if(lx>max_x) max_x=lx;
+        if(ly>max_y) max_y=ly;
+        v->cell=cell;v->lx=lx;v->ly=ly;
+        key=multi_pointer_slot(m,cell);
+        if(m->pointer_map[key]) return 0;
+        m->pointer_map[key]=k+1;
         v->x=(i32)word(cell,0x48); v->y=(i32)word(cell,0x4c);
         q.x=v->x; q.y=v->y;
         if (v->x< -8388608 || v->x>8388607 || v->y< -8388608 || v->y>8388607 ||
             current_cell(&q)!=cell) return 0;
         if (cell==t->old_cell) {
-            if (m->removed!=MULTI_LIMIT || q.x!=t->x || q.y!=t->y) return 0;
+            if (m->removed!=m->count || q.x!=t->x || q.y!=t->y) return 0;
             m->removed=k;
         }
     }
-    /* The native non-padded matrix uses raw local coordinates. Reject
-     * unanchored or sparse oversized geometry, then bound flood fill. */
-    if (m->removed==MULTI_LIMIT || !zero_x || !zero_y) return 0;
+    /* Native 0x744210 allocates raw max+1 by max+1 (unpadded flag 0).
+     * Its component matrices can be full-size, so account conservatively
+     * for 4-byte pointers, masks and padding using 32 bytes per padded slot.
+     * This is an admission estimate, not a measured peak native allocation.
+     * Preserve anchoring and reject overflow/allocation failure before mutation. */
+    if(m->removed==m->count || !zero_x || !zero_y) return 0;
+    m->width=max_x+1;m->height=max_y+1;
+    bytes=(MULTI_BUDGET-m->workspace_bytes)/32u;
+    if(m->width+2u>bytes/(m->height+2u)) return 0;
+    m->area=m->width*m->height;
+    if(m->count>m->area) return 0;
+    m->grid=(u32 *)multi_allocate(base,m->area*4u);
+    if(!m->grid) return 0;
+    for(k=0;k<m->area;++k) m->grid[k]=0;
+    for(k=0;k<m->count;++k) {
+        multi_cell *v=&m->cells[k];
+        key=v->ly*m->width+v->lx;
+        if(m->grid[key]) return 0;
+        m->grid[key]=k+1;v->key=key;
+    }
     m->grid[m->cells[m->removed].key]=0;
     m->groups=0;m->singletons=0;
     /* V35 counts singleton components before mutation. The directed native
      * classifier must consume exactly this many owner-scoped permits.
      * Cell +0x5c==4 selects native material replacement rather than a body. */
-    for(key=0;key<MULTI_SIDE*MULTI_SIDE;++key) if(m->grid[key]) {
+    for(key=0;key<m->area;++key) if(m->grid[key]) {
         u32 head=0,tail=0,g=m->groups,flag;
         if(g>=MULTI_GROUPS) return 0;
         k=m->grid[key]-1;
@@ -716,13 +779,13 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
         m->cells[k].group=g;
         m->queue[tail++]=key;m->grid[key]=0;
         for(;head<tail;++head) {
-            u32 at=m->queue[head],x=at%MULTI_SIDE,y=at/MULTI_SIDE;
+            u32 at=m->queue[head],x=at%m->width,y=at/m->width;
             u32 neighbors[4];
-            neighbors[0]=x?at-1:MULTI_SIDE*MULTI_SIDE;
-            neighbors[1]=x+1<MULTI_SIDE?at+1:MULTI_SIDE*MULTI_SIDE;
-            neighbors[2]=y?at-MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;
-            neighbors[3]=y+1<MULTI_SIDE?at+MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;
-            for(j=0;j<4;++j) if(neighbors[j]<MULTI_SIDE*MULTI_SIDE && m->grid[neighbors[j]]) {
+            neighbors[0]=x?at-1:m->area;
+            neighbors[1]=x+1<m->width?at+1:m->area;
+            neighbors[2]=y?at-m->width:m->area;
+            neighbors[3]=y+1<m->height?at+m->width:m->area;
+            for(j=0;j<4;++j) if(neighbors[j]<m->area && m->grid[neighbors[j]]) {
                 if(tail>=m->count-1) return 0;
                 k=m->grid[neighbors[j]]-1;
                 if(byte(m->cells[k].cell,0x5c)!=flag) return 0;
@@ -771,7 +834,7 @@ static int multi_live(u32 base,const retirement_ticket *t,multi_work *m,int afte
     if (assoc!=m->association || word(assoc,0)!=t->old_body || word(assoc,0x38)!=m->material) return 0;
     begin=word(assoc,4);end=word(assoc,8);
     if (!begin || (begin&3) || end<=begin || end-begin!=n*4 || word(assoc,0xc)<end) return 0;
-    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;
+    for(k=0;k<m->area;++k) m->grid[k]=0;
     for(k=0;k<m->count;++k) {
         multi_cell *v=&m->cells[k];
         if(after && k==m->removed) continue;
@@ -780,15 +843,17 @@ static int multi_live(u32 base,const retirement_ticket *t,multi_work *m,int afte
             word(v->cell,0x14)!=m->material || word(v->cell,0x18)!=t->old_body ||
             word(v->cell,0x38)!=t->id_lo || word(v->cell,0x3c)!=t->id_hi ||
             word(v->cell,0x48)!=(u32)v->x || word(v->cell,0x4c)!=(u32)v->y ||
-            word(v->cell,0x30)!=v->key%MULTI_SIDE || word(v->cell,0x34)!=v->key/MULTI_SIDE) return 0;
+            word(v->cell,0x30)!=v->lx || word(v->cell,0x34)!=v->ly) return 0;
         m->grid[v->key]=v->cell;
     }
     for(k=0;k<n;++k) {
         u32 c=word(begin,k*4),x,y;
         if(!c || (after && c==t->old_cell)) return 0;
-        /* Search only the already qualified pointers, not unknown vector members. */
-        for(key=0;key<m->count && m->cells[key].cell!=c;++key) {}
-        if(key==m->count || (after && key==m->removed)) return 0;
+        /* Lookup only the already qualified pointers, not unknown vector members. */
+        key=multi_pointer_index(m,c);
+        if(!key) return 0;
+        --key;
+        if(after && key==m->removed) return 0;
         x=m->cells[key].key;
         y=m->grid[x];
         if(y!=c) return 0;
@@ -810,7 +875,7 @@ static int multi_fragments_live(u32 base,const retirement_ticket *t,multi_work *
     if(!world_phase_ready(base,t->world) || word(t->world,0x530)!=t->physics ||
         !idle(t->world,t->physics) || word(t->world,0x5a0)) return 0;
     for(g=0;g<m->groups;++g) bodies[g]=0;
-    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;
+    for(k=0;k<m->area;++k) m->grid[k]=0;
     for(i=0;i<m->count;++i) {
         multi_cell *v=&m->cells[i];
         u32 cell=v->cell,lx,ly,idlo,idhi;
@@ -824,9 +889,9 @@ static int multi_fragments_live(u32 base,const retirement_ticket *t,multi_work *
         b=word(cell,0x18);idlo=word(cell,0x38);idhi=word(cell,0x3c);
         lx=word(cell,0x30);ly=word(cell,0x34);
         if(!b || !(idlo|idhi) || (idlo==0xffffffffu && idhi==0xffffffffu) ||
-            lx>=MULTI_SIDE || ly>=MULTI_SIDE) return 0;
-        x=(i32)lx-(i32)(v->key%MULTI_SIDE);
-        y=(i32)ly-(i32)(v->key/MULTI_SIDE);
+            lx>m->width+1u || ly>m->height+1u) return 0;
+        x=(i32)lx-(i32)v->lx;
+        y=(i32)ly-(i32)v->ly;
         if(!bodies[g]) {
             for(j=0;j<m->groups;++j) if(bodies[j] &&
                 (bodies[j]==b || (lo[j]==idlo && hi[j]==idhi))) return 0;
@@ -855,8 +920,10 @@ static int multi_fragments_live(u32 base,const retirement_ticket *t,multi_work *
         if(!begin || (begin&3) || end<=begin || end-begin!=n*4 || word(assoc[g],0xc)<end) return 0;
         for(k=0;k<n;++k) {
             u32 cell=word(begin,k*4);
-            for(i=0;i<m->count && m->cells[i].cell!=cell;++i) {}
-            if(i==m->count || i==m->removed || m->cells[i].group!=g ||
+            i=multi_pointer_index(m,cell);
+            if(!i) return 0;
+            --i;
+            if(i==m->removed || m->cells[i].group!=g ||
                 m->grid[m->cells[i].key]!=cell) return 0;
             m->grid[m->cells[i].key]=0;
         }
@@ -958,7 +1025,10 @@ static int thermal_multi_execute(u32 base,volatile u32 *s,retirement_ticket *t,u
     if(!word(base,0xb074f0) || !word(base,0xb074f4)) return 5;
     m=(multi_work *)((allocate)word(base,0xb074f0))(sizeof(multi_work));
     if(!m) return 5;
+    m->cells=0;m->grid=0;
     status=multi_transaction(base,s,t,source_id,m);
+    if(m->grid) ((release)word(base,0xb074f4))((u32)m->grid);
+    if(m->cells) ((release)word(base,0xb074f4))((u32)m->cells);
     ((release)word(base,0xb074f4))((u32)m);
     return status;
 }

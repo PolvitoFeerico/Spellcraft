@@ -34,6 +34,21 @@ scope_enter:
  cmp ecx,[OWNER]
  jne 2f
  inc dword ptr [NEST]
+ # V34: only the original direct CALL 0x71DC6C may enter under
+ # the same owner while the fragment transaction grants a counted permit.
+ # Stack: pushad+pushfd+scope return = 40 bytes to original caller.
+ cmp dword ptr [NEST],1
+ jne 6f
+ mov ecx,BASE
+ add ecx,0x31dc71
+ cmp [esp+40],ecx
+ jne 6f
+ mov ecx,STORAGE
+ cmp dword ptr [ecx+0x984014],0
+ je 6f
+ dec dword ptr [ecx+0x984014]
+ jmp 5f
+6:
  mov dword ptr [FAULT],1
  jmp 5f
 2:

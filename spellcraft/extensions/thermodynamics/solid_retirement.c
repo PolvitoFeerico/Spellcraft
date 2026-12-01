@@ -615,13 +615,15 @@ int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u3
  * All scratch is private and freed in the same owner window. */
 #define MULTI_LIMIT 1024u
 #define MULTI_SIDE 64u
+#define MULTI_GROUPS 4u
 typedef struct {
     u32 cell,key;
     i32 x,y;
-    u32 present,direction,tlo,thi,llo,lhi;
+    u32 present,direction,tlo,thi,llo,lhi,group;
 } multi_cell;
 typedef struct {
-    u32 count,removed,association,material;
+    u32 count,removed,association,material,groups;
+    u32 group_size[MULTI_GROUPS],group_flag[MULTI_GROUPS];
     multi_cell cells[MULTI_LIMIT];
     u32 grid[MULTI_SIDE*MULTI_SIDE],queue[MULTI_LIMIT];
 } multi_work;
@@ -643,19 +645,22 @@ static int multi_fixtures(u32 base,u32 body) {
     }
     return fixture==0;
 }
-static int multi_owner(u32 base,const retirement_ticket *t,u32 material) {
+static int multi_owner_kind(u32 base,const retirement_ticket *t,u32 type) {
     u32 w=t->world,p=t->physics,b=t->old_body;
     if (!b || !world_phase_ready(base,w) || word(w,0)!=base+0xc013bc ||
         word(w,0x530)!=p || !idle(w,p) || !world_contains_once(t) ||
         physical_membership(t)!=1 || listener_key(base,w,p,t)!=1 ||
         !vector_absent(word(w,0x578),word(w,0x57c),0x48,0x48000,b)) return 0;
-    return word(b,8)==((i32)word(material,0x1a4)>0?0u:2u) &&
+    return word(b,8)==type &&
         word(b,0xb0)==p && !byte(b,0x119) && !word(b,0xc4) && !word(b,0xc8) &&
         multi_fixtures(base,b);
 }
+static int multi_owner(u32 base,const retirement_ticket *t,u32 material) {
+    return multi_owner_kind(base,t,(i32)word(material,0x1a4)>0?0u:2u);
+}
 /* Exact coordinate and identity checks precede all cell reads. */
 static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi_work *m) {
-    u32 materials,material,assoc,begin,end,k,j,key,cell,head=0,tail=0,first=0,zero_x=0,zero_y=0;
+    u32 materials,material,assoc,begin,end,k,j,key,cell,zero_x=0,zero_y=0,visited=0;
     retirement_ticket q=*t;
     if (!world_phase_ready(base,t->world) || word(t->world,0x5a0) ||
         current_cell(t)!=t->old_cell || !source_id || source_id>65535) return 0;
@@ -692,28 +697,46 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
         if (cell==t->old_cell) {
             if (m->removed!=MULTI_LIMIT || q.x!=t->x || q.y!=t->y) return 0;
             m->removed=k;
-        } else {
-            first=key;
         }
     }
     /* The native non-padded matrix uses raw local coordinates. Reject
      * unanchored or sparse oversized geometry, then bound flood fill. */
     if (m->removed==MULTI_LIMIT || !zero_x || !zero_y) return 0;
     m->grid[m->cells[m->removed].key]=0;
-    m->queue[tail++]=first; m->grid[first]=0;
-    for(;head<tail;++head) {
-        u32 at=m->queue[head],x=at%MULTI_SIDE,y=at/MULTI_SIDE;
-        u32 neighbors[4];
-        neighbors[0]=x?at-1:MULTI_SIDE*MULTI_SIDE;
-        neighbors[1]=x+1<MULTI_SIDE?at+1:MULTI_SIDE*MULTI_SIDE;
-        neighbors[2]=y?at-MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;
-        neighbors[3]=y+1<MULTI_SIDE?at+MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;
-        for(j=0;j<4;++j) if(neighbors[j]<MULTI_SIDE*MULTI_SIDE && m->grid[neighbors[j]]) {
-            if (tail>=m->count-1) return 0;
-            m->grid[neighbors[j]]=0; m->queue[tail++]=neighbors[j];
+    m->groups=0;
+    /* The native flood fill discards singleton components. Reject those
+     * before any mutation; at most four components from one removed cell.
+     * Cell +0x5c==4 selects native material replacement rather than a body. */
+    for(key=0;key<MULTI_SIDE*MULTI_SIDE;++key) if(m->grid[key]) {
+        u32 head=0,tail=0,g=m->groups,flag;
+        if(g>=MULTI_GROUPS) return 0;
+        k=m->grid[key]-1;
+        flag=byte(m->cells[k].cell,0x5c);
+        m->group_flag[g]=flag;
+        m->cells[k].group=g;
+        m->queue[tail++]=key;m->grid[key]=0;
+        for(;head<tail;++head) {
+            u32 at=m->queue[head],x=at%MULTI_SIDE,y=at/MULTI_SIDE;
+            u32 neighbors[4];
+            neighbors[0]=x?at-1:MULTI_SIDE*MULTI_SIDE;
+            neighbors[1]=x+1<MULTI_SIDE?at+1:MULTI_SIDE*MULTI_SIDE;
+            neighbors[2]=y?at-MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;
+            neighbors[3]=y+1<MULTI_SIDE?at+MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;
+            for(j=0;j<4;++j) if(neighbors[j]<MULTI_SIDE*MULTI_SIDE && m->grid[neighbors[j]]) {
+                if(tail>=m->count-1) return 0;
+                k=m->grid[neighbors[j]]-1;
+                if(byte(m->cells[k].cell,0x5c)!=flag) return 0;
+                m->cells[k].group=g;
+                m->grid[neighbors[j]]=0;m->queue[tail++]=neighbors[j];
+            }
         }
+        if(tail<2 || visited>m->count-1-tail) return 0;
+        m->group_size[g]=tail;visited+=tail;++m->groups;
     }
-    return tail==m->count-1;
+    if(m->groups>1) {
+        for(k=0;k<m->groups;++k) if(m->group_flag[k]==4) return 0;
+    }
+    return m->groups && visited==m->count-1;
 }
 /* The source cell will be destroyed; all other cells retain their exact
  * pointer/record identity. Capture/check sensible and latent bits under the
@@ -772,6 +795,74 @@ static int multi_live(u32 base,const retirement_ticket *t,multi_work *m,int afte
     }
     return 1;
 }
+
+/* After native splitting, qualify each surviving cell by its exact world
+ * slot before reading its new logical body identity. Every predicted group
+ * must belong to exactly one distinct, registered body; no new cell objects
+ * or coordinate-based thermal migration. Local coordinates may be rebased
+ * by the same translation throughout a component. */
+static int multi_fragments_live(u32 base,const retirement_ticket *t,multi_work *m) {
+    u32 bodies[MULTI_GROUPS],lo[MULTI_GROUPS],hi[MULTI_GROUPS],assoc[MULTI_GROUPS];
+    i32 dx[MULTI_GROUPS],dy[MULTI_GROUPS];
+    u32 i,j,g,b,n,begin,end,k,old=0;
+    retirement_ticket q=*t;
+    if(!world_phase_ready(base,t->world) || word(t->world,0x530)!=t->physics ||
+        !idle(t->world,t->physics) || word(t->world,0x5a0)) return 0;
+    for(g=0;g<m->groups;++g) bodies[g]=0;
+    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;
+    for(i=0;i<m->count;++i) {
+        multi_cell *v=&m->cells[i];
+        u32 cell=v->cell,lx,ly,idlo,idhi;
+        i32 x,y;
+        if(i==m->removed) continue;
+        g=v->group;
+        q.x=v->x;q.y=v->y;
+        if(g>=m->groups || current_cell(&q)!=cell ||
+            word(cell,0)!=base+0xbf8a6c || word(cell,0x14)!=m->material ||
+            word(cell,0x48)!=(u32)v->x || word(cell,0x4c)!=(u32)v->y) return 0;
+        b=word(cell,0x18);idlo=word(cell,0x38);idhi=word(cell,0x3c);
+        lx=word(cell,0x30);ly=word(cell,0x34);
+        if(!b || !(idlo|idhi) || (idlo==0xffffffffu && idhi==0xffffffffu) ||
+            lx>=MULTI_SIDE || ly>=MULTI_SIDE) return 0;
+        x=(i32)lx-(i32)(v->key%MULTI_SIDE);
+        y=(i32)ly-(i32)(v->key/MULTI_SIDE);
+        if(!bodies[g]) {
+            for(j=0;j<m->groups;++j) if(bodies[j] &&
+                (bodies[j]==b || (lo[j]==idlo && hi[j]==idhi))) return 0;
+            q.old_body=b;q.id_lo=idlo;q.id_hi=idhi;
+            if(b==t->old_body) {
+                if(idlo!=t->id_lo || idhi!=t->id_hi || !multi_owner(base,&q,m->material)) return 0;
+                ++old;
+            } else {
+                /* 0x71DBD8 and 0x91F7BD choose static for cell+5c==1,
+                 * dynamic otherwise. 0x71DDC3/CA updates owner and ID. */
+                if(!multi_owner_kind(base,&q,m->group_flag[g]==1?0u:2u)) return 0;
+            }
+            assoc[g]=word(b,0x11c);
+            if(!assoc[g] || (assoc[g]&3) || word(assoc[g],0)!=b ||
+                word(assoc[g],0x38)!=m->material ||
+                (b==t->old_body && assoc[g]!=m->association)) return 0;
+            bodies[g]=b;lo[g]=idlo;hi[g]=idhi;dx[g]=x;dy[g]=y;
+        } else if(bodies[g]!=b || lo[g]!=idlo || hi[g]!=idhi || dx[g]!=x || dy[g]!=y) return 0;
+        m->grid[v->key]=cell;
+    }
+    if(old!=1) return 0;
+    for(g=0;g<m->groups;++g) {
+        if(!bodies[g]) return 0;
+        begin=word(assoc[g],4);end=word(assoc[g],8);
+        n=m->group_size[g];
+        if(!begin || (begin&3) || end<=begin || end-begin!=n*4 || word(assoc[g],0xc)<end) return 0;
+        for(k=0;k<n;++k) {
+            u32 cell=word(begin,k*4);
+            for(i=0;i<m->count && m->cells[i].cell!=cell;++i) {}
+            if(i==m->count || i==m->removed || m->cells[i].group!=g ||
+                m->grid[m->cells[i].key]!=cell) return 0;
+            m->grid[m->cells[i].key]=0;
+        }
+    }
+    return 1;
+}
+
 static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 source_id,multi_work *m) {
     typedef u32 (__attribute__((thiscall)) *factory)(u32,i32,i32,u32,u32);
     typedef u8 (__attribute__((thiscall)) *insert_cell)(u32,i32,i32,u32,u32);
@@ -835,16 +926,25 @@ static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 s
     node=word(word(t->world,0x59c),4);
     ((erase_node)(base+0x49d360))(t->world+0x59c,&iterator,node);
     if(word(t->world,0x5a0) || s[0x984008/4]) return 14;
+    /* Authorize only the known synchronous internal transform call from
+     * 0x71DC6C, once per additional component. No foreign producer bypass. */
+    if(s[0x984014/4] || s[0x984010/4]) return 14;
+    s[0x984014/4]=m->groups-1;
     ((fragment)(base+0x31e120))(t->world,t->old_body,vec);
-    if(s[0x984008/4] || word(t->world,0x5a0) ||
-        !target_live(base,t) || !multi_live(base,t,m,1) ||
+    valid=!s[0x984014/4] && !s[0x984010/4];
+    s[0x984014/4]=0;
+    if(!valid || s[0x984008/4] || word(t->world,0x5a0) ||
+        !target_live(base,t) || !multi_fragments_live(base,t,m) ||
         thermal_live(s,t,1)!=1 || !try_lock(s)) return 14;
     valid=multi_heat(s,m,0);
     unlock(s);
     if(!valid) return 14;
     ((notify_cell)(base+0x318bb0))(t->world,t->x,t->y,1);
-    return !s[0x984008/4] && target_live(base,t) && multi_live(base,t,m,1) &&
-        thermal_live(s,t,1)==1?12:14;
+    if(s[0x984008/4] || !target_live(base,t) || !multi_fragments_live(base,t,m) ||
+        thermal_live(s,t,1)!=1 || !try_lock(s)) return 14;
+    valid=multi_heat(s,m,0);
+    unlock(s);
+    return valid?12:14;
 }
 static int thermal_multi_execute(u32 base,volatile u32 *s,retirement_ticket *t,u32 source_id) {
     typedef u32 (__attribute__((cdecl)) *allocate)(u32);

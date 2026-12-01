@@ -607,6 +607,257 @@ int thermal_solid_execute(u32 base,volatile u32 *storage,retirement_ticket *t,u3
 }
 
 
+
+/* V33: melt one cell of a bounded body while the remaining cells constitute
+ * ONE 4-connected component. Native fragmentation keeps the original body and
+ * cell pointers in this branch. Do not allow singleton debris or multiple
+ * components (those native paths can recreate or destroy survivors).
+ * All scratch is private and freed in the same owner window. */
+#define MULTI_LIMIT 1024u
+#define MULTI_SIDE 64u
+typedef struct {
+    u32 cell,key;
+    i32 x,y;
+    u32 present,direction,tlo,thi,llo,lhi;
+} multi_cell;
+typedef struct {
+    u32 count,removed,association,material;
+    multi_cell cells[MULTI_LIMIT];
+    u32 grid[MULTI_SIDE*MULTI_SIDE],queue[MULTI_LIMIT];
+} multi_work;
+
+static int multi_fixtures(u32 base,u32 body) {
+    u32 fixture=word(body,0xbc),n=word(body,0xc0),k;
+    if (!n || n>256) return 0;
+    for (k=0;k<n;++k) {
+        u32 shape,proxy,count,vertices;
+        if (!fixture || (fixture&3) || word(fixture,0xc)!=body) return 0;
+        shape=word(fixture,0x10);
+        if (!shape || (shape&3) || word(shape,0)!=base+0xc07ae0 || word(shape,8)!=2) return 0;
+        vertices=word(shape,0x148);
+        proxy=word(fixture,0x28); count=word(fixture,0x2c);
+        if (vertices<3 || vertices>8 || !proxy || (proxy&3) || count>1 ||
+            (count && (word(proxy,0x20)!=fixture || word(proxy,0x24) ||
+             !proxy_tree_ready(word(body,0xb0),proxy)))) return 0;
+        fixture=word(fixture,8);
+    }
+    return fixture==0;
+}
+static int multi_owner(u32 base,const retirement_ticket *t,u32 material) {
+    u32 w=t->world,p=t->physics,b=t->old_body;
+    if (!b || !world_phase_ready(base,w) || word(w,0)!=base+0xc013bc ||
+        word(w,0x530)!=p || !idle(w,p) || !world_contains_once(t) ||
+        physical_membership(t)!=1 || listener_key(base,w,p,t)!=1 ||
+        !vector_absent(word(w,0x578),word(w,0x57c),0x48,0x48000,b)) return 0;
+    return word(b,8)==((i32)word(material,0x1a4)>0?0u:2u) &&
+        word(b,0xb0)==p && !byte(b,0x119) && !word(b,0xc4) && !word(b,0xc8) &&
+        multi_fixtures(base,b);
+}
+/* Exact coordinate and identity checks precede all cell reads. */
+static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi_work *m) {
+    u32 materials,material,assoc,begin,end,k,j,key,cell,head=0,tail=0,first=0,zero_x=0,zero_y=0;
+    retirement_ticket q=*t;
+    if (!world_phase_ready(base,t->world) || word(t->world,0x5a0) ||
+        current_cell(t)!=t->old_cell || !source_id || source_id>65535) return 0;
+    materials=word(t->world,0x53c);
+    if (!materials || source_id>=word(materials,0x24) || !word(materials,0x18)) return 0;
+    material=word(materials,0x18)+source_id*0x290u;
+    if (word(material,0x30)!=source_id || word(material,0x38)!=3 ||
+        word(material,0x204) || byte(material,0x1af) || !multi_owner(base,t,material)) return 0;
+    assoc=word(t->old_body,0x11c);
+    if (!assoc || (assoc&3) || word(assoc,0)!=t->old_body || word(assoc,0x38)!=material) return 0;
+    begin=word(assoc,4); end=word(assoc,8);
+    if (!begin || (begin&3) || end<=begin || ((end-begin)&3) ||
+        end-begin<12 || end-begin>MULTI_LIMIT*4 || word(assoc,0xc)<end) return 0;
+    m->count=(end-begin)/4; m->removed=MULTI_LIMIT; m->association=assoc; m->material=material;
+    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;
+    for(k=0;k<m->count;++k) {
+        multi_cell *v=&m->cells[k];
+        u32 lx,ly;
+        cell=word(begin,k*4);
+        if (!cell || (cell&3) || word(cell,0)!=base+0xbf8a6c ||
+            word(cell,0x18)!=t->old_body || word(cell,0x14)!=material ||
+            word(cell,0x38)!=t->id_lo || word(cell,0x3c)!=t->id_hi) return 0;
+        lx=word(cell,0x30); ly=word(cell,0x34);
+        if (lx>=MULTI_SIDE || ly>=MULTI_SIDE) return 0;
+        zero_x|=lx==0; zero_y|=ly==0;
+        key=ly*MULTI_SIDE+lx;
+        if (m->grid[key]) return 0;
+        v->cell=cell; v->key=key;
+        v->x=(i32)word(cell,0x48); v->y=(i32)word(cell,0x4c);
+        q.x=v->x; q.y=v->y;
+        if (v->x< -8388608 || v->x>8388607 || v->y< -8388608 || v->y>8388607 ||
+            current_cell(&q)!=cell) return 0;
+        if (cell==t->old_cell) {
+            if (m->removed!=MULTI_LIMIT || q.x!=t->x || q.y!=t->y) return 0;
+            m->removed=k;
+        } else {
+            m->grid[key]=k+1;
+            first=key;
+        }
+    }
+    /* The native non-padded matrix uses raw local coordinates. Reject
+     * unanchored or sparse oversized geometry, then bound flood fill. */
+    if (m->removed==MULTI_LIMIT || !zero_x || !zero_y) return 0;
+    m->queue[tail++]=first; m->grid[first]=0;
+    for(;head<tail;++head) {
+        u32 at=m->queue[head],x=at%MULTI_SIDE,y=at/MULTI_SIDE;
+        u32 neighbors[4];
+        neighbors[0]=x?at-1:MULTI_SIDE*MULTI_SIDE;
+        neighbors[1]=x+1<MULTI_SIDE?at+1:MULTI_SIDE*MULTI_SIDE;
+        neighbors[2]=y?at-MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;
+        neighbors[3]=y+1<MULTI_SIDE?at+MULTI_SIDE:MULTI_SIDE*MULTI_SIDE;
+        for(j=0;j<4;++j) if(neighbors[j]<MULTI_SIDE*MULTI_SIDE && m->grid[neighbors[j]]) {
+            if (tail>=m->count-1) return 0;
+            m->grid[neighbors[j]]=0; m->queue[tail++]=neighbors[j];
+        }
+    }
+    return tail==m->count-1;
+}
+/* The source cell will be destroyed; all other cells retain their exact
+ * pointer/record identity. Capture/check sensible and latent bits under the
+ * side lock; absent override means the unchanged registered default. */
+static int multi_heat(volatile u32 *s,multi_work *m,int capture) {
+    u32 i,k,n;
+    if (!s[17]) return 0;
+    for(i=0;i<m->count;++i) {
+        multi_cell *v=&m->cells[i];
+        volatile u32 *r,*entry;
+        if (i==m->removed) continue;
+        entry=bucket(s,v->cell); r=0;n=0;
+        for(k=0;k<8;++k,entry+=4) if(entry[0]==v->cell) {r=entry;++n;}
+        if(n>1) return 0;
+        if(capture) {
+            v->present=n;
+            if(r) {v->direction=r[1]; v->tlo=r[2];v->thi=r[3];
+                v->llo=r[0x303000/4];v->lhi=r[0x303004/4];}
+        } else if(n!=v->present || (r && (r[1]!=v->direction || r[2]!=v->tlo ||
+            r[3]!=v->thi || r[0x303000/4]!=v->llo || r[0x303004/4]!=v->lhi))) return 0;
+    }
+    return 1;
+}
+/* Recheck vector membership and each exact original world slot. No old
+ * target is dereferenced after native fragmentation. */
+static int multi_live(u32 base,const retirement_ticket *t,multi_work *m,int after) {
+    u32 assoc,begin,end,k,key,n=m->count-(after?1u:0u);
+    retirement_ticket q=*t;
+    if (!multi_owner(base,t,m->material)) return 0;
+    assoc=word(t->old_body,0x11c);
+    if (assoc!=m->association || word(assoc,0)!=t->old_body || word(assoc,0x38)!=m->material) return 0;
+    begin=word(assoc,4);end=word(assoc,8);
+    if (!begin || (begin&3) || end<=begin || end-begin!=n*4 || word(assoc,0xc)<end) return 0;
+    for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;
+    for(k=0;k<m->count;++k) {
+        multi_cell *v=&m->cells[k];
+        if(after && k==m->removed) continue;
+        q.x=v->x;q.y=v->y;
+        if(current_cell(&q)!=v->cell || word(v->cell,0)!=base+0xbf8a6c ||
+            word(v->cell,0x14)!=m->material || word(v->cell,0x18)!=t->old_body ||
+            word(v->cell,0x38)!=t->id_lo || word(v->cell,0x3c)!=t->id_hi ||
+            word(v->cell,0x48)!=(u32)v->x || word(v->cell,0x4c)!=(u32)v->y ||
+            word(v->cell,0x30)!=v->key%MULTI_SIDE || word(v->cell,0x34)!=v->key/MULTI_SIDE) return 0;
+        m->grid[v->key]=v->cell;
+    }
+    for(k=0;k<n;++k) {
+        u32 c=word(begin,k*4),x,y;
+        if(!c || (after && c==t->old_cell)) return 0;
+        /* Search only the already qualified pointers, not unknown vector members. */
+        for(key=0;key<m->count && m->cells[key].cell!=c;++key) {}
+        if(key==m->count || (after && key==m->removed)) return 0;
+        x=m->cells[key].key;
+        y=m->grid[x];
+        if(y!=c) return 0;
+        m->grid[x]=0;
+    }
+    return 1;
+}
+static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 source_id,multi_work *m) {
+    typedef u32 (__attribute__((thiscall)) *factory)(u32,i32,i32,u32,u32);
+    typedef u8 (__attribute__((thiscall)) *insert_cell)(u32,i32,i32,u32,u32);
+    typedef void (__attribute__((thiscall)) *fragment)(u32,u32,u32*);
+    typedef u32* (__attribute__((thiscall)) *erase_node)(u32,u32*,u32);
+    typedef void (__attribute__((thiscall)) *notify_cell)(u32,i32,i32,u32);
+    fusion_snapshot before,after;
+    thermal_double temp,again;
+    u32 material,materials,object,k,node,iterator,removed,vec[3];
+    volatile u32 *entry,*free_entry=0;
+    int valid;
+    if(!multi_capture(base,t,source_id,m) || !word(t->world,0x5d0) ||
+        !word(word(t->world,0x5d0),0x40)) return 5;
+    materials=word(t->world,0x53c);
+    if(t->material>=word(materials,0x24)) return 5;
+    material=word(materials,0x18)+t->material*0x290u;
+    if(word(material,0x30)!=t->material || word(material,0x38)!=1 || byte(material,0x8c)) return 5;
+    if(!try_lock(s)) return 5;
+    valid=fusion_proposal(s,t,source_id,&before,&temp) && multi_heat(s,m,1);
+    unlock(s);
+    if(!valid) return 5;
+    object=((factory)(base+0x3048c0))(t->world,t->x,t->y,material,0);
+    if(s[0x984008/4]) return 14;
+    if(!object) return 5;
+    if(object==t->old_cell || !world_phase_ready(base,t->world) || current_cell(t)==object) return 14;
+    t->liquid=object;
+    if(!liquid_matches(base,t) || !multi_live(base,t,m,0) || word(t->world,0x5a0)) return 14;
+    if(!try_lock(s)) return 14;
+    valid=fusion_proposal(s,t,source_id,&after,&again) && same_snapshot(&before,&after) &&
+        temp.words[0]==again.words[0] && temp.words[1]==again.words[1] && multi_heat(s,m,0);
+    if(valid) {
+        entry=bucket(s,object);
+        for(k=0;k<8;++k,entry+=4) {
+            if(entry[0]==object) {unlock(s);return 14;}
+            if(!entry[0] && !free_entry) free_entry=entry;
+        }
+    }
+    if(!valid || !free_entry) {
+        unlock(s); discard_private(object);t->liquid=0;
+        return valid && record_absent(s,object)?5:14;
+    }
+    t->t_lo=temp.words[0];t->t_hi=temp.words[1];
+    free_entry[2]=t->t_lo;free_entry[3]=t->t_hi;
+    free_entry[0x303000/4]=0;free_entry[0x303004/4]=0;
+    free_entry[1]=0;free_entry[0]=object;
+    unlock(s);
+    if(!multi_live(base,t,m,0) || word(t->world,0x5a0) ||
+        thermal_live(s,t,0)!=1 || s[0x984008/4]) return 14;
+    /* Ownership transfers at insertion, even if it rejects. */
+    if(!((insert_cell)(base+0x31b080))(t->world,t->x,t->y,object,0)) {
+        t->liquid=0;
+        return multi_live(base,t,m,0) && record_absent(s,object)?5:14;
+    }
+    if(s[0x984008/4] || !target_live(base,t) || !pending_exact(t) ||
+        !multi_owner(base,t,m->material) || thermal_live(s,t,0)!=1) return 14;
+    /* Same sequence as 0x71D0C0: copy the one removed pointer, erase its
+     * exact pending map node, invoke fragment directly, not the global drain.
+     * 0x71E120 copies the input vector; it does not free our stack vector. */
+    removed=t->old_cell;
+    vec[0]=(u32)&removed;vec[1]=vec[0]+4;vec[2]=vec[1];
+    node=word(word(t->world,0x59c),4);
+    ((erase_node)(base+0x49d360))(t->world+0x59c,&iterator,node);
+    if(word(t->world,0x5a0) || s[0x984008/4]) return 14;
+    ((fragment)(base+0x31e120))(t->world,t->old_body,vec);
+    if(s[0x984008/4] || word(t->world,0x5a0) ||
+        !target_live(base,t) || !multi_live(base,t,m,1) ||
+        thermal_live(s,t,1)!=1 || !try_lock(s)) return 14;
+    valid=multi_heat(s,m,0);
+    unlock(s);
+    if(!valid) return 14;
+    ((notify_cell)(base+0x318bb0))(t->world,t->x,t->y,1);
+    return !s[0x984008/4] && target_live(base,t) && multi_live(base,t,m,1) &&
+        thermal_live(s,t,1)==1?12:14;
+}
+static int thermal_multi_execute(u32 base,volatile u32 *s,retirement_ticket *t,u32 source_id) {
+    typedef u32 (__attribute__((cdecl)) *allocate)(u32);
+    typedef void (__attribute__((cdecl)) *release)(u32);
+    multi_work *m;
+    int status;
+    if(!word(base,0xb074f0) || !word(base,0xb074f4)) return 5;
+    m=(multi_work *)((allocate)word(base,0xb074f0))(sizeof(multi_work));
+    if(!m) return 5;
+    status=multi_transaction(base,s,t,source_id,m);
+    ((release)word(base,0xb074f4))((u32)m);
+    return status;
+}
+
 /* V30 solidification: prepare a fresh 1x1 body without replacing the occupied
  * source slot. Native 0x71BD10(flag=0) constructs/registers the body and cell;
  * 0x71C22E..0x71C260 skips publication if the slot is occupied. The resulting
@@ -912,7 +1163,10 @@ static int dispatch_core(u32 base,volatile u32 *s,u32 world,volatile u32 *gate) 
                 word(cell,0x48)==(u32)t.x && word(cell,0x4c)==(u32)t.y) {
                 t.old_body=word(cell,0x18);
                 t.id_lo=word(cell,0x38); t.id_hi=word(cell,0x3c);
-                status=thermal_solid_execute(base,s,&t,source_id);
+                if (source_ready(base,&t,source_id))
+                    status=thermal_solid_execute(base,s,&t,source_id);
+                else
+                    status=thermal_multi_execute(base,s,&t,source_id);
             }
         }
     }

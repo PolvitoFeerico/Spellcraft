@@ -1,0 +1,89 @@
+name: EXT-003 V38 native build and publication
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ext003-v38-build.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Build and publish reviewed V38 changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git diff --name-only 9b2437ce203b61b4953ed67ab6b03ddc042307e8 HEAD)" = ".github/workflows/ext003-v38-build.yml"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          from pathlib import Path
+          edits={"spellcraft/extensions/thermodynamics/solid_retirement.c":[["static int liquid_matches(u32 base,const retirement_ticket *t) {\n    u32 w=t->world,material,materials;\n    if (!t->liquid || word(t->liquid,0)!=base+0xc0bb90 ||\n        word(t->liquid,0x3c) || word(t->liquid,0x18)!=(u32)t->x ||\n        word(t->liquid,0x1c)!=(u32)t->y) return 0;\n    material=word(t->liquid,0x14);\n    materials=word(w,0x53c);\n    return material && materials && t->material<word(materials,0x24) &&\n        material==word(materials,0x18)+t->material*0x290u &&\n        word(material,0x38)==1 && word(material,0x30)==t->material;\n}\n","/* V38: historical liquid field also holds a CGasCell. */\nstatic int liquid_matches(u32 base,const retirement_ticket *t) {\n    u32 w=t->world,material,materials,klass,cell=t->liquid,vt;\n    if (!cell || (cell&3)) return 0;\n    vt=word(cell,0);\n    if(vt==base+0xc0bb90) {\n        if(word(cell,0x3c) || word(cell,0x18)!=(u32)t->x ||\n            word(cell,0x1c)!=(u32)t->y) return 0;\n        klass=1;\n    } else if(vt==base+0xc07bcc) {\n        if(word(cell,0x20)!=(u32)t->x || word(cell,0x24)!=(u32)t->y) return 0;\n        klass=2;\n    } else return 0;\n    material=word(cell,0x14);materials=word(w,0x53c);\n    return material && materials && t->material && t->material<=65535 &&\n        t->material<word(materials,0x24) &&\n        material==word(materials,0x18)+t->material*0x290u &&\n        word(material,0x38)==klass && word(material,0x30)==t->material;\n}\nstatic int solid_cooling(volatile u32 *s) {\n    return s[37]==3 && (s[36]==1 || s[36]==2);\n}\nstatic int solid_heating(volatile u32 *s) {\n    return s[36]==3 && (s[37]==1 || s[37]==2);\n}\n",1],["s[36]==1 && s[37]==3","solid_cooling(s)",4],["(!cooling && (s[36]!=3 || s[37]!=1))","(!cooling && !solid_heating(s))",3],["s[36]==3 && s[37]==1 && s[58]==1","solid_heating(s) && s[58]==1",1],["if (word(material,0x30)!=t->material || word(material,0x38)!=1 || byte(material,0x8c)) return 0;","if (word(material,0x30)!=t->material || word(material,0x38)!=storage[37] ||\n        (storage[37]!=1 && storage[37]!=2) || byte(material,0x8c)) return 0;",1],["if(word(material,0x30)!=t->material || word(material,0x38)!=1 || byte(material,0x8c)) return 5;","if(word(material,0x30)!=t->material || word(material,0x38)!=s[37] ||\n        (s[37]!=1 && s[37]!=2) || byte(material,0x8c)) return 5;",1],["static int freezing_source(u32 base,const retirement_ticket *t,u32 source_id) {\n    u32 material,cell=t->old_cell;\n    if (!freezing_world(base,t) || !cell || current_cell(t)!=cell ||\n        word(cell,0)!=base+0xc0bb90 || word(cell,0x3c) ||\n        word(cell,0x18)!=(u32)t->x || word(cell,0x1c)!=(u32)t->y) return 0;\n    material=registered_material(t->world,source_id,1);\n    return material && word(cell,0x14)==material && !word(material,0x204);\n}\n","static int freezing_source(u32 base,const retirement_ticket *t,u32 source_id) {\n    u32 cell=t->old_cell;\n    retirement_ticket q=*t;\n    if (!freezing_world(base,t) || !cell || current_cell(t)!=cell) return 0;\n    q.liquid=cell;q.material=source_id;\n    if(!liquid_matches(base,&q)) return 0;\n    return !word(word(cell,0x14),0x204);\n}\n",1],["u32 expected=0,source_id,cell;","u32 expected=0,source_id,cell,source_class,dest_class;",1],["t.old_cell=s[38]; t.material=s[49]; source_id=s[50];","t.old_cell=s[38]; t.material=s[49]; source_id=s[50];\n    source_class=s[36];dest_class=s[37];",1],["if (t.physics && idle(world,t.physics) && !word(world,0x5a0)) {","if (t.physics && idle(world,t.physics) && !word(world,0x5a0) &&\n            registered_material(world,source_id,source_class) &&\n            registered_material(world,t.material,dest_class)) {",1]],"spellcraft/extensions/thermodynamics/fusion_runtime.S":[["fusion_solid_tail:\n cmp dword ptr [ebp+0x458],2\n jne 1f\n mov dword ptr [ebp+0x458],4\n jmp 2f\n1:\n mov dword ptr [ebp+0x458],6\n2:\n push VISIT_RELEASE\n ret\n","fusion_solid_tail:\n # EAX is the qualified world; resolve the actual destination class.\n mov eax,[eax+0x53c]\n test eax,eax\n jz 3f\n mov ecx,[ebp+196]\n test ecx,ecx\n jz 3f\n cmp ecx,[eax+0x24]\n jae 3f\n imul edx,ecx,0x290\n add edx,[eax+0x18]\n cmp [edx+0x30],ecx\n jne 3f\n cmp byte ptr [edx+0x8c],0\n jne 3f\n mov ecx,[edx+0x38]\n cmp ecx,1\n je 4f\n cmp ecx,2\n jne 3f\n # Legacy read-only solid preflight retains its class-1 contract.\n cmp dword ptr [ebp+0x458],2\n je 3f\n4:\n mov [ebp+148],ecx\n cmp dword ptr [ebp+0x458],2\n jne 1f\n mov dword ptr [ebp+0x458],4\n jmp 2f\n1:\n mov dword ptr [ebp+0x458],6\n2:\n push VISIT_RELEASE\n ret\n3:\n push UNSUPPORTED\n ret\n",1],["fusion_ordinary_visit:\n mov eax,edi\n cmp edi,1\n jne 1f\n cmp dword ptr [esi+0x38],1\n je 2f\n cmp dword ptr [esi+0x38],3\n jne 1f\n cmp dword ptr [ebp+232],-1\n jne 1f\n mov eax,3\n jmp 2f\n1:\n xor eax,3\n2:\n push ORD_VISIT_CONT\n ret","fusion_ordinary_visit:\n mov eax,edi\n cmp edi,1\n jne 3f\n cmp dword ptr [esi+0x38],1\n je 2f\n jmp 4f\n3:\n cmp edi,2\n jne 1f\n4:\n cmp dword ptr [esi+0x38],3\n jne 1f\n cmp dword ptr [ebp+232],-1\n jne 1f\n mov eax,3\n jmp 2f\n1:\n xor eax,3\n2:\n push ORD_VISIT_CONT\n ret",1],["fusion_ordinary_pair:\n cmp dword ptr [esp+8],3\n jne 5f\n cmp dword ptr [esp+4],1\n jne 2f\n cmp dword ptr [edi+0x38],1\n jne 2f\n # EBX is the live source material, previously resolved by ID.\n cmp byte ptr [ebx+0x1af],0\n jne 2f\n mov ecx,1\n jmp 4f\n5:\n cmp dword ptr [esp+8],1\n jne 1f\n cmp dword ptr [edi+0x38],1\n je 3f\n cmp dword ptr [edi+0x38],3\n jne 1f\n cmp dword ptr [esp+4],-1\n jne 1f\n mov ecx,3\n jmp 4f\n3:\n mov ecx,1\n4:\n mov [esp+12],ecx\n1:\n cmp [edi+0x38],ecx\n jne 2f\n push ORD_PAIR_CONT\n ret\n2:\n push ORD_PAIR_REJECT\n ret\n","fusion_ordinary_pair:\n cmp dword ptr [esp+8],3\n jne 5f\n cmp dword ptr [esp+4],1\n jne 2f\n mov ecx,[edi+0x38]\n cmp ecx,1\n je 6f\n cmp ecx,2\n jne 2f\n6:\n cmp byte ptr [ebx+0x1af],0\n jne 2f\n jmp 4f\n5:\n cmp dword ptr [esp+8],1\n jne 7f\n cmp dword ptr [edi+0x38],1\n je 3f\n jmp 8f\n7:\n cmp dword ptr [esp+8],2\n jne 1f\n8:\n cmp dword ptr [edi+0x38],3\n jne 1f\n cmp dword ptr [esp+4],-1\n jne 1f\n mov ecx,3\n jmp 4f\n3:\n mov ecx,1\n4:\n mov [esp+12],ecx\n1:\n cmp [edi+0x38],ecx\n jne 2f\n push ORD_PAIR_CONT\n ret\n2:\n push ORD_PAIR_REJECT\n ret\n",1]],"spellcraft/extensions/thermodynamics/native.lua":[["SPELLCRAFT_EXT003_CELL_V37","SPELLCRAFT_EXT003_CELL_V38",1],["-- Only deferred mode-6 1->3 or 3->1 can be canceled this way.","-- Only deferred ordinary<->solid mode-6 tickets can be canceled this way.",1]],"spellcraft/extensions/thermodynamics/fusion_runtime.lua":[["-- V37: relocated fusion payload","-- V38: relocated fusion payload",1]],"tools/build_fusion_runtime.py":[["Build the V37 runtime payload","Build the V38 runtime payload",1],["print(\"V37 payload\"","print(\"V38 payload\"",1]]}
+          for name,pairs in edits.items():
+              p=Path(name)
+              s=p.read_text()
+              for old,new,n in pairs:
+                  if s.count(old)!=n: raise SystemExit("Unexpected patch anchor "+name+": "+old[:80])
+                  s=s.replace(old,new)
+              p.write_text(s)
+          PY
+          python3 tools/verify_native_block.py
+          python3 tools/build_fusion_runtime.py | tee /tmp/v38-build.txt
+          cp spellcraft/extensions/thermodynamics/fusion_code.lua /tmp/v38-first.lua
+          python3 tools/build_fusion_runtime.py
+          cmp /tmp/v38-first.lua spellcraft/extensions/thermodynamics/fusion_code.lua
+          python3 - <<'PY'
+          import ctypes,ctypes.util
+          name=next((n for v in ("lua5.4","lua5.3","lua5.2","lua5.1","luajit-5.1") if (n:=ctypes.util.find_library(v))),None)
+          if not name: raise SystemExit("Lua compiler unavailable")
+          lib=ctypes.CDLL(name)
+          lib.luaL_newstate.restype=ctypes.c_void_p
+          lib.lua_close.argtypes=[ctypes.c_void_p]
+          load=getattr(lib,"luaL_loadfilex",None)
+          if load:
+              load.argtypes=[ctypes.c_void_p,ctypes.c_char_p,ctypes.c_char_p]
+              compile_file=lambda L,p:load(L,p,None)
+          else:
+              load=lib.luaL_loadfile
+              load.argtypes=[ctypes.c_void_p,ctypes.c_char_p]
+              compile_file=lambda L,p:load(L,p)
+          load.restype=ctypes.c_int
+          for name in ("native.lua","fusion_runtime.lua","fusion_code.lua"):
+              L=lib.luaL_newstate()
+              if not L: raise SystemExit("Lua state unavailable")
+              rc=compile_file(L,("spellcraft/extensions/thermodynamics/"+name).encode())
+              lib.lua_close(L)
+              if rc: raise SystemExit("Invalid Lua syntax: "+name)
+              print("Lua syntax OK:",name)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,re
+          build=Path("/tmp/v38-build.txt").read_text()
+          m=re.search(r"V38 payload (\d+) bytes,? FNV ([0-9a-f]+),? SHA-256 ([0-9a-f]+),? relocations (\d+),? sites (\d+)",build)
+          if not m or m[5]!="41": raise SystemExit("Unexpected V38 manifest: "+build)
+          report=f"Payload {m[1]} bytes, FNV {m[2]}, SHA-256 {m[3]}, {m[4]} relocaciones, 55 sitios totales, doble construcción idéntica, plantilla V27 intacta, tres Lua con sintaxis válida. Build GitHub Actions {os.environ['GITHUB_RUN_ID']}."
+          for name,pairs in {"DEVELOPMENT_STATE.md":[["Siguientes objetivos exclusivos del bloque 5: transiciones directas sólido↔gas y restantes clases; plasma independiente, si se acredita contrato nativo.","V38 integra sublimación 3→2 y deposición 2→3 directas por reglas declarativas, propuestas individuales y pares, reutilizando fábrica, fragmentación y solidificación 1x1. @BUILD@ Pendiente validación manual V38; preflight sólido de solo lectura antiguo limitado a 3→1. Siguiente objetivo del bloque 5: restantes clases y plasma independiente, si se acredita contrato nativo."]],"docs/EXT003_ROADMAP.md":[["V37: recreación conservativa acotada integrada; transiciones restantes pendientes","V38: sublimación y deposición directas integradas; restantes clases pendientes"],["- [ ] Ampliar rutas directas sólido↔gas y otras clases soportadas; plasma independiente requiere contrato propio.","- [x] V38: sublimación 3→2 y deposición 2→3 directas, propuestas individuales/pares, expiración modo6. Validación manual pendiente; deposición crea sólido 1x1 y sublimación conserva guardas V35–V37.\n- [ ] Otras clases soportadas; plasma independiente requiere contrato propio."]]}.items():
+              p=Path(name)
+              s=p.read_text()
+              for old,new in pairs:
+                  if s.count(old)!=1: raise SystemExit("Unexpected doc anchor "+name)
+                  s=s.replace(old,new.replace("@BUILD@",report))
+              p.write_text(s)
+          p=Path("docs/THERMODYNAMICS.md")
+          p.write_text(p.read_text().rstrip()+"\n\n"+"## V38 — sublimación y deposición directas (2026-12-01)\n\nBase 9b2437ce203b61b4953ed67ab6b03ddc042307e8; PE32 de referencia SHA-256 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd verificado con sha256sum en /mnt/data/files/noita.exe. objdump -d -M intel de 0x7049CE–0x704A2E, 0x70A4A0–0x70A570 y 0x71B480–0x71B560 confirma fábrica de CGasCell (0x3C bytes, VA vtable 0x1007BCC, coords +0x20/+0x24, fábrica 0x7048C0 RET 0x10), y retirada ordinaria de slot por identidad, limpieza +0x9C y destructor +0. Destructor gas 0x70A570 cubierto por manifest existente.\n\nsolid_retirement.c generaliza matcher ordinario por vtable/coords/clase real; amplía solid_cooling/solid_heating para propuesta, dispatcher, publicación y expiración. La sublimación usa fábrica ordinaria y retiro dirigido de sólido, con geometría y supervivientes V35–V37. La deposición usa preparación de sólido 1x1, reserva térmica, retiro del gas y publicación del sólido, rollback previo según V30. Tdest=umbral+exceso/Cdest; reglas y capacidades declarativas, sin material intermedio ni cambio de clase por setter. fusion_runtime.S resuelve destino real de sólido por ID, permite 2→3 al enfriar y 3→2 al calentar en pares y propuestas individuales, modo6. No se añaden detours PE ni reglas por nombre. El preflight histórico de solo lectura 3→1 no se extiende a 3→2; el commit directo verifica el contrato completo. Sin ampliar V37 reemplazo mecánico, contactos/juntas, solidificación multicelda, plasma ni persistencia. Validación manual y medición de rendimiento pendientes.\n"+"\n"+report+"\n\nReproducir python3 tools/verify_native_block.py; python3 tools/build_fusion_runtime.py. Revertir conjuntamente C/ASM, cargador y payload a 9b2437ce203b61b4953ed67ab6b03ddc042307e8 con Noita cerrado.\n")
+          p=Path("ENGINE_EXTENSIONS.md")
+          p.write_text(p.read_text().rstrip()+"\n\n### EXT-003 V38 — sublimación y deposición directas\n\nRutas declarativas 3→2 y 2→3 en modo6, fábrica y retiro ordinario, pares y expiración. Sin sitios nuevos. "+report+" Ver docs/THERMODYNAMICS.md.\n")
+          print(report)
+          PY
+          git diff --check
+          git diff --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add spellcraft/extensions/thermodynamics/solid_retirement.c spellcraft/extensions/thermodynamics/fusion_runtime.S spellcraft/extensions/thermodynamics/native.lua spellcraft/extensions/thermodynamics/fusion_runtime.lua tools/build_fusion_runtime.py spellcraft/extensions/thermodynamics/fusion_code.lua DEVELOPMENT_STATE.md docs/THERMODYNAMICS.md docs/EXT003_ROADMAP.md ENGINE_EXTENSIONS.md
+          git commit -m "EXT-003: V38 sublimación y deposición directas"
+          git push origin HEAD:refs/heads/main

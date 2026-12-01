@@ -12,11 +12,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
       - name: Apply reviewed V35 patch, build reproducibly and publish
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "3637e8d2992c2ad23d7cff9dafb3c6e79a11cccc"
+          test "$(git diff --name-only 3637e8d2992c2ad23d7cff9dafb3c6e79a11cccc HEAD)" = ".github/workflows/ext003-v35-build.yml"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 - <<'PY'
           from pathlib import Path

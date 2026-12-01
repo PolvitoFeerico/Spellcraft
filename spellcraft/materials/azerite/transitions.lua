@@ -138,6 +138,26 @@ function M.profiles(definition,cell_mass_kg,pressure_pa)
             return nil,"incompatible crystal and powder phase rules"
         end
     end
+    -- The provider tracks native material identity through motion, save and
+    -- conversion. Each charge endpoint follows the same directional graph;
+    -- no thermal rule can recharge, discharge or change charge level.
+    for _,form in ipairs(definition.variants()) do
+        if form.charge~="natural" then
+            local src=profiles[form.base_name]
+            if not src then return nil,"unknown base charge profile" end
+            local p={}
+            for k,v in pairs(src) do if k~="transitions" then p[k]=v end end
+            if src.transitions then
+                p.transitions={}
+                for direction,t in pairs(src.transitions) do
+                    local dest=definition.material_for(t.to,form.charge)
+                    if not dest then return nil,"unknown charge destination" end
+                    p.transitions[direction]={to=dest,threshold=t.threshold,latent_heat=t.latent_heat}
+                end
+            end
+            profiles[form.name]=p
+        end
+    end
     return profiles
 end
 return M

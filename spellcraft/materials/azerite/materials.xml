@@ -71,4 +71,48 @@
         requires_oxygen="0">
         <Graphics color="ff345db6" texture_file="mods/spellcraft/materials/azerite/textures/powder.png" />
     </CellData>
+    <!-- Stage 006: reserve endpoints, not additional aggregation states.
+         Reuse physical carriers and graphics. Plasma keeps residual non-primordial glow. -->
+    <CellDataChild _parent="spellcraft_azerite_solid" name="spellcraft_azerite_solid_depleted"
+        ui_name="$mat_spellcraft_azerite_solid_depleted" wang_color="ff283650"
+        gfx_glow="0" show_in_creative_mode="0"
+        solid_break_to_type="spellcraft_azerite_powder_depleted">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_liquid" name="spellcraft_azerite_liquid_depleted"
+        ui_name="$mat_spellcraft_azerite_liquid_depleted" wang_color="ff344960"
+        gfx_glow="0" show_in_creative_mode="0">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_gas" name="spellcraft_azerite_gas_depleted"
+        ui_name="$mat_spellcraft_azerite_gas_depleted" wang_color="ff455267"
+        gfx_glow="0" show_in_creative_mode="0">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_plasma" name="spellcraft_azerite_plasma_depleted"
+        ui_name="$mat_spellcraft_azerite_plasma_depleted" wang_color="ff5572a1"
+        gfx_glow="80" show_in_creative_mode="0">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_powder" name="spellcraft_azerite_powder_depleted"
+        ui_name="$mat_spellcraft_azerite_powder_depleted" wang_color="ff3d4564"
+        gfx_glow="0" show_in_creative_mode="0">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_solid" name="spellcraft_azerite_solid_saturated"
+        ui_name="$mat_spellcraft_azerite_solid_saturated" wang_color="ff0b4fd8"
+        gfx_glow="175" show_in_creative_mode="0"
+        solid_break_to_type="spellcraft_azerite_powder_saturated">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_liquid" name="spellcraft_azerite_liquid_saturated"
+        ui_name="$mat_spellcraft_azerite_liquid_saturated" wang_color="ff0c70e1"
+        gfx_glow="160" show_in_creative_mode="0">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_gas" name="spellcraft_azerite_gas_saturated"
+        ui_name="$mat_spellcraft_azerite_gas_saturated" wang_color="ff6d9eef"
+        gfx_glow="100" show_in_creative_mode="0">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_plasma" name="spellcraft_azerite_plasma_saturated"
+        ui_name="$mat_spellcraft_azerite_plasma_saturated" wang_color="ff9ad9ff"
+        gfx_glow="255" show_in_creative_mode="0">
+    </CellDataChild>
+    <CellDataChild _parent="spellcraft_azerite_powder" name="spellcraft_azerite_powder_saturated"
+        ui_name="$mat_spellcraft_azerite_powder_saturated" wang_color="ff2449f0"
+        gfx_glow="150" show_in_creative_mode="0">
+    </CellDataChild>
 </Materials>

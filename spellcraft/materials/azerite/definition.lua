@@ -44,8 +44,34 @@ local forms={
     crystalline{name="spellcraft_azerite_powder",phase="solid",form="powder",carrier="powder",
         bulk_density_kg_m3=2520,porosity=0.40,primordial_fire_reaction=true},
 }
+-- Charge is not a new phase. Keep the original five material IDs as
+-- natural-charge forms; internal variants encode exact endpoint states.
 local by_name={}
-for _,form in ipairs(forms) do by_name[form.name]=form end
+local variants={}
+for _,form in ipairs(forms) do
+    form.base_name=form.name
+    form.charge="natural"
+    form.primordial_initial_j_kg=common.primordial_energy_natural_j_kg
+    by_name[form.name]=form
+    variants[#variants+1]=form
+end
+for _,charge in ipairs({"depleted","saturated"}) do
+    for _,base in ipairs(forms) do
+        local form={}
+        for k,v in pairs(base) do form[k]=v end
+        form.name=base.name.."_"..charge
+        form.charge=charge
+        form.primordial_initial_j_kg=charge=="depleted" and 0 or common.primordial_energy_capacity_j_kg
+        by_name[form.name]=form
+        variants[#variants+1]=form
+    end
+end
+
+function M.material_for(name,charge)
+    local form=by_name[name]
+    if not form or (charge~="natural" and charge~="depleted" and charge~="saturated") then return nil end
+    return charge=="natural" and form.base_name or form.base_name.."_"..charge
+end
 
 -- Each caller receives a copy; changes cannot mutate the common definition.
 function M.describe(name)
@@ -63,6 +89,13 @@ function M.list()
     return out
 end
 
+-- The original list retains exactly five phase/form descriptors.
+function M.variants()
+    local out={}
+    for i,form in ipairs(variants) do out[i]=M.describe(form.name) end
+    return out
+end
+
 -- Native UI keys are shared across languages until localized translations exist.
 local labels={
     {"mat_spellcraft_azerite_solid","Azerita sólida"},
@@ -71,6 +104,13 @@ local labels={
     {"mat_spellcraft_azerite_plasma","Azerita plasmática"},
     {"mat_spellcraft_azerite_powder","Pólvora de Azerita"},
 }
+local base_label_count=#labels
+for _,charge in ipairs({"depleted","saturated"}) do
+    local suffix=charge=="depleted" and " (agotada)" or " (saturada)"
+    for i=1,base_label_count do
+        labels[#labels+1]={labels[i][1].."_"..charge,labels[i][2]..suffix}
+    end
+end
 function M.register()
     local path="data/translations/common.csv"
     local csv=ModTextFileGetContent(path)

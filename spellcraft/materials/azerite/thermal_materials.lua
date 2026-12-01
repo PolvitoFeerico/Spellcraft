@@ -27,12 +27,12 @@ for _,entry in ipairs(classes) do
         if profiles[name] and not found[name] then found[name]=entry[1] end
     end
 end
-for _,form in ipairs(definition.list()) do
+for _,form in ipairs(definition.variants()) do
     if found[form.name]~=form.carrier then
         print("[SpellCraft Azerite] incompatible carrier: "..form.name)
         return
     end
 end
-for _,form in ipairs(definition.list()) do
+for _,form in ipairs(definition.variants()) do
     SpellCraftRegisterThermalMaterial(form.name,profiles[form.name],true)
 end

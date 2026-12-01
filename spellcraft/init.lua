@@ -122,6 +122,8 @@ dofile("mods/spellcraft/mechanics/spirit/filter.lua")
 ModMaterialsFileAdd("mods/spellcraft/mechanics/checkpoint/materials.xml")
 -- Azerita, etapa 001: registro independiente de EXT-003.
 dofile("mods/spellcraft/materials/azerite/definition.lua").register()
+-- Stage 006: independent persistent primordial reserve API for consumers.
+SpellCraftPrimordial=dofile("mods/spellcraft/api/primordial.lua")
 ModLuaFileAppend("data/scripts/biomes/temple_altar.lua","mods/spellcraft/mechanics/checkpoint/temple_append.lua")
 local respawn = dofile("mods/spellcraft/mechanics/respawn.lua")
 respawn.configure(death_screen,flush_damage)

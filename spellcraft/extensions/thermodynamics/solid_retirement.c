@@ -622,7 +622,7 @@ typedef struct {
     u32 present,direction,tlo,thi,llo,lhi,group;
 } multi_cell;
 typedef struct {
-    u32 count,removed,association,material,groups;
+    u32 count,removed,association,material,groups,singletons;
     u32 group_size[MULTI_GROUPS],group_flag[MULTI_GROUPS];
     multi_cell cells[MULTI_LIMIT];
     u32 grid[MULTI_SIDE*MULTI_SIDE],queue[MULTI_LIMIT];
@@ -673,7 +673,7 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
     if (!assoc || (assoc&3) || word(assoc,0)!=t->old_body || word(assoc,0x38)!=material) return 0;
     begin=word(assoc,4); end=word(assoc,8);
     if (!begin || (begin&3) || end<=begin || ((end-begin)&3) ||
-        end-begin<12 || end-begin>MULTI_LIMIT*4 || word(assoc,0xc)<end) return 0;
+        end-begin<8 || end-begin>MULTI_LIMIT*4 || word(assoc,0xc)<end) return 0;
     m->count=(end-begin)/4; m->removed=MULTI_LIMIT; m->association=assoc; m->material=material;
     for(k=0;k<MULTI_SIDE*MULTI_SIDE;++k) m->grid[k]=0;
     for(k=0;k<m->count;++k) {
@@ -703,9 +703,9 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
      * unanchored or sparse oversized geometry, then bound flood fill. */
     if (m->removed==MULTI_LIMIT || !zero_x || !zero_y) return 0;
     m->grid[m->cells[m->removed].key]=0;
-    m->groups=0;
-    /* The native flood fill discards singleton components. Reject those
-     * before any mutation; at most four components from one removed cell.
+    m->groups=0;m->singletons=0;
+    /* V35 counts singleton components before mutation. The directed native
+     * classifier must consume exactly this many owner-scoped permits.
      * Cell +0x5c==4 selects native material replacement rather than a body. */
     for(key=0;key<MULTI_SIDE*MULTI_SIDE;++key) if(m->grid[key]) {
         u32 head=0,tail=0,g=m->groups,flag;
@@ -730,7 +730,8 @@ static int multi_capture(u32 base,const retirement_ticket *t,u32 source_id,multi
                 m->grid[neighbors[j]]=0;m->queue[tail++]=neighbors[j];
             }
         }
-        if(tail<2 || visited>m->count-1-tail) return 0;
+        if(!tail || visited>m->count-1-tail) return 0;
+        if(tail==1) ++m->singletons;
         m->group_size[g]=tail;visited+=tail;++m->groups;
     }
     if(m->groups>1) {
@@ -874,6 +875,7 @@ static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 s
     u32 material,materials,object,k,node,iterator,removed,vec[3];
     volatile u32 *entry,*free_entry=0;
     int valid;
+    if(s[0x984018/4] || s[0x984014/4] || s[0x984010/4]) return 14;
     if(!multi_capture(base,t,source_id,m) || !word(t->world,0x5d0) ||
         !word(word(t->world,0x5d0),0x40)) return 5;
     materials=word(t->world,0x53c);
@@ -928,10 +930,12 @@ static int multi_transaction(u32 base,volatile u32 *s,retirement_ticket *t,u32 s
     if(word(t->world,0x5a0) || s[0x984008/4]) return 14;
     /* Authorize only the known synchronous internal transform call from
      * 0x71DC6C, once per additional component. No foreign producer bypass. */
-    if(s[0x984014/4] || s[0x984010/4]) return 14;
+    if(s[0x984018/4] || s[0x984014/4] || s[0x984010/4]) return 14;
     s[0x984014/4]=m->groups-1;
+    s[0x984018/4]=m->singletons;
     ((fragment)(base+0x31e120))(t->world,t->old_body,vec);
-    valid=!s[0x984014/4] && !s[0x984010/4];
+    valid=!s[0x984018/4] && !s[0x984014/4] && !s[0x984010/4];
+    s[0x984018/4]=0;
     s[0x984014/4]=0;
     if(!valid || s[0x984008/4] || word(t->world,0x5a0) ||
         !target_live(base,t) || !multi_fragments_live(base,t,m) ||

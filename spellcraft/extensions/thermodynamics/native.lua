@@ -5,7 +5,7 @@ local physics=dofile("mods/spellcraft/extensions/thermodynamics/physics.lua")
 local U32=4294967296
 local DATA_SIZE,CODE_SIZE=0x985000,0x5000
 local RUNTIME_SIZE=0x10000
-local MAGIC="SPELLCRAFT_EXT003_CELL_V34\0"
+local MAGIC="SPELLCRAFT_EXT003_CELL_V35\0"
 local runtime=dofile("mods/spellcraft/extensions/thermodynamics/fusion_runtime.lua")
 local function hex(s) return (s:gsub("%s+", ""):gsub("%x%x",function(b) return string.char(tonumber(b,16)) end)) end
 local function u32(n)
@@ -144,6 +144,10 @@ local function open(allow_install)
     -- this exact original CALL to 0x9BCC40 (return address 0x71DC71).
     if read(base+0x31dc6c,9)~=hex"e8 cf ef 29 00 83 7e 08 00" then
         return nil,"fragment transform caller signature mismatch"
+    end
+    -- V35 only admits singletons from the directed native classifier call.
+    if read(base+0x31d520,5)~=hex"e8 4b 1a 20 00" then
+        return nil,"singleton classifier caller signature mismatch"
     end
     local lua_module=k.GetModuleHandleA("lua51.dll")
     if lua_module==nil then return nil,"Lua runtime unavailable" end

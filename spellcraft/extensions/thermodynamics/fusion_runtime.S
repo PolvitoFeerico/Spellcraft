@@ -69,6 +69,53 @@ scope_enter:
  popad
  popfd
  ret
+
+# V35: keep a predicted singleton only inside the directed EXT-003
+# fragmentation transaction. Preserve the original compare flags and GPRs.
+# 0x91F07E replaces CMP EAX,1; JLE 0x91F0E7, exactly five bytes.
+singleton_classify:
+ cmp eax,1
+ jl singleton_drop
+ jg singleton_keep
+ pushfd
+ pushad
+ mov edx,BASE
+ lea ecx,[edx+0x31d525]
+ cmp [ebp+4],ecx
+ jne singleton_reject
+ mov edx,DOMAIN
+ cmp dword ptr [edx],0x80000000
+ jne singleton_reject
+ mov ecx,fs:[0x24]
+ cmp ecx,[OWNER]
+ jne singleton_reject
+ cmp dword ptr [NEST],0
+ jne singleton_reject
+ cmp dword ptr [FAULT],0
+ jne singleton_reject
+ mov ecx,STORAGE
+ cmp dword ptr [ecx+0x984018],0
+ je singleton_reject
+ dec dword ptr [ecx+0x984018]
+ popad
+ popfd
+ jmp singleton_keep
+singleton_reject:
+ popad
+ popfd
+singleton_drop:
+ push eax
+ mov eax,BASE
+ lea eax,[eax+0x51f0e7]
+ xchg eax,[esp]
+ ret
+singleton_keep:
+ push eax
+ mov eax,BASE
+ lea eax,[eax+0x51f083]
+ xchg eax,[esp]
+ ret
+
 scope_leave:
  pushfd
  pushad

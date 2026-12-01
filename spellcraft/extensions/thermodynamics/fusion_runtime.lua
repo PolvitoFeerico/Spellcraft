@@ -1,4 +1,4 @@
--- V34: relocated fusion payload and checked detour manifest.
+-- V35: relocated fusion payload and checked detour manifest.
 -- The original V27 template remains unchanged on disk. This module builds
 -- its runtime overlays and the extra process-lifetime synchronization page.
 local M={}

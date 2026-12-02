@@ -41,7 +41,7 @@ jobs:
           from pathlib import Path
           import os,re
           s=Path("/tmp/v45-build.txt").read_text()
-          m=re.search(r"V45 payload (\d+) bytes, FNV ([0-9a-f]+), SHA-256 ([0-9a-f]+), relocations (\d+), sites (\d+)",s)
+          m=re.search(r"V45 payload (\d+) bytes, FNV ([0-9a-f]+),? SHA-256 ([0-9a-f]+),? relocations (\d+),? sites (\d+)",s)
           if not m or m[5]!="50": raise SystemExit("Unexpected payload manifest: "+s)
           report=f"Payload {m[1]} bytes, FNV {m[2]}, SHA-256 {m[3]}, {m[4]} relocaciones, 64 sitios conservados, dos compilaciones idénticas; build {os.environ['GITHUB_RUN_ID']}."
           for name in ("DEVELOPMENT_STATE.md","docs/AZERITE.md"):

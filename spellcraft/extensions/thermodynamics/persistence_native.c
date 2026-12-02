@@ -402,22 +402,26 @@ void thermal_solid_load(u32 base,volatile u32 *s,u32 desc,u32 body,u32 rec){
     const u32 *words;const u8 *sig;u32 w,h,area,n,sl=0,pos,i,j,mat,id,assoc,begin,end,occupied=0;
     u32 *cells=0,record_begin,record_end,match=0;
     thermal_record *records=0;thermal_scratch *scratch=0;
-    if(!desc||!body||!rec||s[0x984008/4]||!s[0x984000/4]||
-       word(rec,0x4c)!=24||!solid_key(rec,body)||!solid_matrix(rec,&w,&h,&area,&words))return;
-    record_begin=word(desc,0xa4);record_end=word(desc,0xa8);
-    if(!record_begin||record_end<record_begin||record_end-record_begin>0x1000000u||
-        (record_end-record_begin)%0x70||rec<record_begin||rec>=record_end||(rec-record_begin)%0x70)return;
-    for(i=record_begin;i<record_end;i+=0x70)
-        if(word(i,0)==word(rec,0)&&word(i,4)==word(rec,4))++match;
-    if(match!=1)return;
-    mat=solid_material(base,body);if(!mat)return;
-    id=word(mat,0x30);
-    if(word(rec,8)!=id)return;
+    if(!desc||!body||!rec||s[0x984008/4]||!s[0x984000/4])return;
+    /* Ordinary new-world bodies have no thermal appendix. Check the
+     * owned registry before touching any body, record or descriptor fields.
+     * Hold its lock through validation so a stage cannot be retired midway. */
     lock(r);
+    if(!r->catalog){unlock(r);return;}
     for(i=0;i<STAGES;++i)if(r->images[i].image==desc&&r->images[i].kind==6){
         b=r->images[i].bytes;n=r->images[i].size;break;
     }
-    if(!b||!r->catalog)goto finish;
+    if(!b){unlock(r);return;}
+    if(word(rec,0x4c)!=24||!solid_key(rec,body)||!solid_matrix(rec,&w,&h,&area,&words))goto finish;
+    record_begin=word(desc,0xa4);record_end=word(desc,0xa8);
+    if(!record_begin||record_end<record_begin||record_end-record_begin>0x1000000u||
+        (record_end-record_begin)%0x70||rec<record_begin||rec>=record_end||(rec-record_begin)%0x70)goto finish;
+    for(i=record_begin;i<record_end;i+=0x70)
+        if(word(i,0)==word(rec,0)&&word(i,4)==word(rec,4))++match;
+    if(match!=1)goto finish;
+    mat=solid_material(base,body);if(!mat)goto finish;
+    id=word(mat,0x30);
+    if(word(rec,8)!=id)goto finish;
     for(pos=SOLID_HEADER;pos<n-4;pos+=g32(b+pos)){
         if(g32(b+pos+4)==word(rec,0)&&g32(b+pos+8)==word(rec,4)){
             if(part)goto finish;

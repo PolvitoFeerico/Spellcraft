@@ -1,0 +1,62 @@
+name: EXT-003 V45 startup correction
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ext003-v45-build.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Compile and publish native correction
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git diff --name-only 0aad4ce63c97c1ebfbe1e7e061525a920c7fac22 HEAD)" = ".github/workflows/ext003-v45-build.yml"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          edits=json.loads("{\"spellcraft/extensions/thermodynamics/persistence_native.c\":[[\"    if(!desc||!body||!rec||s[0x984008/4]||!s[0x984000/4]||\\n       word(rec,0x4c)!=24||!solid_key(rec,body)||!solid_matrix(rec,&w,&h,&area,&words))return;\\n    record_begin=word(desc,0xa4);record_end=word(desc,0xa8);\\n    if(!record_begin||record_end<record_begin||record_end-record_begin>0x1000000u||\\n        (record_end-record_begin)%0x70||rec<record_begin||rec>=record_end||(rec-record_begin)%0x70)return;\\n    for(i=record_begin;i<record_end;i+=0x70)\\n        if(word(i,0)==word(rec,0)&&word(i,4)==word(rec,4))++match;\\n    if(match!=1)return;\\n    mat=solid_material(base,body);if(!mat)return;\\n    id=word(mat,0x30);\\n    if(word(rec,8)!=id)return;\\n    lock(r);\\n    for(i=0;i<STAGES;++i)if(r->images[i].image==desc&&r->images[i].kind==6){\\n        b=r->images[i].bytes;n=r->images[i].size;break;\\n    }\\n    if(!b||!r->catalog)goto finish;\\n\",\"    if(!desc||!body||!rec||s[0x984008/4]||!s[0x984000/4])return;\\n    /* Ordinary new-world bodies have no thermal appendix. Check the\\n     * owned registry before touching any body, record or descriptor fields.\\n     * Hold its lock through validation so a stage cannot be retired midway. */\\n    lock(r);\\n    if(!r->catalog){unlock(r);return;}\\n    for(i=0;i<STAGES;++i)if(r->images[i].image==desc&&r->images[i].kind==6){\\n        b=r->images[i].bytes;n=r->images[i].size;break;\\n    }\\n    if(!b){unlock(r);return;}\\n    if(word(rec,0x4c)!=24||!solid_key(rec,body)||!solid_matrix(rec,&w,&h,&area,&words))goto finish;\\n    record_begin=word(desc,0xa4);record_end=word(desc,0xa8);\\n    if(!record_begin||record_end<record_begin||record_end-record_begin>0x1000000u||\\n        (record_end-record_begin)%0x70||rec<record_begin||rec>=record_end||(rec-record_begin)%0x70)goto finish;\\n    for(i=record_begin;i<record_end;i+=0x70)\\n        if(word(i,0)==word(rec,0)&&word(i,4)==word(rec,4))++match;\\n    if(match!=1)goto finish;\\n    mat=solid_material(base,body);if(!mat)goto finish;\\n    id=word(mat,0x30);\\n    if(word(rec,8)!=id)goto finish;\\n\"]],\"spellcraft/extensions/thermodynamics/native.lua\":[[\"SPELLCRAFT_EXT003_CELL_V44\",\"SPELLCRAFT_EXT003_CELL_V45\"]],\"spellcraft/extensions/thermodynamics/fusion_runtime.lua\":[[\"-- V44: relocated fusion payload\",\"-- V45: relocated fusion payload\"]],\"spellcraft/init.lua\":[[\"[SpellCraft EXT-003] V44 installation:\",\"[SpellCraft EXT-003] V45 installation:\"]],\"tools/build_fusion_runtime.py\":[[\"Build the V44 runtime payload\",\"Build the V45 runtime payload\"],[\"print(\\\"V44 payload\\\"\",\"print(\\\"V45 payload\\\"\"]],\"DEVELOPMENT_STATE.md\":[[\"Azerita: 010 abierta por cierre al crear partida nueva. Tercera comunicación, 2026-12-01 18:17:15: reproducido sólo con SpellCraft activo, misma lectura 0x7356B048→0xE9C2765C; no insistir en desactivar otros mods. f234678 no corrigió el fallo. PE aportado verificado: ImageBase 0x400000, SizeOfImage 0xee9000, sin DYNAMIC_BASE; instrucción comunicada fuera de la imagen preferida. Sin mapa de módulos/pila no se conoce procedencia exacta. CellFactory_GetName enlaza 0x7ABE40→0x704E70, comprueba índice negativo y límite, no hay defecto de índice acreditado. No se modifica código por tanteo. V44 pre-Azerita no tiene confirmación integral registrada; contraste histórico relevante 7ee76e0 (sin Azerita, mismo EXT-003). No se ejecutó Noita. Ver docs/AZERITE.md.\",\"Azerita: etapa 010 abierta. Cierre de partida nueva reproducido sólo con SpellCraft (0x7356B048→0xE9C2765C). V45 corrige orden de admisión de restauración de cuerpos: verificar registro privado de staging y catálogo bajo lock ANTES de leer campos nativos de descriptor, cuerpo o registro; sin apéndice, retorno inmediato. Mantiene restauración de cuerpos con datos, fases, contenido, hooks y guardado. @V45_BUILD@ Causa exacta del cierre no atribuida a esta ruta; validación de partida nueva pendiente del autor. Ver docs/AZERITE.md y docs/THERMODYNAMICS_STABILITY.md.\"]],\"docs/AZERITE.md\":[[\"## Reglas de fase que permanecen vigentes\",\"### 010 — corrección de restauración durante arranque (V45)\\n\\nSe corrige un defecto concreto de orden en thermal_solid_load de persistence_native.c: V44 inspeccionaba record, body, descriptor y vector de cuerpos incluso sin staging SCTHERM2 sólido asociado al descriptor. V45 busca primero el stage kind=6 y catálogo bajo registry lock y retorna sin tocar esos punteros si no existe. Si existe, conserva los preflight y consumo único, manteniendo lock hasta terminar; no cambia formato, portadores, parámetros, gráficos ni contenido. La ruta del ejecutable 0x73F455 (lectura ECX+0x11C), 0x73F45B y descriptor ESP+0x34 fue contrastada nuevamente con objdump del PE aportado. Esto reduce lecturas innecesarias en partidas nuevas; no se afirma que sea la causa exacta del cierre Win32. @V45_BUILD@ Sin prueba de ejecución en Noita. Revertir conjuntamente C, payload, cargador y etiqueta V44 si se requiere con juego cerrado. Siguiente: iniciar partida nueva con versión actualizada y confirmar si persiste el cierre.\\n\\n## Reglas de fase que permanecen vigentes\"]]}")
+          for name,pairs in edits.items():
+              p=Path(name)
+              s=p.read_text()
+              for old,new in pairs:
+                  if s.count(old)!=1: raise SystemExit("Unexpected anchor "+name)
+                  s=s.replace(old,new,1)
+              p.write_text(s)
+          PY
+          python3 tools/verify_native_block.py
+          python3 tools/build_fusion_runtime.py | tee /tmp/v45-build.txt
+          cp spellcraft/extensions/thermodynamics/fusion_code.lua /tmp/v45-first.lua
+          python3 tools/build_fusion_runtime.py
+          cmp /tmp/v45-first.lua spellcraft/extensions/thermodynamics/fusion_code.lua
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,re
+          s=Path("/tmp/v45-build.txt").read_text()
+          m=re.search(r"V45 payload (\d+) bytes, FNV ([0-9a-f]+), SHA-256 ([0-9a-f]+), relocations (\d+), sites (\d+)",s)
+          if not m or m[5]!="50": raise SystemExit("Unexpected payload manifest: "+s)
+          report=f"Payload {m[1]} bytes, FNV {m[2]}, SHA-256 {m[3]}, {m[4]} relocaciones, 64 sitios conservados, dos compilaciones idénticas; build {os.environ['GITHUB_RUN_ID']}."
+          for name in ("DEVELOPMENT_STATE.md","docs/AZERITE.md"):
+              p=Path(name)
+              t=p.read_text()
+              if t.count("@V45_BUILD@")!=1: raise SystemExit("Missing build marker")
+              p.write_text(t.replace("@V45_BUILD@",report))
+          p=Path("docs/THERMODYNAMICS_STABILITY.md")
+          p.write_text(p.read_text().rstrip()+"\n\n## V45 — admisión de restauración de sólidos durante arranque\n\nBase 0aad4ce63c97c1ebfbe1e7e061525a920c7fac22. Fallo de inicio comunicado en partida nueva, también con SpellCraft aislado. Se cotejó PE32 original SHA-256 808d2a0ab51ea0b46e9ad2aeb3327a4b0ce3feae04f32ba26326bf585b5779bd; objdump -d -M intel 0x73EED0–0x73EF50 y 0x73F420–0x73F490: descriptor guardado en ESP+0x34, cuerpo en ECX y record en ESI, continuación 0x73F45B. La función thermal_solid_load ahora busca el stage kind=6 y catálogo bajo el lock privado de registry antes de leer campos de punteros del juego. Sin staging retorna y no inspecciona cuerpos ordinarios. Con staging conserva las comprobaciones y la restauración existente; todos los rechazos posteriores liberan el lock. No se añaden detours ni se modifica el formato SCTHERM2. La causa exacta del cierre permanece sin identificar; esta corrección elimina una lectura nativa innecesaria en la ruta de generación/carga.\n\n"+report+" Reproducir python3 tools/verify_native_block.py y python3 tools/build_fusion_runtime.py. No se ejecutó Noita; requiere validación manual.\n")
+          PY
+          git rm ".github/workflows/ext003-v45-build.yml"
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --check
+          git commit -m "EXT-003 V45: comprobar staging antes de restaurar cuerpos ordinarios"
+          git push origin HEAD:main
